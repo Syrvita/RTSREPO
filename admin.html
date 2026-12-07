@@ -3,30 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Admin Portal</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/admin-portal.css">
 </head>
-<body>
+<body class="auth-pending">
     <div class="admin-layout">
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
                 <h2>ROVER</h2>
-                <div class="subtext">ADMIN PORTAL &bull; FLEET SYSTEMS</div>
+                <div id="sidebarSubtext" class="subtext">ADMIN PORTAL &bull; FLEET SYSTEMS</div>
             </div>
-            <nav class="sidebar-nav">
-                <a href="admin.html" class="nav-item">Dashboard</a>
+            <nav class="sidebar-nav" id="sidebarNav">
                 <a href="admin.html" class="nav-item active">KYC Verification</a>
                 <a href="admin-service-orders.html" class="nav-item">Dispatch Confirmation</a>
+                <a href="billing-review.html" class="nav-item">Billing Review</a>
+                <a href="manager.html" class="nav-item">Fleet Telemetry</a>
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
                 <a href="users.html" class="nav-item">User Management</a>
-                <a href="users.html" class="nav-item">Driver Directory</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="javascript:void(0)" class="nav-item">Expense Reports</a>
+                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-015">Financial Reports <span class="nav-soon-pill">PB-015</span></a>
             </nav>
             <div class="sidebar-footer">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -51,7 +49,7 @@
             <!-- Top Navigation -->
             <header class="top-nav">
                 <div class="search-bar">
-                    <input type="text" placeholder="Search accounts, fleets, or drivers..." style="width: 380px; padding: 8px 14px; border: 1px solid #E0E0E0; border-radius: 6px; font-size: 13px; outline: none; background: #FFFFFF; font-family: inherit;">
+                    <input type="text" placeholder="Search accounts, fleets, or drivers..." style="width: 360px;">
                 </div>
                 <div class="top-nav-right" style="display: flex; align-items: center; gap: 1.25rem;">
                     <div class="badge pill-badge" style="background: #E8F5E9; border-radius: 16px; padding: 6px 14px; font-size: 12px; font-weight: 600; color: #2E7D32; display: flex; align-items: center; gap: 6px; border: 1px solid #C8E6C9;">
@@ -75,8 +73,8 @@
                     <h1>KYC Verification & Client Onboarding</h1>
                 </div>
                 <div class="header-actions">
-                    <button class="btn-ghost">Audit Log Archive</button>
-                    <button class="btn-primary-small">Export Audit Log</button>
+                    <button id="adminKycAuditLogBtn" type="button" class="btn-ghost">Audit Log Archive</button>
+                    <button id="adminKycExportBtn" type="button" class="btn-ghost">Export Audit Log</button>
                 </div>
             </div>
 
@@ -84,17 +82,17 @@
             <div class="metrics-row">
                 <div class="metric-box">
                     <div class="metric-title">Awaiting Verification</div>
-                    <div class="metric-value">14</div>
+                    <div class="metric-value" id="kycMetricPending">0</div>
                     <div class="status-pill status-yellow">Priority Action</div>
                 </div>
                 <div class="metric-box">
                     <div class="metric-title">Verified Corporate Accounts</div>
-                    <div class="metric-value">128</div>
+                    <div class="metric-value" id="kycMetricApproved">0</div>
                     <div class="status-pill status-green">In Good Standing</div>
                 </div>
                 <div class="metric-box">
-                    <div class="metric-title">Flagged & Rejected</div>
-                    <div class="metric-value">2</div>
+                    <div class="metric-title">Flagged &amp; Rejected</div>
+                    <div class="metric-value" id="kycMetricRejected">0</div>
                     <div class="status-pill status-red">Requires Review</div>
                 </div>
             </div>
@@ -116,103 +114,43 @@
                                 <th>Status &amp; Actions</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr class="active-row" data-entity-id="APEX-001">
-                                <td><strong>Apex Logistics Global Inc.</strong><br>Supply Chain</td>
-                                <td>Rowena Mae Castaneda<br>Operations Director</td>
-                                <td>r.castaneda@apexlogistics.ph<br>+63 917 555 1029</td>
-                                <td>2 Hours Ago</td>
-                                <td id="apexStatusCell">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span class="status-pill status-red" id="apexKycPill">Requires Review</span>
-                                        <button class="btn-audit-dossier" data-action="audit" data-id="APEX-001" style="padding: 4px 10px; background: #D32F2F; color: white; border: none; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;">Audit Dossier &rarr;</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr data-entity-id="MNL-002">
-                                <td><strong>Manila Freight Co.</strong><br>Logistics</td>
-                                <td>Juan Dela Cruz<br>Procurement Lead</td>
-                                <td>juan@manilafreight.com<br>+63 918 555 2038</td>
-                                <td>4 Hours Ago</td>
-                                <td>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">● Approved</span>
-                                        <button class="btn-audit-dossier" data-action="audit" data-id="MNL-002" style="padding: 4px 10px; background: #ECEFF1; color: #37474F; border: 1px solid #CFD8DC; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;">View Dossier</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr data-entity-id="PAC-003">
-                                <td><strong>Pacific E-Commerce Solutions</strong><br>E-Commerce</td>
-                                <td>Maria Santos<br>CEO</td>
-                                <td>msantos@pacificecom.ph<br>+63 919 555 3847</td>
-                                <td>1 Day Ago</td>
-                                <td>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">● Approved</span>
-                                        <button class="btn-audit-dossier" data-action="audit" data-id="PAC-003" style="padding: 4px 10px; background: #ECEFF1; color: #37474F; border: 1px solid #CFD8DC; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;">View Dossier</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr data-entity-id="GLB-004">
-                                <td><strong>Global Tech Distributors</strong><br>Retail</td>
-                                <td>Mark Anthony Reyes<br>Logistics Head</td>
-                                <td>m.reyes@globaltech.com<br>+63 920 555 4958</td>
-                                <td>2 Days Ago</td>
-                                <td>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">● Approved</span>
-                                        <button class="btn-audit-dossier" data-action="audit" data-id="GLB-004" style="padding: 4px 10px; background: #ECEFF1; color: #37474F; border: 1px solid #CFD8DC; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;">View Dossier</button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr data-entity-id="ISL-005">
-                                <td><strong>Islands Cargo Transport</strong><br>Shipping</td>
-                                <td>Ana Lim<br>Operations Manager</td>
-                                <td>ana.lim@islandscargo.ph<br>+63 921 555 5869</td>
-                                <td>3 Days Ago</td>
-                                <td>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">● Approved</span>
-                                        <button class="btn-audit-dossier" data-action="audit" data-id="ISL-005" style="padding: 4px 10px; background: #ECEFF1; color: #37474F; border: 1px solid #CFD8DC; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;">View Dossier</button>
-                                    </div>
-                                </td>
+                        <tbody id="kycSubmissionsTableBody">
+                            <tr>
+                                <td colspan="5" style="padding: 1.75rem; text-align: center; color: #64748B;">Loading corporate KYC dossier queue...</td>
                             </tr>
                         </tbody>
                     </table>
-                    <div class="table-pagination">
-                        1 to 5 of 14
+                    <div class="table-pagination" id="kycTablePagination">
+                        Showing 0 KYC submissions
                     </div>
                 </div>
 
                 <!-- Application Dossier Panel -->
                 <aside class="dossier-panel">
-                    <h3>Apex Logistics Global Inc.</h3>
+                    <h3 id="dossierPanelCompany">Select a KYC Submission</h3>
                     
                     <div class="dossier-grid">
-                        <div class="dossier-label">SEC/DTI Reg No</div>
-                        <div class="dossier-value">CS20261948572</div>
+                        <div class="dossier-label">Authorized Liaison</div>
+                        <div class="dossier-value" id="dossierPanelRep">&mdash;</div>
                         
-                        <div class="dossier-label">Corporate Tax ID</div>
-                        <div class="dossier-value">004-839-293-000</div>
+                        <div class="dossier-label">Corporate Email</div>
+                        <div class="dossier-value tabular-nums" id="dossierPanelEmail">&mdash;</div>
                         
-                        <div class="dossier-label">HQ Address</div>
-                        <div class="dossier-value">BGC, Taguig City, NCR</div>
+                        <div class="dossier-label">Contact Number</div>
+                        <div class="dossier-value tabular-nums" id="dossierPanelContact">&mdash;</div>
                     </div>
 
                     <div class="dossier-attachments">
                         <h4>Submitted KYC Attachments</h4>
-                        <div class="mock-pdf">
-                            <span class="icon">&#128196;</span>
-                            <div class="pdf-details">
-                                <span class="pdf-name">SEC_Registration_Apex.pdf</span>
-                                <span class="pdf-size">2.4 MB</span>
-                            </div>
-                        </div>
-                        <div class="mock-pdf">
-                            <span class="icon">&#128196;</span>
-                            <div class="pdf-details">
-                                <span class="pdf-name">Directors_Valid_IDs.pdf</span>
-                                <span class="pdf-size">5.1 MB</span>
+                        <div id="dossierAttachmentsList">
+                            <div class="mock-pdf">
+                                <span class="icon" aria-hidden="true" style="display: inline-flex; align-items: center; color: #64748B;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                </span>
+                                <div class="pdf-details">
+                                    <span class="pdf-name">Select a dossier row to inspect documents</span>
+                                    <span class="pdf-size">Private Encrypted Bucket</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -226,7 +164,9 @@
 
             <!-- Bottom Banner -->
             <div class="bottom-banner">
-                <span class="banner-icon">&#9888;</span>
+                <span class="banner-icon" aria-hidden="true" style="display: inline-flex; align-items: center;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                </span>
                 Rover Transport Metro Manila Regulatory Guideline 2026-B: Ensure all logistics partners have submitted updated DTI permits before KYC approval.
             </div>
             </div>
@@ -240,7 +180,7 @@
             <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px; border-bottom: 1px solid #ECEFF1; background: #FAFAFA;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
-                        <h2 id="dossierModalTitle" style="margin: 0; font-size: 18px; font-weight: 700; color: #212121;">Legal Dossier Audit: Apex Logistics Global Inc.</h2>
+                        <h2 id="dossierModalTitle" style="margin: 0; font-size: 1.0625rem; font-weight: 600; color: #1E293B;">Legal Dossier Audit</h2>
                         <span style="background: #FFEBEE; color: #D32F2F; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1px solid #FFCDD2; letter-spacing: 0.5px;">FORM PB-002</span>
                     </div>
                     <p style="margin: 0; font-size: 12px; color: #757575;">Cross-check uploaded regulatory certifications against national tax records to verify corporate booking eligibility.</p>
@@ -274,27 +214,27 @@
                         <div style="font-size: 12px; font-weight: 700; color: #37474F; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Statutory Verification Checklist</div>
                         <div style="display: flex; flex-direction: column; gap: 8px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 12px;">
                             <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1E293B; cursor: pointer;">
-                                <input type="checkbox" id="chkSec" checked style="accent-color: #2E7D32;">
-                                <span>SEC Certificate <strong>CS201958291-B</strong> (Verified SEC Express)</span>
+                                <input type="checkbox" id="chkSec" style="accent-color: #2E7D32;">
+                                <span>SEC Registration / DTI Permit Validated</span>
                             </label>
                             <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1E293B; cursor: pointer;">
-                                <input type="checkbox" id="chkBir" checked style="accent-color: #2E7D32;">
-                                <span>BIR 2303 TIN <strong>009-881-284-000</strong> (Active RDO 047)</span>
+                                <input type="checkbox" id="chkBir" style="accent-color: #2E7D32;">
+                                <span>BIR Form 2303 Tax Certificate Verified</span>
                             </label>
                             <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1E293B; cursor: pointer;">
-                                <input type="checkbox" id="chkSignatory" checked style="accent-color: #2E7D32;">
-                                <span>Signatory: <strong>Rowena Mae Castaneda</strong> (Secretary Cert Matched)</span>
+                                <input type="checkbox" id="chkSignatory" style="accent-color: #2E7D32;">
+                                <span>Authorized Corporate Signatory Matched</span>
                             </label>
                             <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1E293B; cursor: pointer;">
-                                <input type="checkbox" id="chkAml" checked style="accent-color: #2E7D32;">
-                                <span>AML / Sanctions Screening: <strong style="color: #2E7D32;">Score 98/100 (Clean)</strong></span>
+                                <input type="checkbox" id="chkAml" style="accent-color: #2E7D32;">
+                                <span>AML &amp; Sanctions Screening Cleared</span>
                             </label>
                         </div>
                     </div>
 
                     <div>
-                        <label for="verificationDecisionSelect" style="display: block; font-size: 11px; font-weight: 700; color: #374151; margin-bottom: 6px; text-transform: uppercase;">ACCOUNT VERIFICATION DECISION *</label>
-                        <select id="verificationDecisionSelect" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12px; font-weight: 600; background: #FFFFFF; outline: none; cursor: pointer;">
+                        <label for="verificationDecisionSelect" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Account Verification Decision *</label>
+                        <select id="verificationDecisionSelect" style="width: 100%; font-weight: 600;">
                             <option value="Approved" selected>Approved — Full Enterprise Booking Privileges</option>
                             <option value="Conditional">Conditional — Pending Document Resubmission</option>
                             <option value="Rejected">Rejected — Non-Compliant Entity Credentials</option>
@@ -302,8 +242,8 @@
                     </div>
 
                     <div>
-                        <label for="complianceAuditNotes" style="display: block; font-size: 12px; font-weight: 700; color: #37474F; margin-bottom: 6px;">COMPLIANCE AUDIT NOTES</label>
-                        <textarea id="complianceAuditNotes" rows="3" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12px; font-family: inherit; resize: vertical; box-sizing: border-box; outline: none;" placeholder="Enter audit observations or special SLA requirements...">BIR 2303 &amp; SEC verification confirmed via BIR East Makati RDO 047. Approved for full enterprise booking clearance under RA 10173.</textarea>
+                        <label for="complianceAuditNotes" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Compliance Audit Notes</label>
+                        <textarea id="complianceAuditNotes" rows="3" style="width: 100%; resize: vertical;" placeholder="Enter audit observations or special SLA requirements..."></textarea>
                     </div>
                 </div>
             </div>
@@ -315,14 +255,17 @@
                     <span>Statutory audit trail recorded under RA 10173 &bull; Approval unlocks enterprise booking clearance.</span>
                 </div>
                 <div style="display: flex; gap: 10px;">
-                    <button id="cancelDossierBtn" type="button" style="padding: 8px 16px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #64748B; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">Cancel</button>
-                    <button id="rejectDossierBtn" style="padding: 8px 16px; border: 1px solid #B0BEC5; background: transparent; color: #546E7A; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">Reject Dossier</button>
-                    <button id="authorizeDossierBtn" style="padding: 8px 18px; border: none; background: #2E7D32; color: #FFFFFF; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">Approve &amp; Activate Account &rarr;</button>
+                    <button id="cancelDossierBtn" type="button" class="btn btn-secondary">Cancel</button>
+                    <button id="rejectDossierBtn" type="button" class="btn btn-danger-outline">Reject Dossier</button>
+                    <button id="authorizeDossierBtn" type="button" class="btn btn-primary" style="background: #15803D;">Approve &amp; Activate Account &rarr;</button>
                 </div>
             </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
     <script src="js/admin-portal.js"></script>
 </body>

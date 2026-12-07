@@ -1,561 +1,825 @@
 /**
  * ROVER FLEET SYSTEMS - CLIENT GATEWAY CONTROLLER (js/client-gateway.js)
  * Scoped Multi-Page Architecture (MPA)
- * Handles Corporate Client Portal & Reservation Gateway (PB-005)
+ * Handles Multi-Vehicle Corporate Shuttle Booking & Client Dashboard (PB-005 / PB-006)
  */
 
-document.addEventListener("DOMContentLoaded", () => {
-    // 1. RBAC Route Protection (Client only)
-    const currentUser = window.ROVER_AUTH ? ROVER_AUTH.requireRole("Client") : null;
-    if (window.ROVER_AUTH && !currentUser) return;
+document.addEventListener("DOMContentLoaded", async function () {
+    // 1. Server-Verified RBAC Route Protection (Client only)
+    var sessionCtx = await window.RoverDB.requireAuth("client");
+    if (!sessionCtx) return;
 
-    let currentEditId = null;
+    var reservationsCache = [];
+    var notificationsCache = [];
+    var currentEditId = null;
 
-    // 2. Client Reservations Rendering & State
-    function renderClientReservations() {
-        const db = ROVER_DB.get();
-        const reservations = db.reservations || [];
-
-        // Update Client Metrics
-        const totalBookings = reservations.length;
-        const pendingCount = reservations.filter(r => r.status === "Pending" || r.status === "Pending Review").length;
-        const confirmedCount = reservations.filter(r => r.status === "Confirmed" || r.status === "Confirmed & Dispatched" || r.status === "Confirmed & Staged" || r.status === "Dispatched").length;
-
-        const metricTotal = document.getElementById("metricTotalBookings");
-        const metricPending = document.getElementById("metricPendingReviews") || document.getElementById("metricPendingReview");
-        const metricConfirmed = document.getElementById("metricConfirmedShuttles");
-
-        if (metricTotal) metricTotal.innerText = totalBookings;
-        if (metricPending) metricPending.innerText = pendingCount;
-        if (metricConfirmed) metricConfirmed.innerText = confirmedCount;
-
-        // Render Table if present (request-service.html)
-        const tbody = document.getElementById("clientReservationTableBody") || document.getElementById("clientReservationsTableBody");
-        if (!tbody) return;
-
-        const searchInput = document.getElementById("reservationSearchInput");
-        const filterSelect = document.getElementById("statusFilterSelect");
-
-        const q = searchInput ? searchInput.value.toLowerCase().trim() : "";
-        const filterVal = filterSelect ? filterSelect.value : "ALL";
-
-        const filtered = reservations.filter(r => {
-            const fVal = filterVal.toUpperCase();
-            const rStat = (r.status || "").toUpperCase();
-
-            const matchesFilter = 
-                fVal === "ALL" || fVal === "" ? true :
-                fVal.includes("PENDING") ? rStat.includes("PENDING") :
-                fVal.includes("CONFIRM") ? (rStat.includes("CONFIRM") || rStat.includes("DISPATCH")) :
-                fVal.includes("COMPLETE") ? rStat.includes("COMPLETE") :
-                fVal.includes("CANCEL") ? rStat.includes("CANCEL") :
-                rStat === fVal;
-
-            const matchesSearch = !q ||
-                (r.id && r.id.toLowerCase().includes(q)) ||
-                (r.route && r.route.toLowerCase().includes(q)) ||
-                (r.pickup && r.pickup.toLowerCase().includes(q)) ||
-                (r.destination && r.destination.toLowerCase().includes(q)) ||
-                (r.vehicleType && r.vehicleType.toLowerCase().includes(q));
-
-            return matchesFilter && matchesSearch;
-        });
-
-        // Update record count badge and pagination info
-        const recordCountBadge = document.getElementById("recordCountBadge");
-        if (recordCountBadge) {
-            recordCountBadge.innerText = `${reservations.length} records`;
-        }
-
-        const paginationInfo = document.getElementById("paginationInfo");
-        if (paginationInfo) {
-            const displayCount = Math.min(filtered.length, 4);
-            paginationInfo.innerText = `Showing 1 to ${displayCount} of ${reservations.length} requests`;
-        }
-
-        tbody.innerHTML = "";
-        if (filtered.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="7" style="text-align: center; color: #78909C; padding: 2rem;">
-                        No reservation records match the criteria.
-                    </td>
-                </tr>
-            `;
-            return;
-        }
-
-        filtered.forEach(r => {
-            const tr = document.createElement("tr");
-            tr.style.borderBottom = "1px solid #ECEFF1";
-
-            const isCancelled = r.status === "Cancelled";
-            const isConflict = r.status === "Pending Assignment / Conflict Block" || r.status === "Conflict" || r.auditStatus === "Schedule Overlap";
-            const isInTransit = r.status === "In Transit (Live)" || r.status === "In Transit" || r.status === "En Route";
-            const isDispatched = r.status === "Dispatched" || r.status === "Confirmed & Staged" || r.status === "Confirmed & Dispatched";
-            const isStaged = r.status === "Staged (Pending Admin Approval)" || r.status === "Staged" || (r.auditStatus && r.auditStatus.includes("Awaiting Gate Pass"));
-            const isAssigned = r.status === "Assigned" || (r.auditStatus && r.auditStatus.includes("Assigned"));
-            const isPending = r.status === "Pending" || r.status === "Pending Review";
-            const isConfirmed = r.status === "Confirmed" || r.status === "Approved";
-            const isCompleted = r.status === "Completed" || r.status === "Closed";
-
-            const statusBadge = isCancelled ?
-                `<span class="status-pill status-cancelled" style="background: #FFEBEE; color: #C62828; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">&#10006; Cancelled</span>` :
-                isConflict ?
-                `<span class="status-pill status-conflict" style="background: #FFEBEE; color: #C62828; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="font-size: 8px;">&#9679;</span> Pending Assignment / Conflict Block</span>` :
-                isInTransit ?
-                `<span class="status-pill status-in-transit" style="background: #E0F2FE; color: #0284C7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="font-size: 8px;">&#9679;</span> In Transit (Live)</span>` :
-                isDispatched ?
-                `<span class="status-pill status-dispatched" style="background: #E8F5E9; color: #2E7D32; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">&#10004; Dispatched</span>` :
-                isStaged ?
-                `<span class="status-pill status-staged" style="background: #FFF8E1; color: #E65100; border: 1px solid #FFE082; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="font-size: 8px;">&#9679;</span> Staged (Pending Admin Approval)</span>` :
-                isAssigned ?
-                `<span class="status-pill status-assigned" style="background: #E8F5E9; color: #2E7D32; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">&#10004; Assigned (Clear)</span>` :
-                isConfirmed ? 
-                `<span class="status-pill status-confirmed" style="background: #E8F5E9; color: #2E7D32; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">&#10004; Confirmed</span>` :
-                isCompleted ?
-                `<span class="status-pill status-completed" style="background: #F5F5F5; color: #616161; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">Completed</span>` :
-                `<span class="status-pill status-pending" style="background: #FFF3E0; color: #E65100; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="font-size: 8px;">&#9679;</span> Pending Review</span>`;
-
-            // Strict 7-Column Layout mapping 1:1 with Table Headers
-            const cleanId = (r.id || "").replace(/^#/, "");
-            const paramId = encodeURIComponent(cleanId);
-            const safeDisplayId = escapeHTML(r.id);
-            const safeVehicleType = escapeHTML(r.vehicleType || "Toyota HiAce Commuter (14 Seats)");
-            const safePickup = escapeHTML(r.pickup || r.origin || "Metro Manila Hub");
-            const safeDestination = escapeHTML(r.destination || "Destination Terminal");
-            const safeSchedule = escapeHTML(r.schedule || r.start || "");
-            const safeReturn = r.return ? escapeHTML(r.return) : "";
-
-            tr.innerHTML = `
-                <!-- 1. REQUEST ID -->
-                <td style="padding: 16px 20px; font-weight: 700; color: #C62828; white-space: nowrap;">
-                    <a href="reservation-details.html?id=${paramId}" style="color: #C62828; text-decoration: none; font-weight: 700;">${safeDisplayId}</a>
-                </td>
-
-                <!-- 2. VEHICLE TYPE -->
-                <td style="padding: 16px 20px;">
-                    <div style="font-weight: 600; color: #212121;">${safeVehicleType}</div>
-                    <div style="font-size: 11px; color: #78909C; margin-top: 2px;">${r.units || 1} Assigned Unit${(r.units > 1) ? 's' : ''}</div>
-                </td>
-
-                <!-- 3. PICKUP LOCATION -->
-                <td style="padding: 16px 20px; font-size: 13px; color: #424242;">
-                    <div style="font-weight: 500;">${safePickup}</div>
-                </td>
-
-                <!-- 4. DESTINATION -->
-                <td style="padding: 16px 20px; font-size: 13px; color: #424242;">
-                    <div style="font-weight: 500;">${safeDestination}</div>
-                </td>
-
-                <!-- 5. DATE & TIME -->
-                <td style="padding: 16px 20px; font-size: 12px; color: #37474F;">
-                    <div style="font-weight: 600;">${safeSchedule}</div>
-                    ${safeReturn ? `<div style="color: #78909C; font-size: 11px; margin-top: 2px;">Return: ${safeReturn}</div>` : ''}
-                </td>
-
-                <!-- 6. STATUS -->
-                <td style="padding: 16px 20px; white-space: nowrap;">
-                    ${statusBadge}
-                </td>
-
-                <!-- 7. ACTIONS -->
-                <td style="padding: 16px 20px; white-space: nowrap;">
-                    ${isCancelled ? `
-                        <span style="color: #9E9E9E; font-style: italic; font-size: 12px;">Cancelled</span>
-                    ` : `
-                        <a href="reservation-details.html?id=${paramId}" style="color: #D32F2F; text-decoration: none; font-weight: 600; font-size: 13px;">View Manifest →</a>
-                    `}
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        // 3. Render Dashboard Table if present on client.html
-        const dashTbody = document.getElementById("clientDashboardTableBody");
-        if (dashTbody) {
-            dashTbody.innerHTML = "";
-            const recentFour = reservations.slice(0, 4);
-            recentFour.forEach(r => {
-                const tr = document.createElement("tr");
-                const isCancelled = r.status === "Cancelled";
-                const isConflict = r.status === "Pending Assignment / Conflict Block" || r.status === "Conflict" || r.auditStatus === "Schedule Overlap";
-                const isInTransit = r.status === "In Transit (Live)" || r.status === "In Transit" || r.status === "En Route";
-                const isDispatched = r.status === "Dispatched" || r.status === "Confirmed & Staged" || r.status === "Confirmed & Dispatched";
-                const isStaged = r.status === "Staged (Pending Admin Approval)" || r.status === "Staged" || (r.auditStatus && r.auditStatus.includes("Awaiting Gate Pass"));
-                const isAssigned = r.status === "Assigned" || (r.auditStatus && r.auditStatus.includes("Assigned"));
-                const isPending = r.status === "Pending" || r.status === "Pending Review";
-                const isConfirmed = r.status === "Confirmed" || r.status === "Approved";
-                const isCompleted = r.status === "Completed" || r.status === "Closed";
-
-                const statusBadge = isCancelled ?
-                    `<span class="status-pill status-cancelled" style="background: #FFEBEE; color: #C62828; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">&#10006; Cancelled</span>` :
-                    isConflict ?
-                    `<span class="status-pill status-conflict" style="background: #FFEBEE; color: #C62828; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">Pending Assignment / Conflict Block</span>` :
-                    isInTransit ?
-                    `<span class="status-pill status-in-transit" style="background: #E0F2FE; color: #0284C7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">● In Transit (Live)</span>` :
-                    isDispatched ?
-                    `<span class="status-pill status-dispatched" style="background: #E8F5E9; color: #2E7D32; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">✓ Dispatched</span>` :
-                    isStaged ?
-                    `<span class="status-pill status-staged" style="background: #FFF8E1; color: #E65100; border: 1px solid #FFE082; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">● Staged (Pending Admin Approval)</span>` :
-                    isAssigned ?
-                    `<span class="status-pill status-assigned" style="background: #E8F5E9; color: #2E7D32; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">✓ Assigned (Clear)</span>` :
-                    isConfirmed ? 
-                    `<span class="status-pill status-confirmed" style="background: #E8F5E9; color: #2E7D32; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">✓ Confirmed</span>` :
-                    isCompleted ?
-                    `<span class="status-pill status-completed" style="background: #F5F5F5; color: #616161; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">Completed</span>` :
-                    `<span class="status-pill status-pending" style="background: #FFF3E0; color: #E65100; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">● Pending Review</span>`;
-
-                const cleanId = (r.id || "").replace(/^#/, "");
-                const paramId = encodeURIComponent(cleanId);
-                const safeDisplayId = escapeHTML(r.id);
-                const safeVehicleType = escapeHTML(r.vehicleType || "Toyota HiAce Commuter (14 Seats)");
-                const routeDesc = escapeHTML(r.route || (r.pickup ? `${r.pickup} → ${r.destination}` : "Manila Route"));
-                const dateDesc = escapeHTML(r.schedule || r.start || "Scheduled Shift");
-                const shiftDesc = escapeHTML(r.pickupWindow || r.notes || "Standard Operations Window");
-
-                tr.innerHTML = `
-                    <td style="padding: 1rem 1.5rem; border-bottom: 1px solid #EEEEEE; font-size: 0.875rem;"><strong>${safeDisplayId}</strong></td>
-                    <td style="padding: 1rem 1.5rem; border-bottom: 1px solid #EEEEEE; font-size: 0.875rem; color: #424242;">${safeVehicleType}<br><span style="font-size: 0.75rem; color: #757575;">${routeDesc}</span></td>
-                    <td style="padding: 1rem 1.5rem; border-bottom: 1px solid #EEEEEE; font-size: 0.875rem; color: #424242;">${dateDesc}<br><span style="font-size: 0.75rem; color: #757575;">${shiftDesc}</span></td>
-                    <td style="padding: 1rem 1.5rem; border-bottom: 1px solid #EEEEEE;">${statusBadge}</td>
-                    <td style="padding: 1rem 1.5rem; border-bottom: 1px solid #EEEEEE;"><a href="reservation-details.html?id=${paramId}" style="color: #1976D2; font-size: 0.875rem; font-weight: 600; text-decoration: none;">View Details</a></td>
-                `;
-                dashTbody.appendChild(tr);
-            });
-        }
-
-        // Bind Action Buttons
-        bindActionButtons();
-    }
-
-    // Bind Cancel & Modify Buttons
-    function bindActionButtons() {
-        // Cancel capability
-        const cancelButtons = document.querySelectorAll(".btn-cancel-res");
-        cancelButtons.forEach(btn => {
-            btn.addEventListener("click", (e) => {
-                e.preventDefault();
-                const resId = btn.dataset.id;
-                if (!resId) return;
-
-                const db = ROVER_DB.get();
-                const res = (db.reservations || []).find(x => x.id === resId);
-                if (!res) return;
-
-                const confirmed = confirm(`Are you sure you want to cancel reservation ${resId} (${res.vehicleType})?\n\nThis will release the reserved fleet units and notify dispatch.`);
-                if (!confirmed) return;
-
-                res.status = "Cancelled";
-                res.cancelledAt = new Date().toISOString();
-                ROVER_DB.save(db);
-                renderClientReservations();
-            });
-        });
-
-        // Modify capability
-        const modifyButtons = document.querySelectorAll(".btn-modify-res");
-        modifyButtons.forEach(btn => {
-            btn.addEventListener("click", (e) => {
-                e.preventDefault();
-                const resId = btn.dataset.id;
-                if (!resId) return;
-
-                const db = ROVER_DB.get();
-                const res = (db.reservations || []).find(x => x.id === resId);
-                if (!res) return;
-
-                openModalForEdit(res);
-            });
-        });
-    }
-
-    // Helper: Date Formatter
-    function formatDateTimeString(dtStr) {
-        if (!dtStr) return "";
-        const d = new Date(dtStr);
-        if (isNaN(d.getTime())) return dtStr;
-        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        const month = months[d.getMonth()];
-        const day = String(d.getDate()).padStart(2, '0');
-        const year = d.getFullYear();
-        let hours = d.getHours();
-        const minutes = String(d.getMinutes()).padStart(2, '0');
-        const ampm = hours >= 12 ? 'PM' : 'AM';
-        hours = hours % 12 || 12;
-        const strHours = String(hours).padStart(2, '0');
-        return `${month} ${day}, ${year} • ${strHours}:${minutes} ${ampm}`;
-    }
-
-    // 3. Modal Controls for Request Service
-    const modal = document.getElementById("reservationModal");
-    const openBtn = document.getElementById("openReservationModalBtn");
-    const closeBtn = document.getElementById("closeReservationModalBtn");
-    const cancelBtn = document.getElementById("cancelReservationBtn");
-    const submitBtn = document.getElementById("submitReservationBtn");
-    const deleteBtn = document.getElementById("modalDeleteResBtn");
-    const errorDiv = document.getElementById("reservationModalError");
-    const modalTitle = document.getElementById("reservationModalTitle");
-
-    // Philippine Fleet Capacity Mapping (Authorized Commercial Fleet Roster)
-    const FLEET_CAPACITIES = {
-        "Toyota HiAce Commuter (14 Seats)": 14,
-        "Toyota HiAce GL Grandia (12 Seats)": 12,
-        "Nissan NV350 Urvan (15 Seats)": 15,
-        "Hyundai Grand Starex / Staria (10 Seats)": 10,
-        "Mitsubishi L300 FB Body (16 Seats)": 16,
-        "Isuzu Traviz Commercial Shuttle (16 Seats)": 16
+    var fmt = window.RoverFormat || {
+        formatLabel: function (v) { return String(v || ""); },
+        formatCurrencyPhp: function (v) { return "\u20B1" + Number(v || 0).toFixed(2); }
     };
 
-    function getVehicleCapacity(type) {
-        if (!type) return 14;
-        for (const [key, cap] of Object.entries(FLEET_CAPACITIES)) {
-            if (type.includes(key) || key.includes(type)) return cap;
-        }
-        if (type.includes("Traviz") || type.includes("L300")) return 16;
-        if (type.includes("Urvan")) return 15;
-        if (type.includes("Grandia")) return 12;
-        if (type.includes("Starex") || type.includes("Staria")) return 10;
-        return 14;
-    }
-
-    const vehicleTypeSelectEl = document.getElementById("vehicleTypeSelect");
-    const unitQuantityInputEl = document.getElementById("unitQuantityInput");
-    const estimatedPaxInputEl = document.getElementById("estimatedPaxInput");
-
-    function updateCapacityGuards() {
-        if (!vehicleTypeSelectEl || !unitQuantityInputEl || !estimatedPaxInputEl) return;
-        const selectedType = vehicleTypeSelectEl.value;
-        const perUnitCap = getVehicleCapacity(selectedType);
-        const qty = parseInt(unitQuantityInputEl.value, 10) || 1;
-        const maxCapacity = perUnitCap * qty;
-        estimatedPaxInputEl.max = maxCapacity;
-        if (parseInt(estimatedPaxInputEl.value, 10) > maxCapacity || !estimatedPaxInputEl.value) {
-            estimatedPaxInputEl.value = maxCapacity;
+    function notify(msg, type) {
+        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {
+            window.ROVER_UI.showToast(msg, type || "info");
         }
     }
 
-    if (vehicleTypeSelectEl) {
-        vehicleTypeSelectEl.addEventListener("change", updateCapacityGuards);
+    function clearElement(el) {
+        if (!el) return;
+        while (el.firstChild) {
+            el.removeChild(el.firstChild);
+        }
     }
-    if (unitQuantityInputEl) {
-        unitQuantityInputEl.addEventListener("input", updateCapacityGuards);
+
+    function toLocalDatetimeInput(iso) {
+        if (!iso) return "";
+        var d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        var off = d.getTimezoneOffset();
+        var local = new Date(d.getTime() - off * 60000);
+        return local.toISOString().slice(0, 16);
     }
+
+    function stripLegacyPreferencePrefix(notes) {
+        return String(notes || "").replace(/^\[Preference:[^\]]*\]\s*/i, "").trim();
+    }
+
+    function buildStatusPill(statusCode) {
+        var code = String(statusCode || "submitted").toLowerCase();
+        var label = fmt.formatLabel(code);
+        var pill = document.createElement("span");
+        pill.className = "rover-pill";
+
+        if (code === "cancelled" || code === "needs_correction") {
+            pill.classList.add("rover-pill-crimson");
+        } else if (code === "completed") {
+            pill.classList.add("rover-pill-neutral");
+        } else if (code === "en_route" || code === "in_transit") {
+            pill.classList.add("rover-pill-blue");
+        } else if (code === "confirmed" || code === "driver_assigned") {
+            pill.classList.add("rover-pill-green");
+        } else {
+            pill.classList.add("rover-pill-amber");
+        }
+        pill.textContent = label;
+        return pill;
+    }
+
+    function syncClientNoticeBanner() {
+        var banner = document.getElementById("clientDispatchNoticeBanner");
+        if (!banner) return;
+
+        var badgeEl = document.getElementById("clientNoticeBadge");
+        var textEl = document.getElementById("clientNoticeText");
+        var latestUnread = notificationsCache.find(function (n) { return n && !n.is_read; });
+
+        if (latestUnread) {
+            if (badgeEl) badgeEl.textContent = (latestUnread.title || "DISPATCH NOTICE").toUpperCase();
+            if (textEl) textEl.textContent = latestUnread.message || "";
+            banner.style.display = "flex";
+        } else {
+            banner.style.display = "none";
+        }
+    }
+
+    // In-Page Multi-Unit Booking Detail Modal
+    var detailModal = document.getElementById("clientBookingDetailModal");
+    var closeDetailBtn = document.getElementById("closeClientDetailModalBtn");
+    var dismissDetailBtn = document.getElementById("dismissClientDetailModalBtn");
+
+    function closeDetailModal() {
+        if (detailModal) detailModal.style.display = "none";
+    }
+
+    function openDetailModal(res) {
+        if (!detailModal || !res) return;
+        var heading = document.getElementById("detailModalHeading");
+        var subtitle = document.getElementById("detailModalSubtitle");
+        var routeEl = document.getElementById("detailModalRoute");
+        var schedEl = document.getElementById("detailModalSchedule");
+        var bodyEl = document.getElementById("detailModalAllocationsBody");
+        var linkEl = document.getElementById("detailModalManifestLink");
+
+        if (heading) heading.textContent = "Reservation Units: " + res.displayId;
+        if (subtitle) subtitle.textContent = res.unitSummary + " \u2022 Status: " + fmt.formatLabel(res.statusCode);
+        if (routeEl) routeEl.textContent = res.route;
+        if (schedEl) schedEl.textContent = res.schedule;
+        if (linkEl) linkEl.href = "reservation-details.html?id=" + encodeURIComponent(res.id);
+
+        if (bodyEl) {
+            clearElement(bodyEl);
+            var allocs = Array.isArray(res.allocations) ? res.allocations : [];
+            if (allocs.length === 0) {
+                var emptyBox = document.createElement("div");
+                emptyBox.className = "allocation-slot-status";
+                emptyBox.textContent = "No unit allocation slots recorded for this reservation.";
+                bodyEl.appendChild(emptyBox);
+            } else {
+                allocs.forEach(function (alloc) {
+                    var card = document.createElement("div");
+                    card.className = "allocation-slot-card";
+
+                    var topRow = document.createElement("div");
+                    topRow.className = "allocation-slot-header";
+                    var titleEl = document.createElement("span");
+                    titleEl.className = "allocation-slot-title";
+                    titleEl.textContent = alloc.slotLabel + " \u2022 " + alloc.requestedModel;
+                    topRow.appendChild(titleEl);
+                    topRow.appendChild(buildStatusPill(alloc.unitStatusCode));
+                    card.appendChild(topRow);
+
+                    var grid = document.createElement("div");
+                    grid.className = "allocation-slot-grid";
+
+                    var vehBox = document.createElement("div");
+                    var vehLbl = document.createElement("div");
+                    vehLbl.className = "detail-label";
+                    vehLbl.textContent = "Assigned Vehicle";
+                    var vehVal = document.createElement("div");
+                    vehVal.style.cssText = "font-size: 0.875rem; font-weight: 600; color: #1E293B; margin-top: 2px;";
+                    vehVal.textContent = alloc.vehicle
+                        ? (alloc.vehicle.model + " (" + alloc.vehicle.plate_number + ")")
+                        : "Pending Vehicle Assignment";
+                    vehBox.appendChild(vehLbl);
+                    vehBox.appendChild(vehVal);
+
+                    var drvBox = document.createElement("div");
+                    var drvLbl = document.createElement("div");
+                    drvLbl.className = "detail-label";
+                    drvLbl.textContent = "Assigned Driver";
+                    var drvVal = document.createElement("div");
+                    drvVal.style.cssText = "font-size: 0.875rem; font-weight: 600; color: #1E293B; margin-top: 2px;";
+                    drvVal.textContent = alloc.driverName
+                        ? (alloc.driverName + (alloc.driverLicense ? " (" + alloc.driverLicense + ")" : ""))
+                        : "Pending Driver Assignment";
+                    drvBox.appendChild(drvLbl);
+                    drvBox.appendChild(drvVal);
+
+                    grid.appendChild(vehBox);
+                    grid.appendChild(drvBox);
+                    card.appendChild(grid);
+                    bodyEl.appendChild(card);
+                });
+            }
+        }
+
+        detailModal.style.display = "flex";
+    }
+
+    if (closeDetailBtn) closeDetailBtn.addEventListener("click", closeDetailModal);
+    if (dismissDetailBtn) dismissDetailBtn.addEventListener("click", closeDetailModal);
+    if (detailModal) {
+        detailModal.addEventListener("click", function (e) {
+            if (e.target === detailModal) closeDetailModal();
+        });
+    }
+
+    function matchesSearchQuery(r, q) {
+        if (!q) return true;
+        return (
+            r.displayId.toLowerCase().includes(q) ||
+            r.route.toLowerCase().includes(q) ||
+            r.origin.toLowerCase().includes(q) ||
+            r.destination.toLowerCase().includes(q) ||
+            r.unitSummary.toLowerCase().includes(q) ||
+            fmt.formatLabel(r.statusCode).toLowerCase().includes(q)
+        );
+    }
+
+    function matchesStatusFilter(r, filterCode) {
+        var f = String(filterCode || "all").toLowerCase();
+        if (!f || f === "all") return true;
+        return r.statusCode === f;
+    }
+
+    function renderAll() {
+        var myId = sessionCtx.user.id;
+        var reservations = reservationsCache.filter(function (r) {
+            return r.client_id === myId;
+        });
+
+        syncClientNoticeBanner();
+
+        var totalBookings = reservations.length;
+        var pendingCount = reservations.filter(function (r) {
+            return r.statusCode === "submitted" || r.statusCode === "needs_correction" || r.statusCode === "pending_dispatch";
+        }).length;
+        var activeOrDispatched = reservations.filter(function (r) {
+            return ["confirmed", "pending_dispatch", "driver_assigned", "en_route", "in_transit"].indexOf(r.statusCode) !== -1;
+        });
+        var inTransitNow = activeOrDispatched.filter(function (r) {
+            return r.statusCode === "in_transit" || r.statusCode === "en_route";
+        }).length;
+        var confirmedCount = reservations.filter(function (r) {
+            return ["confirmed", "driver_assigned", "en_route", "in_transit", "completed"].indexOf(r.statusCode) !== -1;
+        }).length;
+
+        var metricTotal = document.getElementById("metricTotalBookings");
+        var metricPending = document.getElementById("metricPendingReviews") || document.getElementById("metricPendingReview");
+        var metricConfirmed = document.getElementById("metricConfirmedShuttles");
+        var sidebarBadge = document.getElementById("sidebarActiveBookingsCount");
+
+        if (metricTotal) metricTotal.textContent = String(totalBookings);
+        if (metricPending) metricPending.textContent = String(pendingCount);
+        if (metricConfirmed) metricConfirmed.textContent = String(confirmedCount);
+        if (sidebarBadge) sidebarBadge.textContent = String(activeOrDispatched.length);
+
+        var dashActiveCountEl = document.getElementById("clientDashActiveCount");
+        var dashActiveSubEl = document.getElementById("clientDashActiveSub");
+        if (dashActiveCountEl) dashActiveCountEl.textContent = String(activeOrDispatched.length);
+        if (dashActiveSubEl) {
+            dashActiveSubEl.textContent = inTransitNow + " In Transit / " + Math.max(0, activeOrDispatched.length - inTransitNow) + " Confirmed or Assigned";
+        }
+
+        // Request Service Table (request-service.html)
+        var tbody = document.getElementById("clientReservationTableBody") || document.getElementById("clientReservationsTableBody");
+        if (tbody) {
+            var searchInput = document.getElementById("reservationSearchInput");
+            var filterSelect = document.getElementById("statusFilterSelect");
+            var q = searchInput ? searchInput.value.toLowerCase().trim() : "";
+            var filterVal = filterSelect ? filterSelect.value : "all";
+
+            var filtered = reservations.filter(function (r) {
+                return matchesStatusFilter(r, filterVal) && matchesSearchQuery(r, q);
+            });
+
+            var recordCountBadge = document.getElementById("recordCountBadge");
+            if (recordCountBadge) recordCountBadge.textContent = reservations.length + " records";
+
+            var paginationInfo = document.getElementById("paginationInfo");
+            if (paginationInfo) {
+                paginationInfo.textContent = filtered.length === 0
+                    ? "Showing 0 of " + reservations.length + " requests"
+                    : "Showing 1 to " + filtered.length + " of " + reservations.length + " requests";
+            }
+
+            clearElement(tbody);
+            if (filtered.length === 0) {
+                var emptyTr = document.createElement("tr");
+                var emptyTd = document.createElement("td");
+                emptyTd.colSpan = 7;
+                emptyTd.style.cssText = "text-align: center; color: #64748B; padding: 2rem;";
+                emptyTd.textContent = "No reservation records match the selected filter or search criteria.";
+                emptyTr.appendChild(emptyTd);
+                tbody.appendChild(emptyTr);
+            } else {
+                filtered.forEach(function (r) {
+                    var tr = document.createElement("tr");
+                    tr.style.borderBottom = "1px solid #E2E8F0";
+                    var paramId = encodeURIComponent(r.id);
+
+                    var tdId = document.createElement("td");
+                    tdId.style.cssText = "padding: 14px 18px; font-weight: 700; white-space: nowrap;";
+                    var idLink = document.createElement("a");
+                    idLink.href = "reservation-details.html?id=" + paramId;
+                    idLink.style.cssText = "color: #D32F2F; text-decoration: none; font-weight: 700;";
+                    idLink.className = "tabular-nums";
+                    idLink.textContent = r.displayId;
+                    tdId.appendChild(idLink);
+
+                    var tdVeh = document.createElement("td");
+                    tdVeh.style.padding = "14px 18px";
+                    var vehMain = document.createElement("div");
+                    vehMain.style.cssText = "font-weight: 600; color: #1E293B;";
+                    vehMain.textContent = r.unitSummary;
+                    var vehSub = document.createElement("div");
+                    vehSub.style.cssText = "font-size: 0.75rem; color: #64748B; margin-top: 2px;";
+                    vehSub.textContent = r.assignmentProgressText;
+                    tdVeh.appendChild(vehMain);
+                    tdVeh.appendChild(vehSub);
+
+                    var tdPickup = document.createElement("td");
+                    tdPickup.style.cssText = "padding: 14px 18px; color: #1E293B;";
+                    tdPickup.textContent = r.origin;
+
+                    var tdDest = document.createElement("td");
+                    tdDest.style.cssText = "padding: 14px 18px; color: #1E293B;";
+                    tdDest.textContent = r.destination;
+
+                    var tdSched = document.createElement("td");
+                    tdSched.style.cssText = "padding: 14px 18px; font-size: 0.8125rem; color: #1E293B;";
+                    var schedMain = document.createElement("div");
+                    schedMain.style.fontWeight = "600";
+                    schedMain.textContent = r.schedule;
+                    tdSched.appendChild(schedMain);
+                    if (r.return && r.return !== "\u2014") {
+                        var schedRet = document.createElement("div");
+                        schedRet.style.cssText = "color: #64748B; font-size: 0.75rem; margin-top: 2px;";
+                        schedRet.textContent = "Return: " + r.return;
+                        tdSched.appendChild(schedRet);
+                    }
+
+                    var tdStatus = document.createElement("td");
+                    tdStatus.style.cssText = "padding: 14px 18px; white-space: nowrap;";
+                    tdStatus.appendChild(buildStatusPill(r.statusCode));
+
+                    var tdActions = document.createElement("td");
+                    tdActions.style.cssText = "padding: 14px 18px; white-space: nowrap;";
+                    var actWrap = document.createElement("div");
+                    actWrap.className = "table-actions-cell";
+
+                    var detailBtn = document.createElement("button");
+                    detailBtn.type = "button";
+                    detailBtn.className = "btn-table-outline";
+                    detailBtn.textContent = "Units (" + r.unitCount + ")";
+                    detailBtn.addEventListener("click", function () {
+                        openDetailModal(r);
+                    });
+                    actWrap.appendChild(detailBtn);
+
+                    if (r.statusCode === "submitted" || r.statusCode === "needs_correction") {
+                        var editBtn = document.createElement("button");
+                        editBtn.type = "button";
+                        editBtn.className = r.statusCode === "needs_correction" ? "btn-table-crimson" : "btn-table-outline";
+                        editBtn.textContent = r.statusCode === "needs_correction" ? "Revise & Resubmit" : "Edit";
+                        editBtn.addEventListener("click", function () {
+                            openModalForEdit(r);
+                        });
+                        actWrap.appendChild(editBtn);
+                    }
+
+                    var viewLink = document.createElement("a");
+                    viewLink.href = "reservation-details.html?id=" + paramId;
+                    viewLink.className = "btn btn-ghost btn-sm";
+                    viewLink.textContent = "Manifest";
+                    actWrap.appendChild(viewLink);
+                    tdActions.appendChild(actWrap);
+
+                    tr.appendChild(tdId);
+                    tr.appendChild(tdVeh);
+                    tr.appendChild(tdPickup);
+                    tr.appendChild(tdDest);
+                    tr.appendChild(tdSched);
+                    tr.appendChild(tdStatus);
+                    tr.appendChild(tdActions);
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        // Dashboard Recent Requests Table (client.html)
+        var dashTbody = document.getElementById("clientDashboardTableBody");
+        if (dashTbody) {
+            var dashSearch = document.getElementById("clientDashSearchInput");
+            var dashFilter = document.getElementById("clientDashStatusFilter");
+            var dq = dashSearch ? dashSearch.value.toLowerCase().trim() : "";
+            var df = dashFilter ? dashFilter.value : "all";
+
+            var dashRows = reservations.filter(function (r) {
+                return matchesStatusFilter(r, df) && matchesSearchQuery(r, dq);
+            }).slice(0, 8);
+
+            clearElement(dashTbody);
+            if (dashRows.length === 0) {
+                var trE = document.createElement("tr");
+                var tdE = document.createElement("td");
+                tdE.colSpan = 5;
+                tdE.style.cssText = "padding: 1.75rem; text-align: center; color: #64748B;";
+                tdE.textContent = "No recent corporate reservations match the selected filter.";
+                trE.appendChild(tdE);
+                dashTbody.appendChild(trE);
+            } else {
+                dashRows.forEach(function (r) {
+                    var tr = document.createElement("tr");
+                    var paramId = encodeURIComponent(r.id);
+
+                    var tdId = document.createElement("td");
+                    tdId.style.cssText = "padding: 14px 18px; border-bottom: 1px solid #E2E8F0;";
+                    var strongId = document.createElement("strong");
+                    strongId.className = "tabular-nums";
+                    strongId.style.color = "#D32F2F";
+                    strongId.textContent = r.displayId;
+                    tdId.appendChild(strongId);
+
+                    var tdRoute = document.createElement("td");
+                    tdRoute.style.cssText = "padding: 14px 18px; border-bottom: 1px solid #E2E8F0; color: #1E293B;";
+                    var vTitle = document.createElement("div");
+                    vTitle.style.fontWeight = "600";
+                    vTitle.textContent = r.unitSummary;
+                    var rSub = document.createElement("div");
+                    rSub.style.cssText = "font-size: 0.75rem; color: #64748B;";
+                    rSub.textContent = r.route;
+                    tdRoute.appendChild(vTitle);
+                    tdRoute.appendChild(rSub);
+
+                    var tdDate = document.createElement("td");
+                    tdDate.style.cssText = "padding: 14px 18px; border-bottom: 1px solid #E2E8F0; color: #1E293B;";
+                    var dMain = document.createElement("div");
+                    dMain.style.fontWeight = "600";
+                    dMain.textContent = r.schedule;
+                    var dSub = document.createElement("div");
+                    dSub.style.cssText = "font-size: 0.75rem; color: #64748B;";
+                    dSub.textContent = r.assignmentProgressText;
+                    tdDate.appendChild(dMain);
+                    tdDate.appendChild(dSub);
+
+                    var tdStat = document.createElement("td");
+                    tdStat.style.cssText = "padding: 14px 18px; border-bottom: 1px solid #E2E8F0;";
+                    tdStat.appendChild(buildStatusPill(r.statusCode));
+
+                    var tdAct = document.createElement("td");
+                    tdAct.style.cssText = "padding: 14px 18px; border-bottom: 1px solid #E2E8F0;";
+                    var actWrap = document.createElement("div");
+                    actWrap.className = "table-actions-cell";
+
+                    var unitsBtn = document.createElement("button");
+                    unitsBtn.type = "button";
+                    unitsBtn.className = "btn-table-outline";
+                    unitsBtn.textContent = "Units (" + r.unitCount + ")";
+                    unitsBtn.addEventListener("click", function () {
+                        openDetailModal(r);
+                    });
+                    actWrap.appendChild(unitsBtn);
+
+                    var link = document.createElement("a");
+                    link.href = "reservation-details.html?from=client&id=" + paramId;
+                    link.className = "btn btn-ghost btn-sm";
+                    link.textContent = "Manifest";
+                    actWrap.appendChild(link);
+
+                    tdAct.appendChild(actWrap);
+
+                    tr.appendChild(tdId);
+                    tr.appendChild(tdRoute);
+                    tr.appendChild(tdDate);
+                    tr.appendChild(tdStat);
+                    tr.appendChild(tdAct);
+                    dashTbody.appendChild(tr);
+                });
+            }
+        }
+    }
+
+    async function loadClientData() {
+        try {
+            var res = await Promise.all([
+                window.RoverDB.getReservations(),
+                window.RoverDB.getNotifications()
+            ]);
+            reservationsCache = res[0];
+            notificationsCache = res[1];
+            renderAll();
+        } catch (err) {
+            notify(window.RoverDB.sanitizeError(err, "Unable to synchronize client reservation records."), "error");
+        }
+    }
+
+    // Multi-Vehicle Builder Modal Controls (PB-005)
+    var modal = document.getElementById("reservationModal");
+    var openBtn = document.getElementById("openReservationModalBtn");
+    var closeBtn = document.getElementById("closeReservationModalBtn");
+    var cancelBtn = document.getElementById("cancelReservationBtn");
+    var submitBtn = document.getElementById("submitReservationBtn");
+    var deleteBtn = document.getElementById("modalDeleteResBtn");
+    var errorDiv = document.getElementById("reservationModalError");
+    var modalTitle = document.getElementById("reservationModalTitle");
+    var linesContainer = document.getElementById("bookingVehicleLinesContainer");
+    var addLineBtn = document.getElementById("btnAddBookingVehicleLine");
+    var totalUnitsLabel = document.getElementById("bookingTotalUnitsLabel");
+    var estRateLabel = document.getElementById("bookingEstRateLabel");
+    var estimatedPaxInputEl = document.getElementById("estimatedPaxInput");
+    var pickupDateInputEl = document.getElementById("pickupDateTimeInput");
+    var returnDateInputEl = document.getElementById("returnDateTimeInput");
+
+    function syncRemoveButtonsState() {
+        if (!linesContainer) return;
+        var rows = linesContainer.querySelectorAll(".vehicle-line-row");
+        rows.forEach(function (row) {
+            var rmBtn = row.querySelector(".btn-remove-booking-line");
+            if (rmBtn) {
+                rmBtn.disabled = rows.length <= 1;
+            }
+        });
+    }
+
+    function readVehicleLinesFromBuilder() {
+        if (!linesContainer) return [{ model: "Toyota HiAce Commuter", quantity: 1 }];
+        var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-row"));
+        return rows.map(function (row) {
+            var sel = row.querySelector(".booking-line-model");
+            var qtyEl = row.querySelector(".booking-line-qty");
+            return {
+                model: sel ? sel.value : "Toyota HiAce Commuter",
+                quantity: Math.max(1, Math.min(10, parseInt(qtyEl ? qtyEl.value : "1", 10) || 1))
+            };
+        });
+    }
+
+    function updateBuilderSummary() {
+        var lines = readVehicleLinesFromBuilder();
+        var totalUnits = 0;
+        var totalCap = 0;
+        var dailyRateSum = 0;
+
+        lines.forEach(function (line) {
+            var meta = window.RoverDB.inferVehicleMeta(line.model);
+            totalUnits += line.quantity;
+            totalCap += meta.capacity * line.quantity;
+            dailyRateSum += meta.dailyRatePhp * line.quantity;
+        });
+
+        var days = window.RoverDB.computeBillableDays(
+            pickupDateInputEl ? pickupDateInputEl.value : null,
+            returnDateInputEl ? returnDateInputEl.value : null
+        );
+        var estTotal = Math.round(dailyRateSum * days * 100) / 100;
+
+        if (totalUnitsLabel) {
+            totalUnitsLabel.textContent = "Total Requested: " + totalUnits + " " + (totalUnits === 1 ? "Unit" : "Units");
+        }
+        if (estRateLabel) {
+            estRateLabel.textContent = "Est. Base Rate: " + fmt.formatCurrencyPhp(estTotal) + " (" + days + " day charter)";
+        }
+        if (estimatedPaxInputEl) {
+            estimatedPaxInputEl.max = totalCap;
+            if (!estimatedPaxInputEl.value || parseInt(estimatedPaxInputEl.value, 10) > totalCap) {
+                estimatedPaxInputEl.value = totalCap;
+            }
+        }
+        return { lines: lines, totalUnits: totalUnits, totalCap: totalCap, estTotal: estTotal };
+    }
+
+    function appendVehicleLineRow(modelValue, qtyValue) {
+        if (!linesContainer) return;
+        var row = document.createElement("div");
+        row.className = "vehicle-line-row";
+
+        var sel = document.createElement("select");
+        sel.className = "booking-line-model modal-input";
+        (window.RoverDB.APPROVED_VEHICLE_MODELS || []).forEach(function (modelName) {
+            var meta = window.RoverDB.inferVehicleMeta(modelName);
+            var opt = document.createElement("option");
+            opt.value = modelName;
+            opt.textContent = modelName + " (" + meta.capacity + " Seats \u2022 " + fmt.formatCurrencyPhp(meta.dailyRatePhp) + "/day)";
+            sel.appendChild(opt);
+        });
+        if (modelValue) {
+            var canonical = window.RoverDB.resolveCanonicalModel(modelValue);
+            if (canonical) sel.value = canonical;
+        }
+
+        var qty = document.createElement("input");
+        qty.type = "number";
+        qty.className = "booking-line-qty modal-input";
+        qty.min = "1";
+        qty.max = "10";
+        qty.value = String(Math.max(1, Math.min(10, parseInt(qtyValue || 1, 10) || 1)));
+        qty.setAttribute("aria-label", "Unit quantity");
+
+        var rmBtn = document.createElement("button");
+        rmBtn.type = "button";
+        rmBtn.className = "btn-danger-outline btn-remove-booking-line";
+        rmBtn.textContent = "Remove";
+
+        sel.addEventListener("change", updateBuilderSummary);
+        qty.addEventListener("input", updateBuilderSummary);
+        rmBtn.addEventListener("click", function () {
+            if (linesContainer.querySelectorAll(".vehicle-line-row").length <= 1) return;
+            row.remove();
+            syncRemoveButtonsState();
+            updateBuilderSummary();
+        });
+
+        row.appendChild(sel);
+        row.appendChild(qty);
+        row.appendChild(rmBtn);
+        linesContainer.appendChild(row);
+        syncRemoveButtonsState();
+        updateBuilderSummary();
+    }
+
+    if (addLineBtn) {
+        addLineBtn.addEventListener("click", function () {
+            appendVehicleLineRow("Nissan NV350 Urvan", 1);
+        });
+    }
+    if (pickupDateInputEl) pickupDateInputEl.addEventListener("change", updateBuilderSummary);
+    if (returnDateInputEl) returnDateInputEl.addEventListener("change", updateBuilderSummary);
 
     function openModal() {
         currentEditId = null;
-        if (modalTitle) modalTitle.innerText = "New Reservation Request";
-        if (submitBtn) submitBtn.innerText = "Submit Request";
+        if (modalTitle) modalTitle.textContent = "New Reservation Request";
+        if (submitBtn) submitBtn.textContent = "Submit Request";
         if (deleteBtn) deleteBtn.style.display = "none";
         if (errorDiv) errorDiv.style.display = "none";
-        const form = document.getElementById("reservationForm");
+        var form = document.getElementById("reservationForm");
         if (form) form.reset();
-        updateCapacityGuards();
+        clearElement(linesContainer);
+        appendVehicleLineRow("Toyota HiAce Commuter", 1);
         if (modal) modal.style.display = "flex";
     }
 
     function openModalForEdit(res) {
         currentEditId = res.id;
-        if (modalTitle) modalTitle.innerText = `Modify Reservation Request: ${res.id}`;
-        if (submitBtn) submitBtn.innerText = "Save Changes";
-        if (deleteBtn) {
-            deleteBtn.style.display = (res.status !== "Cancelled") ? "block" : "none";
-        }
+        if (modalTitle) modalTitle.textContent = "Revise Reservation Request: " + res.displayId;
+        if (submitBtn) submitBtn.textContent = res.statusCode === "needs_correction" ? "Resubmit Request" : "Save Changes";
+        if (deleteBtn) deleteBtn.style.display = "inline-flex";
         if (errorDiv) errorDiv.style.display = "none";
 
-        // Prepopulate inputs
-        const pickupLoc = document.getElementById("pickupLocationInput");
-        const destLoc = document.getElementById("destinationInput");
-        const vehicleType = document.getElementById("vehicleTypeSelect");
-        const units = document.getElementById("unitQuantityInput");
-        const pax = document.getElementById("estimatedPaxInput");
-        const costCenter = document.getElementById("costCenterInput");
-        const notes = document.getElementById("tripNotesInput");
-        const disclaimer = document.getElementById("disclaimerCheckbox");
+        var pickupLoc = document.getElementById("pickupLocationInput");
+        var destLoc = document.getElementById("destinationInput");
+        var notes = document.getElementById("tripNotesInput");
+        var disclaimer = document.getElementById("disclaimerCheckbox");
 
-        if (pickupLoc) pickupLoc.value = res.pickup || "";
+        if (pickupDateInputEl) pickupDateInputEl.value = toLocalDatetimeInput(res.start_datetime);
+        if (returnDateInputEl) returnDateInputEl.value = toLocalDatetimeInput(res.end_datetime);
+        if (pickupLoc) pickupLoc.value = res.origin || "";
         if (destLoc) destLoc.value = res.destination || "";
-        if (vehicleType) vehicleType.value = res.vehicleType || "Toyota HiAce Commuter (14 Seats)";
-        if (units) units.value = res.units || 1;
-        if (pax) pax.value = res.estimatedPax || (res.units ? res.units * getVehicleCapacity(res.vehicleType) : 14);
-        if (costCenter) costCenter.value = res.costCenter || "";
-        if (notes) notes.value = res.notes || "";
+        if (notes) notes.value = stripLegacyPreferencePrefix(res.notes || "");
         if (disclaimer) disclaimer.checked = true;
 
-        updateCapacityGuards();
+        clearElement(linesContainer);
+        var allocs = Array.isArray(res.allocations) ? res.allocations.filter(function (a) {
+            return a.unitStatusCode !== "cancelled";
+        }) : [];
+
+        if (allocs.length > 0) {
+            var grouped = {};
+            var order = [];
+            allocs.forEach(function (a) {
+                var modelName = window.RoverDB.resolveCanonicalModel(a.requestedModel || a.vehicleModel) || "Toyota HiAce Commuter";
+                if (!grouped[modelName]) {
+                    grouped[modelName] = 0;
+                    order.push(modelName);
+                }
+                grouped[modelName] += 1;
+            });
+            order.forEach(function (m) {
+                var remaining = grouped[m];
+                while (remaining > 0) {
+                    var chunk = Math.min(10, remaining);
+                    appendVehicleLineRow(m, chunk);
+                    remaining -= chunk;
+                }
+            });
+        } else {
+            appendVehicleLineRow("Toyota HiAce Commuter", 1);
+        }
+
         if (modal) modal.style.display = "flex";
     }
 
     function closeModal() {
         if (modal) modal.style.display = "none";
-        const form = document.getElementById("reservationForm");
+        var form = document.getElementById("reservationForm");
         if (form) form.reset();
         currentEditId = null;
     }
 
-    const reservationForm = document.getElementById("reservationForm");
+    var reservationForm = document.getElementById("reservationForm");
     if (reservationForm) {
-        reservationForm.addEventListener("submit", (e) => e.preventDefault());
+        reservationForm.addEventListener("submit", function (e) { e.preventDefault(); });
     }
 
     if (openBtn) openBtn.addEventListener("click", openModal);
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
     if (modal) {
-        modal.addEventListener("click", (e) => {
+        modal.addEventListener("click", function (e) {
             if (e.target === modal) closeModal();
         });
     }
 
-    // Modal Cancel/Delete Reservation Button
     if (deleteBtn) {
-        deleteBtn.addEventListener("click", () => {
+        deleteBtn.addEventListener("click", async function () {
             if (!currentEditId) return;
-            const db = ROVER_DB.get();
-            const res = (db.reservations || []).find(x => x.id === currentEditId);
-            if (!res) return;
-
-            const confirmed = confirm(`Are you sure you want to cancel reservation ${currentEditId}?\n\nThis will release the reserved fleet units.`);
+            var confirmed = window.confirm("Cancel this reservation request?");
             if (!confirmed) return;
-
-            res.status = "Cancelled";
-            res.cancelledAt = new Date().toISOString();
-            ROVER_DB.save(db);
-            closeModal();
-            renderClientReservations();
+            deleteBtn.disabled = true;
+            try {
+                await window.RoverDB.cancelReservation(currentEditId, "Client Cancelled Prior to Dispatch");
+                closeModal();
+                await loadClientData();
+                notify("Reservation cancelled.", "info");
+            } catch (err) {
+                notify(window.RoverDB.sanitizeError(err, "Unable to cancel reservation."), "error");
+            } finally {
+                deleteBtn.disabled = false;
+            }
         });
     }
 
     if (submitBtn) {
-        submitBtn.addEventListener("click", () => {
-            const pickupDate = document.getElementById("pickupDateTimeInput") ? document.getElementById("pickupDateTimeInput").value : "";
-            const returnDate = document.getElementById("returnDateTimeInput") ? document.getElementById("returnDateTimeInput").value : "";
-            const pickupLoc = document.getElementById("pickupLocationInput") ? document.getElementById("pickupLocationInput").value.trim() : "";
-            const destLoc = document.getElementById("destinationInput") ? document.getElementById("destinationInput").value.trim() : "";
-            const vehicleType = document.getElementById("vehicleTypeSelect") ? document.getElementById("vehicleTypeSelect").value : "";
-            const units = parseInt(document.getElementById("unitQuantityInput") ? document.getElementById("unitQuantityInput").value : "1", 10);
-            const estimatedPax = parseInt(document.getElementById("estimatedPaxInput") ? document.getElementById("estimatedPaxInput").value : "0", 10);
-            const disclaimer = document.getElementById("disclaimerCheckbox") ? document.getElementById("disclaimerCheckbox").checked : true;
+        submitBtn.addEventListener("click", async function () {
+            if (errorDiv) errorDiv.style.display = "none";
+            var pickupDate = pickupDateInputEl ? pickupDateInputEl.value : "";
+            var returnDate = returnDateInputEl ? returnDateInputEl.value : "";
+            var pickupLoc = document.getElementById("pickupLocationInput") ? document.getElementById("pickupLocationInput").value.trim() : "";
+            var destLoc = document.getElementById("destinationInput") ? document.getElementById("destinationInput").value.trim() : "";
+            var estimatedPax = parseInt(estimatedPaxInputEl ? estimatedPaxInputEl.value : "0", 10) || 14;
+            var costCenter = document.getElementById("costCenterInput") ? document.getElementById("costCenterInput").value.trim() : "";
+            var userNotes = stripLegacyPreferencePrefix(document.getElementById("tripNotesInput") ? document.getElementById("tripNotesInput").value.trim() : "");
+            var disclaimer = document.getElementById("disclaimerCheckbox") ? document.getElementById("disclaimerCheckbox").checked : true;
 
-            const maxCapacity = getVehicleCapacity(vehicleType) * units;
+            var summary = updateBuilderSummary();
 
-            // In edit mode, allow keeping existing schedule if datetime wasn't re-entered
-            if (currentEditId) {
-                if (!pickupLoc || !destLoc || !vehicleType || isNaN(units) || units < 1) {
-                    if (errorDiv) {
-                        errorDiv.innerText = "Please complete all required location and vehicle fields.";
-                        errorDiv.style.display = "block";
-                    }
-                    return;
+            if (!pickupDate || !returnDate || !pickupLoc || !destLoc || !disclaimer) {
+                if (errorDiv) {
+                    errorDiv.textContent = "Please complete all required route/time fields and accept the legal disclaimer.";
+                    errorDiv.style.display = "block";
                 }
-
-                if (estimatedPax > maxCapacity) {
-                    if (errorDiv) {
-                        errorDiv.innerText = `Passenger count (${estimatedPax}) exceeds maximum capacity of ${maxCapacity} for ${units}x unit(s).`;
-                        errorDiv.style.display = "block";
-                    }
-                    return;
-                }
-
-                const db = ROVER_DB.get();
-                const res = (db.reservations || []).find(x => x.id === currentEditId);
-                if (res) {
-                    res.pickup = pickupLoc;
-                    res.destination = destLoc;
-                    res.route = `${pickupLoc} to ${destLoc}`;
-                    res.vehicleType = vehicleType;
-                    res.vehiclePref = `${units}x ${vehicleType}`;
-                    res.units = units;
-                    res.estimatedPax = estimatedPax || maxCapacity;
-                    if (pickupDate) {
-                        res.schedule = formatDateTimeString(pickupDate);
-                        res.start = formatDateTimeString(pickupDate);
-                    }
-                    if (returnDate) {
-                        res.return = formatDateTimeString(returnDate);
-                    }
-                    res.costCenter = document.getElementById("costCenterInput") ? document.getElementById("costCenterInput").value.trim() : res.costCenter;
-                    res.notes = document.getElementById("tripNotesInput") ? document.getElementById("tripNotesInput").value.trim() : res.notes;
-
-                    ROVER_DB.save(db);
-                }
-
-                closeModal();
-                renderClientReservations();
                 return;
             }
-
-            // New reservation creation
-            if (!pickupDate || !returnDate || !pickupLoc || !destLoc || !vehicleType || isNaN(units) || units < 1 || !disclaimer) {
+            if (estimatedPax > summary.totalCap) {
                 if (errorDiv) {
-                    errorDiv.innerText = "Please complete all required fields and accept the legal disclaimer.";
+                    errorDiv.textContent = "Passenger count (" + estimatedPax + ") exceeds maximum fleet capacity (" + summary.totalCap + " PAX).";
                     errorDiv.style.display = "block";
                 }
                 return;
             }
 
-            if (estimatedPax > maxCapacity) {
-                if (errorDiv) {
-                    errorDiv.innerText = `Passenger count (${estimatedPax}) exceeds maximum capacity of ${maxCapacity} for ${units}x unit(s).`;
-                    errorDiv.style.display = "block";
-                }
-                return;
+            var finalNotes = userNotes;
+            if (costCenter && !finalNotes.includes(costCenter)) {
+                finalNotes = finalNotes ? ("Cost Center: " + costCenter + " | " + finalNotes) : ("Cost Center: " + costCenter);
             }
 
-            const db = ROVER_DB.get();
-            const newReservation = {
-                id: "#RQ-" + Math.floor(1000 + Math.random() * 9000),
-                client: currentUser ? currentUser.name : "Rowena Mae Castaneda",
-                vehicleType: vehicleType,
-                vehiclePref: `${units}x ${vehicleType}`,
-                units: units,
-                estimatedPax: estimatedPax || maxCapacity,
-                pickup: pickupLoc,
-                destination: destLoc,
-                route: `${pickupLoc} to ${destLoc}`,
-                start: formatDateTimeString(pickupDate),
-                return: formatDateTimeString(returnDate),
-                schedule: formatDateTimeString(pickupDate),
-                status: "Pending Review",
-                costCenter: document.getElementById("costCenterInput") ? document.getElementById("costCenterInput").value.trim() : "CC-OPERATIONS",
-                notes: document.getElementById("tripNotesInput") ? document.getElementById("tripNotesInput").value.trim() : ""
-            };
+            submitBtn.disabled = true;
+            var origLabel = submitBtn.textContent;
+            submitBtn.textContent = "Submitting...";
 
-            db.reservations = db.reservations || [];
-            db.reservations.unshift(newReservation);
-            ROVER_DB.save(db);
-
-            closeModal();
-            renderClientReservations();
+            try {
+                if (currentEditId) {
+                    var updated = await window.RoverDB.updateClientReservation(currentEditId, {
+                        origin: pickupLoc,
+                        destination: destLoc,
+                        start_datetime: pickupDate,
+                        end_datetime: returnDate,
+                        dispatch_notes: finalNotes,
+                        vehicleLines: summary.lines
+                    });
+                    closeModal();
+                    await loadClientData();
+                    notify("Reservation " + updated.displayId + " updated (" + updated.unitSummary + ").", "success");
+                } else {
+                    var created = await window.RoverDB.createReservation({
+                        origin: pickupLoc,
+                        destination: destLoc,
+                        start_datetime: pickupDate,
+                        end_datetime: returnDate,
+                        dispatch_notes: finalNotes,
+                        vehicleLines: summary.lines
+                    });
+                    closeModal();
+                    await loadClientData();
+                    notify("Reservation " + created.displayId + " submitted (" + created.unitSummary + ").", "success");
+                }
+            } catch (err) {
+                if (errorDiv) {
+                    errorDiv.textContent = window.RoverDB.sanitizeError(err, "Unable to save reservation.");
+                    errorDiv.style.display = "block";
+                }
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = origLabel;
+            }
         });
     }
 
-    // 4. Search, Filter, and Export Handlers
-    const searchInput = document.getElementById("reservationSearchInput");
-    if (searchInput) searchInput.addEventListener("input", renderClientReservations);
+    var searchInput = document.getElementById("reservationSearchInput");
+    if (searchInput) searchInput.addEventListener("input", renderAll);
 
-    const filterSelect = document.getElementById("statusFilterSelect");
-    if (filterSelect) filterSelect.addEventListener("change", renderClientReservations);
+    var filterSelect = document.getElementById("statusFilterSelect");
+    if (filterSelect) filterSelect.addEventListener("change", renderAll);
 
-    const exportBtn = document.getElementById("exportCsvBtn");
-    if (exportBtn) {
-        exportBtn.addEventListener("click", () => {
-            const db = ROVER_DB.get();
-            const reservations = db.reservations || [];
-            let csv = "REQUEST ID,CLIENT,VEHICLE TYPE,UNITS,PICKUP LOCATION,DESTINATION,SCHEDULE,STATUS\n";
-            reservations.forEach(r => {
-                csv += `"${r.id}","${r.client}","${r.vehicleType || ''}","${r.units || 1}","${r.pickup || ''}","${r.destination || ''}","${r.schedule || r.start || ''}","${r.status}"\n`;
-            });
-            const blob = new Blob([csv], { type: "text/csv" });
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.setAttribute("href", url);
-            a.setAttribute("download", `reservations_export_${Date.now()}.csv`);
-            a.click();
+    var dashSearchInput = document.getElementById("clientDashSearchInput");
+    if (dashSearchInput) dashSearchInput.addEventListener("input", renderAll);
+
+    var dashStatusFilter = document.getElementById("clientDashStatusFilter");
+    if (dashStatusFilter) dashStatusFilter.addEventListener("change", renderAll);
+
+    var dismissNoticeBtn = document.getElementById("dismissClientNoticeBtn");
+    if (dismissNoticeBtn) {
+        dismissNoticeBtn.addEventListener("click", async function () {
+            var banner = document.getElementById("clientDispatchNoticeBanner");
+            if (banner) banner.style.display = "none";
+            var unreadIds = notificationsCache.filter(function (n) { return !n.is_read; }).map(function (n) { return n.id; });
+            if (unreadIds.length > 0) {
+                await window.RoverDB.markNotificationsRead(unreadIds).catch(function () {});
+            }
         });
     }
 
-    // Initial Execution
-    renderClientReservations();
+    function exportClientReservationsCsv() {
+        var myId = sessionCtx.user.id;
+        var rows = reservationsCache.filter(function (r) { return r.client_id === myId; });
+        var csv = "REQUEST ID,UNITS REQUESTED,ASSIGNMENT PROGRESS,ORIGIN,DESTINATION,SCHEDULE,STATUS\n";
+        rows.forEach(function (r) {
+            csv += "\"" + r.displayId + "\",\"" + r.unitSummary + "\",\"" + r.assignmentProgressText + "\",\"" + r.origin + "\",\"" + r.destination + "\",\"" + r.schedule + "\",\"" + fmt.formatLabel(r.statusCode) + "\"\n";
+        });
+        var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        var url = window.URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "rover_client_reservations_" + Date.now() + ".csv";
+        a.click();
+        notify("Client reservation manifest exported to CSV.", "success");
+    }
+
+    var exportBtn = document.getElementById("exportCsvBtn");
+    if (exportBtn) exportBtn.addEventListener("click", exportClientReservationsCsv);
+
+    var dashExportBtn = document.getElementById("clientDashExportBtn");
+    if (dashExportBtn) dashExportBtn.addEventListener("click", exportClientReservationsCsv);
+
+    await loadClientData();
 });

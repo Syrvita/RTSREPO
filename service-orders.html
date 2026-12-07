@@ -3,14 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Fleet Dispatch Staging &amp; Routing</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/service-orders.css">
 </head>
-<body>
+<body class="auth-pending">
     <div class="admin-layout">
         <!-- Sidebar -->
         <aside class="sidebar">
@@ -21,11 +19,10 @@
             <nav class="sidebar-nav" id="sidebarNav">
                 <a href="manager.html" class="nav-item">Fleet Telemetry</a>
                 <a href="service-orders.html" class="nav-item active">Service Orders</a>
-                <a href="service-orders.html" class="nav-item">Dispatch Queue</a>
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
+                <a href="invoicing.html" class="nav-item">Billing &amp; Invoicing</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="javascript:void(0)" class="nav-item">SLA Analytics</a>
-                <a href="javascript:void(0)" class="nav-item">Maintenance Logs</a>
+                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-016">Maintenance Logs <span class="nav-soon-pill">PB-016</span></a>
             </nav>
             <div class="sidebar-footer">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -35,7 +32,7 @@
                         <span id="userRoleText" style="font-size: 0.7rem; color: #9E9E9E; letter-spacing: 0.05em; text-transform: uppercase; margin-top: 2px;">OPERATIONS MANAGER</span>
                     </div>
                 </div>
-                <button id="managerLogoutBtn" class="logout-btn" title="Log Out">
+                <button id="managerLogoutBtn" class="logout-btn" title="Log Out" type="button">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                         <polyline points="16 17 21 12 16 7"></polyline>
@@ -50,534 +47,368 @@
             <!-- Top Navigation -->
             <header class="top-nav">
                 <div style="display: flex; align-items: center; gap: 1rem;">
-                    <div class="breadcrumbs" style="color: #757575; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; margin: 0;">OPERATIONS / DISPATCH / FORM PB-008</div>
-                    <span class="badge green-badge" style="background: #E8F5E9; border-radius: 16px; padding: 6px 14px; font-size: 12px; font-weight: 600; color: #2E7D32; display: flex; align-items: center; gap: 6px; border: 1px solid #C8E6C9;">
-                        <span class="status-dot" style="background: #2E7D32; width: 6px; height: 6px; border-radius: 50%; display: inline-block;"></span> SYSTEM OPERATIONAL &bull; ALL SENSORS LIVE
+                    <div class="breadcrumbs" style="color: #64748B; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; margin: 0;">OPERATIONS / DISPATCH / STAGING</div>
+                    <span class="badge green-badge" style="background: #E8F5E9; border-radius: 999px; padding: 5px 12px; font-size: 0.75rem; font-weight: 600; color: #166534; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #BBF7D0;">
+                        <span class="status-dot" style="background: #16A34A; width: 6px; height: 6px; border-radius: 50%; display: inline-block;"></span>
+                        System Operational
                     </span>
                 </div>
-                <div style="display: flex; align-items: center; gap: 1rem; font-size: 0.875rem; color: #424242;">
-                    <span class="datetime" style="font-weight: 500; font-size: 12px; color: #64748B;">Oct 28, 2026 08:00 AM PHT</span>
-                    <select style="padding: 0.25rem 0.5rem; border: 1px solid #EAEAEA; border-radius: 4px; font-weight: 600; outline: none; background: white; cursor: pointer; font-size: 12px;">
-                        <option>Manila Hub</option>
-                        <option>Clark Logistics Hub</option>
-                        <option>Cebu Hub</option>
+                <div style="display: flex; align-items: center; gap: 0.875rem; color: #475569;">
+                    <span class="datetime" id="liveDatetime" style="font-weight: 500; font-size: 0.8125rem; color: #64748B;">--</span>
+                    <select id="hubSelector" style="min-width: 170px;">
+                        <option value="all">All Operations Hubs</option>
+                        <option value="Manila Port Area">Manila Port Area</option>
+                        <option value="Makati CBD">Makati CBD</option>
+                        <option value="Ortigas Hub">Ortigas Hub</option>
+                        <option value="BGC Taguig">BGC Taguig</option>
+                        <option value="NAIA Terminal">NAIA Terminal</option>
+                        <option value="Clark Logistics Hub">Clark Logistics Hub</option>
+                        <option value="Laguna Technopark">Laguna Technopark</option>
                     </select>
                 </div>
             </header>
 
-            <div class="dashboard-container">
-                <!-- Header Section -->
-                <div class="dashboard-header">
+            <!-- Content Container -->
+            <div class="content-body" style="padding: 1.5rem 2rem;">
+                <!-- Page Header -->
+                <div class="page-header-row" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
                     <div>
-                        <h1>Fleet Dispatch Staging &amp; Routing</h1>
-                        <p class="subtext">Allocate commercial fleet assets, assign rostered drivers, and stage dispatches for final Administrator confirmation.</p>
+                        <h1 style="margin: 0;">Service Orders &amp; Dispatch Staging</h1>
+                        <p class="page-subtitle" style="margin: 0.25rem 0 0; font-size: 0.8125rem; color: #64748B;">
+                            Coordinate multi-unit corporate shuttle reservations, vehicle allocation conflict checks, and licensed pilot shift assignments.
+                        </p>
                     </div>
-                    <div class="header-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
-                        <button class="btn-ghost" style="padding: 10px 20px; border-radius: 4px; width: fit-content; border: 1px solid #EAEAEA; background: white; cursor: pointer; font-weight: 600; font-size: 0.875rem;">Audit Log Archive</button>
-                        <button class="btn-primary" style="padding: 10px 20px; background: #D32F2F; color: white; border: none; border-radius: 4px; width: fit-content; cursor: pointer; font-weight: 600; font-size: 0.875rem;">Export Dispatch Log</button>
-                    </div>
-                </div>
-
-                <!-- 4-Column Metric Grid -->
-                <div class="metrics-grid">
-                    <div class="dashboard-metric-card">
-                        <div class="metric-label">PENDING BOOKINGS</div>
-                        <div class="metric-num" id="metricPendingCount">14</div>
-                        <div class="metric-meta">
-                            <span style="color: #D32F2F; font-weight: 600;">3 Escalated</span> &bull; <span>Manila Cluster 01</span>
-                        </div>
-                    </div>
-                    <div class="dashboard-metric-card">
-                        <div class="metric-label">AVAILABLE FLEET</div>
-                        <div class="metric-num">28 <span class="metric-sub-num">/ 31 Units</span></div>
-                        <div class="metric-meta">
-                            <span style="color: #1976D2; font-weight: 600;">90.3% Active Fleet</span> &bull; <span>3 Under Service</span>
-                        </div>
-                    </div>
-                    <div class="dashboard-metric-card">
-                        <div class="metric-label">DUTY DRIVERS</div>
-                        <div class="metric-num">12 <span class="metric-sub-num">/ 15</span></div>
-                        <div class="metric-meta">
-                            <span style="color: #2E7D32; font-weight: 600;">Optimal Capacity</span> &bull; <span>3 on Active Trip</span>
-                        </div>
-                    </div>
-                    <div class="dashboard-metric-card">
-                        <div class="metric-label">DISPATCH LATENCY</div>
-                        <div class="metric-num">4.2m</div>
-                        <div class="metric-meta">
-                            <span style="color: #2E7D32; font-weight: 600;">Target &lt; 5.0m</span> &bull; <span>SLA Benchmark</span>
-                        </div>
+                    <div style="display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap;">
+                        <button type="button" id="serviceOrdersAuditLogBtn" class="btn btn-secondary">Activity Log</button>
+                        <button type="button" id="exportServiceOrdersCsvBtn" class="btn btn-secondary">Export CSV</button>
+                        <button type="button" id="btnManualDispatchTrigger" class="btn btn-primary">+ Manual Dispatch</button>
                     </div>
                 </div>
 
-                <!-- Table Container -->
-                <div class="data-table-container">
-                    <div class="table-toolbar">
-                        <div style="display: flex; align-items: center; gap: 16px;">
-                            <h2 style="font-size: 1rem; color: #212121; margin: 0; font-weight: 700;">Fleet Concurrency &amp; Booking Queue</h2>
-                            <input type="text" id="orderSearchInput" class="table-search-input" placeholder="Search Booking ID, Client, Route...">
+                <!-- KPI Strip -->
+                <section class="metrics-row" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                    <div class="card" style="padding: 1.125rem 1.25rem;">
+                        <div class="kpi-label" style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">Active Dispatch Queue</div>
+                        <div id="kpiTotalRequests" class="kpi-value" style="font-size: 1.5rem; font-weight: 700; color: #1E293B; margin-top: 0.375rem;">0</div>
+                        <div class="kpi-subtext" style="font-size: 0.8125rem; color: #64748B; margin-top: 0.25rem;">Corporate shuttle requests</div>
+                    </div>
+                    <div class="card" style="padding: 1.125rem 1.25rem;">
+                        <div class="kpi-label" style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">Pending Allocation</div>
+                        <div id="kpiPendingAllocation" class="kpi-value" style="font-size: 1.5rem; font-weight: 700; color: #B45309; margin-top: 0.375rem;">0</div>
+                        <div class="kpi-subtext" style="font-size: 0.8125rem; color: #64748B; margin-top: 0.25rem;">Needs vehicle or pilot slots</div>
+                    </div>
+                    <div class="card" style="padding: 1.125rem 1.25rem;">
+                        <div class="kpi-label" style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">Staged for Clearance</div>
+                        <div id="kpiDriverAssigned" class="kpi-value" style="font-size: 1.5rem; font-weight: 700; color: #0369A1; margin-top: 0.375rem;">0</div>
+                        <div class="kpi-subtext" style="font-size: 0.8125rem; color: #64748B; margin-top: 0.25rem;">Awaiting Admin Gate Pass</div>
+                    </div>
+                    <div class="card" style="padding: 1.125rem 1.25rem;">
+                        <div class="kpi-label" style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">Cleared &amp; Active</div>
+                        <div id="kpiConfirmed" class="kpi-value" style="font-size: 1.5rem; font-weight: 700; color: #15803D; margin-top: 0.375rem;">0</div>
+                        <div class="kpi-subtext" style="font-size: 0.8125rem; color: #64748B; margin-top: 0.25rem;">Confirmed &amp; in-transit manifests</div>
+                    </div>
+                </section>
+
+                <!-- Queue Table Card -->
+                <section class="card" style="padding: 1.25rem;">
+                    <div class="table-controls-row" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                        <div class="filter-tabs" id="dispatchFilterTabs" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <button type="button" class="filter-btn active" data-status="all">All Orders</button>
+                            <button type="button" class="filter-btn" data-status="submitted">Submitted</button>
+                            <button type="button" class="filter-btn" data-status="pending_dispatch">Pending Dispatch</button>
+                            <button type="button" class="filter-btn" data-status="driver_assigned">Driver Assigned</button>
+                            <button type="button" class="filter-btn" data-status="in_transit">In Transit</button>
+                            <button type="button" class="filter-btn" data-status="needs_correction">Needs Correction</button>
                         </div>
-                        <div class="filter-group">
-                            <span style="font-size: 12px; color: #888888; font-weight: 600;">FILTER:</span>
-                            <button id="filterAllBtn" class="filter-btn active">All Requests (3)</button>
-                            <button id="filterPendingBtn" class="filter-btn">Pending Conflicts (1)</button>
-                            <button id="filterAssignedBtn" class="filter-btn">Assigned (2)</button>
-                            <button id="btnManualDispatchTrigger" class="btn-primary" style="background: #D32F2F; color: white; border: none; padding: 6px 16px; border-radius: 4px; width: fit-content; font-size: 0.875rem; font-weight: 600; cursor: pointer; margin-left: 8px;">+ Manual Dispatch</button>
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <input type="text" id="dispatchSearchInput" placeholder="Search booking ID, client, route, unit..." style="width: 280px;">
                         </div>
                     </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>BOOKING ID</th>
-                                <th>CLIENT ENTITY</th>
-                                <th>ORIGIN &amp; ROUTE</th>
-                                <th>PICKUP WINDOW</th>
-                                <th>FLEET REQUIRED</th>
-                                <th>SCHEDULE AUDIT</th>
-                                <th>ACTIONS</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dispatchTableBody">
-                            <!-- Row #RQ-1042 -->
-                            <tr id="row-RQ-1042">
-                                <td><strong style="color: #1565C0; cursor: pointer;" class="btn-view-trip-details" data-booking-id="RQ-1042">#RQ-1042</strong></td>
-                                <td>
-                                    <div style="font-weight: 600; color: #212121;">Apex Logistics Global Inc.</div>
-                                    <div style="font-size: 11px; color: #757575;">Approved Corporate Partner</div>
-                                </td>
-                                <td>
-                                    <div style="font-weight: 500; color: #212121;">Makati CBD &rarr; Clark Logistics Hub</div>
-                                </td>
-                                <td>
-                                    <div style="font-size: 13px; color: #424242;">Oct 28, 2026 &bull; 08:00 &ndash; 18:00 PHT</div>
-                                </td>
-                                <td id="fleetCellRQ1042">
-                                    <div style="font-size: 13px; font-weight: 600; color: #212121;">1x HiAce Commuter</div>
-                                </td>
-                                <td>
-                                    <span class="pill-audit pill-overlap" id="auditStatusRQ1042">
-                                        <span class="dot-overlap"></span> Schedule Overlap
-                                    </span>
-                                </td>
-                                <td id="actionCellRQ1042">
-                                    <button id="btnResolveRQ1042" class="btn-conflict-action">Resolve Conflict &rarr;</button>
-                                </td>
-                            </tr>
-                            <!-- Row #RQ-1039 -->
-                            <tr id="row-RQ-1039">
-                                <td><strong style="color: #1565C0; cursor: pointer;" class="btn-view-trip-details" data-booking-id="RQ-1039">#RQ-1039</strong></td>
-                                <td>
-                                    <div style="font-weight: 600; color: #212121;">San Miguel Aerocity Core</div>
-                                    <div style="font-size: 11px; color: #757575;">Industrial Enterprise</div>
-                                </td>
-                                <td>
-                                    <div style="font-weight: 500; color: #212121;">BGC &rarr; Bulacan Airport Site</div>
-                                </td>
-                                <td>
-                                    <div style="font-size: 13px; color: #424242;">Oct 28, 2026 &bull; 09:30 &ndash; 16:00 PHT</div>
-                                </td>
-                                <td>
-                                    <div style="font-size: 13px; font-weight: 600; color: #212121;">2x Mitsubishi L300 FB (Utility Shuttle)</div>
-                                </td>
-                                <td>
-                                    <span class="pill-audit pill-dispatched">
-                                        <span class="dot-dispatched"></span> Dispatched
-                                    </span>
-                                </td>
-                                <td>
-                                    <button type="button" class="btn-view-trip-details action-link" data-booking-id="RQ-1039" style="background: none; border: none; cursor: pointer; padding: 0; font-family: inherit;">View Details</button>
-                                </td>
-                            </tr>
-                            <!-- Row #RQ-1038 -->
-                            <tr id="row-RQ-1038">
-                                <td><strong style="color: #1565C0; cursor: pointer;" class="btn-view-trip-details" data-booking-id="RQ-1038">#RQ-1038</strong></td>
-                                <td>
-                                    <div style="font-weight: 600; color: #212121;">Subic FreePort Trans</div>
-                                    <div style="font-size: 11px; color: #757575;">Logistics Transit</div>
-                                </td>
-                                <td>
-                                    <div style="font-weight: 500; color: #212121;">Manila &rarr; SBMA Terminal</div>
-                                </td>
-                                <td>
-                                    <div style="font-size: 13px; color: #424242;">Oct 28, 2026 &bull; 07:30 &ndash; 13:30 PHT</div>
-                                </td>
-                                <td>
-                                    <div style="font-size: 13px; font-weight: 600; color: #212121;">1x HiAce <span style="font-size: 11px; color: #64748B; font-weight: normal;">(RV-VAN-104 Assigned)</span></div>
-                                </td>
-                                <td>
-                                    <span class="pill-audit pill-locked">
-                                         <span class="dot-locked"></span> In Transit (Live)
-                                    </span>
-                                </td>
-                                <td>
-                                    <button type="button" class="btn-view-trip-details action-link" data-booking-id="RQ-1038" style="background: none; border: none; cursor: pointer; padding: 0; font-family: inherit;">View Details</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <div style="padding: 1rem 1.5rem; font-size: 0.75rem; color: #757575; border-top: 1px solid #EEEEEE; display: flex; justify-content: space-between; align-items: center;">
-                        <span>Showing 3 active bookings &bull; PB-008 Automated Concurrency Engine Active</span>
-                        <span>Corridor: Manila – NLEX / Clark / Subic</span>
+
+                    <div style="overflow-x: auto;">
+                        <table class="data-table" style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr>
+                                    <th>Reference</th>
+                                    <th>Client &amp; Corridor</th>
+                                    <th>Unit Requests</th>
+                                    <th>Allocated Units &amp; Pilots</th>
+                                    <th>Status</th>
+                                    <th style="text-align: right;">Dispatch Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dispatchTableBody">
+                                <tr>
+                                    <td colspan="6" style="text-align: center; padding: 2rem; color: #64748B;">Loading service orders...</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
-                </div>
+                </section>
             </div>
         </main>
     </div>
 
-    <!-- Conflict Resolution Modal Overlay -->
-    <div id="conflictModal" class="modal-overlay">
-        <div class="conflict-modal-dialog">
-            <div class="conflict-modal-header">
-                <div class="conflict-modal-title">
-                    <span>Vehicle Allocation &amp; Conflict Validation</span>
-                    <span class="modal-badge-form">FORM PB-008</span>
+    <!-- Modal 1: PB-008 Multi-Unit Vehicle Allocation & Overlap Detection (#conflictModal) -->
+    <div id="conflictModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window" style="background: #FFFFFF; width: 760px; max-width: 95vw; max-height: 90vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
+            <div style="background: #2C1E1E; color: #FFFFFF; padding: 1.125rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.05em;">Fleet Vehicle Allocation</div>
+                    <h2 style="margin: 2px 0 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Assign Fleet Units: <span id="conflictBookingId">#RQ-0000</span></h2>
                 </div>
-                <button id="closeConflictModalBtn" class="conflict-modal-close" title="Close Modal">&times;</button>
+                <button type="button" id="closeConflictModalBtn" style="background: transparent; border: none; color: #CBD5E1; font-size: 1.375rem; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close">&times;</button>
             </div>
-            <div class="conflict-modal-body">
-                <!-- Summary Card -->
-                <div class="conflict-summary-card">
+
+            <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 1rem; background: #F8FAFC;">
+                <div class="card" style="padding: 0.875rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                     <div>
-                        <div class="summary-item-label">CLIENT ENTITY</div>
-                        <div class="summary-item-value" id="summaryClientName">Apex Logistics Global</div>
+                        <div id="conflictClientRoute" style="font-weight: 600; color: #1E293B; font-size: 0.875rem;">--</div>
+                        <div id="conflictScheduleWindow" style="font-size: 0.8125rem; color: #64748B; margin-top: 2px;">--</div>
                     </div>
-                    <div>
-                        <div class="summary-item-label">ROUTE CORRIDOR</div>
-                        <div class="summary-item-value" id="summaryRoute">Makati CBD &rarr; Clark</div>
-                    </div>
-                    <div>
-                        <div class="summary-item-label">SCHEDULE WINDOW</div>
-                        <div class="summary-item-value" id="summaryWindow">Oct 28 &bull; 08:00 &ndash; 18:00</div>
-                    </div>
-                    <div>
-                        <div class="summary-item-label">FLEET REQUIRED</div>
-                        <div class="summary-item-value" id="summaryRequired">1x Toyota HiAce Commuter (14-Seater)</div>
-                    </div>
+                    <span id="conflictUnitsSummary" class="badge badge-neutral">--</span>
                 </div>
 
-                <!-- Collision Alert Card -->
-                <div class="collision-alert-card">
-                    <div class="collision-alert-icon">&#9888;</div>
-                    <div class="collision-alert-text">
-                        <strong>Schedule Overlap Collision Detected.</strong> Vehicle <strong>RV-VAN-104</strong> is locked for Trip <strong>#RQ-1038 (07:30 &ndash; 13:30)</strong>. Overlap: <strong>5 hrs 30 mins</strong>. PB-008 concurrency validation blocks this assignment.
-                    </div>
+                <div id="conflictAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 500;"></div>
+
+                <div id="pb008SlotsContainer" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+
+                <div>
+                    <label for="dispatchNotesInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Staging &amp; Routing Notes</label>
+                    <textarea id="dispatchNotesInput" rows="2" placeholder="Optional dispatch instructions, staging bay, or tollway notes..." style="width: 100%; resize: vertical;"></textarea>
                 </div>
-
-                <!-- Gantt Schedule Timeline -->
-                <div class="gantt-container">
-                    <div class="gantt-title-row">
-                        <span class="gantt-title">Fleet Schedule Concurrency Timeline (06:00 &ndash; 20:00 PHT)</span>
-                        <span style="font-size: 11px; color: #64748B;">Validation Grid &bull; 14-Hour Span</span>
-                    </div>
-                    <div class="gantt-scale-header">
-                        <span class="gantt-tick">06:00</span>
-                        <span class="gantt-tick">08:00</span>
-                        <span class="gantt-tick">10:00</span>
-                        <span class="gantt-tick">12:00</span>
-                        <span class="gantt-tick">14:00</span>
-                        <span class="gantt-tick">16:00</span>
-                        <span class="gantt-tick">18:00</span>
-                        <span class="gantt-tick">20:00</span>
-                    </div>
-
-                    <!-- Track 1: RV-VAN-104 -->
-                    <div class="gantt-track-item">
-                        <div class="gantt-track-header">
-                            <span class="gantt-track-name">RV-VAN-104 (HiAce Commuter)</span>
-                            <span class="gantt-badge-locked">LOCKED &bull; TRIP #RQ-1038 (07:30&ndash;13:30)</span>
-                        </div>
-                        <div class="gantt-track-bar-wrapper">
-                            <!-- Vertical grid markings -->
-                            <div class="gantt-gridline" style="left: 14.3%;"></div>
-                            <div class="gantt-gridline" style="left: 28.6%;"></div>
-                            <div class="gantt-gridline" style="left: 42.9%;"></div>
-                            <div class="gantt-gridline" style="left: 57.1%;"></div>
-                            <div class="gantt-gridline" style="left: 71.4%;"></div>
-                            <div class="gantt-gridline" style="left: 85.7%;"></div>
-                            
-                            <!-- Base trip bar: 07:30 - 13:30 -->
-                            <div class="gantt-bar-blocked">Trip #RQ-1038</div>
-                            <!-- Collision window: 08:00 - 13:30 -->
-                            <div class="gantt-bar-collision-stripe">COLLISION: 5h 30m OVERLAP</div>
-                        </div>
-                    </div>
-
-                    <!-- Track 2: RV-VAN-112 -->
-                    <div class="gantt-track-item" style="margin-bottom: 0;">
-                        <div class="gantt-track-header">
-                            <span class="gantt-track-name">RV-VAN-112 (Toyota HiAce Commuter Deluxe)</span>
-                            <span class="gantt-badge-clear">100% BUFFER AVAILABLE</span>
-                        </div>
-                        <div class="gantt-track-bar-wrapper">
-                            <!-- Vertical grid markings -->
-                            <div class="gantt-gridline" style="left: 14.3%;"></div>
-                            <div class="gantt-gridline" style="left: 28.6%;"></div>
-                            <div class="gantt-gridline" style="left: 42.9%;"></div>
-                            <div class="gantt-gridline" style="left: 57.1%;"></div>
-                            <div class="gantt-gridline" style="left: 71.4%;"></div>
-                            <div class="gantt-gridline" style="left: 85.7%;"></div>
-                            
-                            <!-- Clear buffer bar: 08:00 - 18:00 -->
-                            <div class="gantt-bar-clear-buffer">CLEARED BUFFER &bull; ASSIGNMENT READY (08:00&ndash;18:00)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Reassignment Selectors Form -->
-                <form id="conflictReassignForm" onsubmit="event.preventDefault();">
-                    <div class="reassignment-form-grid">
-                        <div class="form-group">
-                            <label for="reassignVehicleSelect" class="form-label">REASSIGN FLEET UNIT</label>
-                            <select id="reassignVehicleSelect" class="form-select" required>
-                                <option value="RV-VAN-104" disabled>RV-VAN-104 — Toyota HiAce Commuter (14 Seats) (Plate: NVA-1234 • Blocked: Overlap with RQ-1038)</option>
-                                <option value="RV-VAN-112" selected>RV-VAN-112 — Toyota HiAce Commuter Deluxe (14 Seats) (Plate: NCL-8821 • Available • Manila Hub)</option>
-                                <option value="RV-URV-101">RV-URV-101 — Nissan NV350 Urvan (15 Seats) (Plate: NBQ-5678 • Available • Manila Hub)</option>
-                                <option value="RV-STR-201">RV-STR-201 — Hyundai Grand Starex Executive (10 Seats) (Plate: NCR-9012 • Available • Makati Station)</option>
-                                <option value="RV-L30-303">RV-L30-303 — Mitsubishi L300 FB Body (16 Seats) (Plate: DAG-6543 • Available • Clark Logistics Hub)</option>
-                                <option value="RV-TRV-401">RV-TRV-401 — Isuzu Traviz Commercial Shuttle (16 Seats) (Plate: NDX-3821 • Available • Manila Hub)</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="reassignDriverSelect" class="form-label">ASSIGN CERTIFIED DRIVER</label>
-                            <select id="reassignDriverSelect" class="form-select" required>
-                                <option value="RVR-FLT-0382" selected>Eduardo Santos - ID: RVR-FLT-0382 &bull; Clear</option>
-                                <option value="RVR-FLT-0211">Marco Polo - ID: RVR-FLT-0211 &bull; Clear</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-group" style="margin-top: 14px;">
-                        <label for="dispatchNotesText" class="form-label">DISPATCH NOTES</label>
-                        <textarea id="dispatchNotesText" class="form-textarea" rows="2">PB-008 automated concurrency clearance verified.</textarea>
-                    </div>
-                </form>
             </div>
-            <div class="conflict-modal-footer">
-                <span style="font-size: 12px; color: #64748B; display: flex; align-items: center; gap: 6px;">
-                    <span style="color: #2E7D32; font-weight: 700;">&#10004;</span> PB-008 Concurrency Validation Ready
-                </span>
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <button type="button" id="cancelConflictBtn" class="btn-ghost-modal">Cancel</button>
-                    <button type="button" id="confirmAssignmentBtn" class="btn-confirm-conflict">Confirm Assignment &amp; Clear Conflict</button>
-                </div>
+
+            <div style="padding: 1rem 1.5rem; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" id="cancelConflictModalBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="confirmVehicleAssignBtn" class="btn btn-primary">Save Vehicle Allocations</button>
             </div>
         </div>
     </div>
 
-    <!-- Manual Fleet Dispatch Staging Modal -->
-    <div id="manualDispatchModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-      <div class="modal-window" style="background: #FFFFFF; width: 780px; max-width: 95vw; max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border: 1px solid #ECEFF1;">
-        <div style="padding: 20px 28px; border-bottom: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: flex-start; background: #FFFFFF;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 10px;">
-              <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #111827;">Manual Fleet Dispatch Staging</h2>
-              <span style="background: #FFF8E1; color: #E65100; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">MANAGER WORKSPACE</span>
-            </div>
-            <p style="margin: 4px 0 0; font-size: 12px; color: #6B7280;">Assign vehicle assets and active duty drivers. Staged dispatches require Administrator confirmation before gate pass release.</p>
-          </div>
-          <button type="button" id="closeManualDispatchModalBtn" style="background: none; border: none; font-size: 22px; color: #9E9E9E; cursor: pointer; padding: 4px 8px; line-height: 1;">&times;</button>
-        </div>
-        <form id="manualDispatchForm" style="padding: 24px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; background: #FAFAFA; margin: 0;">
-          <div>
-            <label for="dispatchTargetBooking" style="display: block; font-size: 11px; font-weight: 700; color: #374151; margin-bottom: 6px; text-transform: uppercase;">Target Client Reservation *</label>
-            <select id="dispatchTargetBooking" required style="width: 100%; padding: 10px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; background: #FFFFFF; color: #111827;">
-              <option value="">Select unassigned booking request...</option>
-              <option value="RQ-8821" data-client="Apex Logistics Global Inc." data-route="Metro Manila Hub → BGC Corporate Center" data-time="Oct 28, 2026 • 21:00 – 02:00 PHT" data-pax="14">#RQ-8821 • Apex Logistics Global Inc. (Manila → BGC Corporate Center)</option>
-              <option value="RQ-8819" data-client="San Miguel Aerocity Core" data-route="Metro Manila Hub → NAIA Terminal 3" data-time="Oct 29, 2026 • 06:00 – 14:00 PHT" data-pax="10">#RQ-8819 • San Miguel Aerocity Core (Manila → NAIA Terminal 3)</option>
-              <option value="RQ-8814" data-client="Subic FreePort Trans" data-route="Metro Manila Hub → Tagaytay Highlands" data-time="Oct 30, 2026 • 08:00 – 18:00 PHT" data-pax="16">#RQ-8814 • Subic FreePort Trans (Manila → Tagaytay Highlands)</option>
-              <option value="MANUAL-ADHOC" data-client="Direct Operations Dispatch" data-route="Custom Ad-Hoc Route" data-time="Immediate Staging" data-pax="14">[Manual Ad-Hoc Internal Route Allocation]</option>
-            </select>
-          </div>
-          <div id="dispatchRouteSummary" style="background: #FFFFFF; border: 1px solid #ECEFF1; border-radius: 6px; padding: 14px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 12px;">
-            <div>
-              <span style="font-size: 10px; font-weight: 700; color: #6B7280; text-transform: uppercase; display: block;">Client Organization</span>
-              <span id="summaryClientName" style="font-weight: 700; color: #111827;">—</span>
-            </div>
-            <div>
-              <span style="font-size: 10px; font-weight: 700; color: #6B7280; text-transform: uppercase; display: block;">Scheduled Window</span>
-              <span id="summaryPickupWindow" style="font-weight: 600; color: #111827;">—</span>
-            </div>
-            <div style="grid-column: span 2;">
-              <span style="font-size: 10px; font-weight: 700; color: #6B7280; text-transform: uppercase; display: block;">Designated Route Corridor</span>
-              <span id="summaryRoute" style="font-weight: 600; color: #D32F2F;">Select a reservation above</span>
-            </div>
-          </div>
-          <!-- Multi-Vehicle & Pilot Allocation Section -->
-          <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; padding: 16px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #F3F4F6;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11px; font-weight: 800; color: #1F2937; text-transform: uppercase; letter-spacing: 0.5px;">FLEET ASSETS &amp; DUTY PILOTS *</span>
-                <span id="stagedVehicleCountBadge" style="font-size: 10px; font-weight: 700; background: #FFEBEE; color: #D32F2F; padding: 2px 8px; border-radius: 10px;">1 Vehicle Assigned</span>
-              </div>
-              <button type="button" id="btnAddVehicleRow" style="background: #FFF5F5; border: 1px solid #FFCDD2; color: #D32F2F; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;">
-                <span style="font-size: 14px; line-height: 1; font-weight: 800;">+</span> Add Another Vehicle
-              </button>
+    <!-- Modal 2: PB-009 Driver Shift Scheduling & Rest-Period Validation (#driverAssignmentModal) -->
+    <div id="driverAssignmentModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window" style="background: #FFFFFF; width: 760px; max-width: 95vw; max-height: 90vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
+            <div style="background: #2C1E1E; color: #FFFFFF; padding: 1.125rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.05em;">Pilot Shift &amp; Rest Audit</div>
+                    <h2 style="margin: 2px 0 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Assign Drivers: <span id="driverModalBookingId">#RQ-0000</span></h2>
+                </div>
+                <button type="button" id="closeDriverModalBtn" style="background: transparent; border: none; color: #CBD5E1; font-size: 1.375rem; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close">&times;</button>
             </div>
 
-            <!-- Dynamic Container for Vehicle Rows -->
-            <div id="dispatchVehiclesContainer" style="display: flex; flex-direction: column; gap: 14px;">
-              <!-- Vehicle Row 1 (Primary Unit) -->
-              <div class="dispatch-vehicle-row" data-row-index="1" style="background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 6px; padding: 14px; position: relative;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                  <span class="vehicle-row-label" style="font-size: 11px; font-weight: 700; color: #374151; display: inline-flex; align-items: center; gap: 6px;">
-                    <span class="vehicle-row-number" style="width: 18px; height: 18px; border-radius: 50%; background: #D32F2F; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;">1</span>
-                    <span class="vehicle-row-title">Primary Fleet Asset &amp; Shift Pilot</span>
-                  </span>
-                  <button type="button" class="btn-remove-vehicle-row" style="display: none; background: none; border: none; color: #EF4444; font-size: 11px; font-weight: 600; cursor: pointer; padding: 2px 6px;">✕ Remove Unit</button>
+            <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 1rem; background: #F8FAFC;">
+                <div class="card" style="padding: 0.875rem 1rem;">
+                    <div id="driverModalClientRoute" style="font-weight: 600; color: #1E293B; font-size: 0.875rem;">--</div>
+                    <div id="driverModalScheduleWindow" style="font-size: 0.8125rem; color: #64748B; margin-top: 2px;">--</div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-                  <div>
-                    <label for="dispatchVehicleSelect" style="display: block; font-size: 10px; font-weight: 700; color: #4B5563; margin-bottom: 5px; text-transform: uppercase;">Assign Philippine Fleet Asset *</label>
-                    <select id="dispatchVehicleSelect" class="dispatch-vehicle-select" required style="width: 100%; padding: 9px 11px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12px; background: #FFFFFF; color: #111827;">
-                      <option value="">Select available van unit...</option>
-                      <option value="RV-VAN-112" data-name="Toyota HiAce Commuter Deluxe" data-plate="NCL-8821" data-capacity="14">Toyota HiAce Commuter Deluxe (NCL-8821 • 14 Seats • Ready)</option>
-                      <option value="RV-URV-108" data-name="Nissan NV350 Urvan Standard" data-plate="NCR-9012" data-capacity="15">Nissan NV350 Urvan Standard (NCR-9012 • 15 Seats • Ready)</option>
-                      <option value="RV-STR-204" data-name="Hyundai Grand Starex Executive" data-plate="NDB-4321" data-capacity="10">Hyundai Grand Starex Executive (NDB-4321 • 10 Seats • Ready)</option>
-                      <option value="RV-L30-005" data-name="Mitsubishi L300 FB Shuttle" data-plate="NAA-7741" data-capacity="16">Mitsubishi L300 FB Shuttle (NAA-7741 • 16 Seats • Ready)</option>
-                      <option value="RV-TRV-012" data-name="Isuzu Traviz Utility Shuttle" data-plate="NBE-3019" data-capacity="16">Isuzu Traviz Utility Shuttle (NBE-3019 • 16 Seats • Ready)</option>
-                    </select>
-                    <div style="font-size: 10px; color: #6B7280; margin-top: 3px;">Only idle Philippine-registered units with active RFID are listed.</div>
-                  </div>
-                  <div>
-                    <label for="dispatchDriverSelect" style="display: block; font-size: 10px; font-weight: 700; color: #4B5563; margin-bottom: 5px; text-transform: uppercase;">Assign Licensed Shift Pilot *</label>
-                    <select id="dispatchDriverSelect" class="dispatch-driver-select" required style="width: 100%; padding: 9px 11px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12px; background: #FFFFFF; color: #111827;">
-                      <option value="">Select rostered duty driver...</option>
-                      <option value="DRV-003" data-name="Danilo Ramos" data-lic="N01-18-094821">Danilo Ramos (Lic: N01-18-094821 • Rest Period Validated)</option>
-                      <option value="DRV-007" data-name="Rogelio D. Santos" data-lic="N02-14-382910">Rogelio D. Santos (Lic: N02-14-382910 • Manila Standby)</option>
-                      <option value="DRV-011" data-name="Arnel M. Bautista" data-lic="N03-19-102948">Arnel M. Bautista (Lic: N03-19-102948 • Rest Period Validated)</option>
-                      <option value="DRV-014" data-name="Ferdinand Cruz" data-lic="N01-16-994820">Ferdinand Cruz (Lic: N01-16-994820 • Shift Cleared)</option>
-                    </select>
-                    <div style="font-size: 10px; color: #6B7280; margin-top: 3px;">Enforces mandatory turnaround rest limits prior to assignment.</div>
-                  </div>
+
+                <div id="driverConflictAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 500;"></div>
+
+                <div id="pb009SlotsContainer" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+
+                <div>
+                    <label for="driverDispatchNotesInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Pilot Dispatch Notes</label>
+                    <textarea id="driverDispatchNotesInput" rows="2" placeholder="Optional pilot briefing, terminal contact, or rest-period notes..." style="width: 100%; resize: vertical;"></textarea>
                 </div>
-              </div>
             </div>
-          </div>
-          <div>
-            <label for="dispatchStagingNotes" style="display: block; font-size: 11px; font-weight: 700; color: #374151; margin-bottom: 6px; text-transform: uppercase;">Manager Corridor & Gate Staging Directives</label>
-            <textarea id="dispatchStagingNotes" rows="2" style="width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12px; color: #111827;" placeholder="Specify toll corridor checkpoints (e.g., NLEX Bocaue, Balintawak Cloverleaf, Skyway Stage 3)...">NLEX Bocaue RFID gate staging. Verify passenger manifest headcount prior to departure clearance.</textarea>
-          </div>
-        </form>
-        <div style="padding: 16px 28px; background: #FFFFFF; border-top: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #6B7280;">
-            <span style="color: #E65100;">⚠️</span>
-            <span>Manager execution only stages assets. Confirmation and gate release reside with Admin.</span>
-          </div>
-          <div style="display: flex; gap: 12px;">
-            <button type="button" id="cancelManualDispatchBtn" style="padding: 9px 18px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #374151; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">Cancel</button>
-            <button type="button" id="submitManualDispatchBtn" style="padding: 9px 20px; border: none; background: #D32F2F; color: #FFFFFF; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Stage Dispatch for Admin Confirmation →</button>
-          </div>
+
+            <div style="padding: 1rem 1.5rem; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" id="cancelDriverModalBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="confirmDriverAssignBtn" class="btn btn-primary">Confirm Pilot Assignments</button>
+            </div>
         </div>
-      </div>
     </div>
 
-    <!-- TRIP OPERATIONAL DETAILS MODAL (#tripDetailsModal) -->
-    <div id="tripDetailsModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="modal-window" style="background: #FFFFFF; width: 840px; max-width: 95vw; max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border: 1px solid #ECEFF1;">
-            <!-- Header -->
-            <div style="padding: 20px 28px; border-bottom: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: flex-start; background: #FFFFFF;">
+    <!-- Modal 3: Multi-Unit Manual Dispatch (#manualDispatchModal) -->
+    <div id="manualDispatchModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window" style="background: #FFFFFF; width: 780px; max-width: 95vw; max-height: 90vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
+            <div style="background: #2C1E1E; color: #FFFFFF; padding: 1.125rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.05em;">Direct Operations Override</div>
+                    <h2 style="margin: 2px 0 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Create Manual Multi-Unit Dispatch</h2>
+                </div>
+                <button type="button" id="closeManualModalBtn" style="background: transparent; border: none; color: #CBD5E1; font-size: 1.375rem; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close">&times;</button>
+            </div>
+
+            <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 1rem; background: #F8FAFC;">
+                <div id="manualDispatchAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 500;"></div>
+
+                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875rem;">
+                    <div>
+                        <label for="manualClientSelect" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Corporate Client</label>
+                        <select id="manualClientSelect" style="width: 100%;"></select>
+                    </div>
+                    <div>
+                        <label for="manualPaxInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Total Headcount (Passengers)</label>
+                        <input type="number" id="manualPaxInput" min="1" max="500" value="12" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label for="manualOriginInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Pickup Origin</label>
+                        <input type="text" id="manualOriginInput" placeholder="e.g. Makati CBD" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label for="manualDestinationInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Drop-Off Destination</label>
+                        <input type="text" id="manualDestinationInput" placeholder="e.g. Clark Logistics Hub" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label for="manualStartInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Dispatch Start</label>
+                        <input type="datetime-local" id="manualStartInput" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label for="manualEndInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Scheduled Return / End</label>
+                        <input type="datetime-local" id="manualEndInput" style="width: 100%;">
+                    </div>
+                </div>
+
+                <div class="vehicle-builder-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <div>
+                            <div style="font-size: 0.875rem; font-weight: 600; color: #1E293B;">Assigned Fleet &amp; Pilot Pairs</div>
+                            <div style="font-size: 0.75rem; color: #64748B;">Add one or more vehicle-and-driver units to dispatch under this order.</div>
+                        </div>
+                        <button type="button" id="btnAddVehicleRow" class="btn btn-secondary btn-sm">+ Add Unit Row</button>
+                    </div>
+                    <div id="manualVehicleRowsContainer" style="display: flex; flex-direction: column; gap: 0.625rem;"></div>
+                </div>
+
+                <div>
+                    <label for="manualDispatchNotes" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Dispatch Justification &amp; Notes</label>
+                    <textarea id="manualDispatchNotes" rows="2" placeholder="Reason for manual dispatch or special routing instructions..." style="width: 100%; resize: vertical;"></textarea>
+                </div>
+            </div>
+
+            <div style="padding: 1rem 1.5rem; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" id="cancelManualModalBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="submitManualDispatchBtn" class="btn btn-primary">Stage Manual Dispatch</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 4: Request Client Correction (#correctionRequestModal) -->
+    <div id="correctionRequestModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window" style="background: #FFFFFF; width: 520px; max-width: 95vw; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
+            <div style="background: #2C1E1E; color: #FFFFFF; padding: 1.125rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.05em;">Client Resubmission Request</div>
+                    <h2 style="margin: 2px 0 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Flag Booking: <span id="corrBookingId">#RQ-0000</span></h2>
+                </div>
+                <button type="button" id="closeCorrectionModalBtn" style="background: transparent; border: none; color: #CBD5E1; font-size: 1.375rem; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close">&times;</button>
+            </div>
+            <div style="padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.875rem; background: #F8FAFC;">
+                <div id="corrClientSummary" style="font-size: 0.875rem; font-weight: 600; color: #1E293B;">--</div>
+                <div>
+                    <label for="corrReasonInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #64748B; margin-bottom: 0.375rem;">Correction Reason for Client</label>
+                    <textarea id="corrReasonInput" rows="3" placeholder="Specify missing route details, passenger adjustment, or schedule clarification needed..." style="width: 100%; resize: vertical;"></textarea>
+                </div>
+            </div>
+            <div style="padding: 1rem 1.5rem; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" id="cancelCorrectionModalBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="confirmCorrectionBtn" class="btn btn-primary">Send Correction Notice</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 5: Dispatch Activity Log (#dispatchAuditModal) -->
+    <div id="dispatchAuditModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window" style="background: #FFFFFF; width: 680px; max-width: 95vw; max-height: 85vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
+            <div style="background: #2C1E1E; color: #FFFFFF; padding: 1.125rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.05em;">Operations Timeline</div>
+                    <h2 style="margin: 2px 0 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Recent Dispatch &amp; Staging Activity</h2>
+                </div>
+                <button type="button" id="closeDispatchAuditBtn" style="background: transparent; border: none; color: #CBD5E1; font-size: 1.375rem; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close">&times;</button>
+            </div>
+            <div id="dispatchAuditList" style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 0.625rem; background: #F8FAFC;"></div>
+            <div style="padding: 1rem 1.5rem; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end;">
+                <button type="button" id="dismissDispatchAuditBtn" class="btn btn-secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6: Trip Details Operational Manifest (#tripDetailsModal) -->
+    <div id="tripDetailsModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window" style="background: #FFFFFF; width: 840px; max-width: 95vw; max-height: 90vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3); border: 1px solid #E2E8F0;">
+            <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: flex-start; background: #FFFFFF;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #111827;">Trip Operations Manifest: <span id="tripModalBookingId" style="color: #D32F2F;">#RQ-1042</span></h2>
-                        <span id="tripModalStatusPill" style="background: #E8F5E9; color: #2E7D32; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1px solid #C8E6C9; letter-spacing: 0.5px;">ACTIVE MANIFEST</span>
+                        <h2 style="margin: 0; font-size: 1.0625rem; font-weight: 600; color: #1E293B;">Trip Operations Manifest: <span id="tripModalBookingId" style="color: #D32F2F;">#RQ-0000</span></h2>
+                        <span id="tripModalStatusPill" class="badge badge-neutral">Active Manifest</span>
                     </div>
-                    <p style="margin: 4px 0 0; font-size: 12px; color: #6B7280;">Detailed flight strip, vehicle telemetry specs, driver duty status, and corridor checkpoints.</p>
+                    <p style="margin: 4px 0 0; font-size: 0.8125rem; color: #64748B;">Detailed corridor manifest, per-unit allocations, pilot roster, and clearance audit trail.</p>
                 </div>
-                <button type="button" id="closeTripDetailsModalBtn" style="background: none; border: none; font-size: 24px; color: #9E9E9E; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
+                <button type="button" id="closeTripDetailsModalBtn" style="background: none; border: none; font-size: 1.375rem; color: #64748B; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
             </div>
 
-            <!-- Body (2-Column Split: 1.15fr left, 1fr right) -->
-            <div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; padding: 22px 28px; overflow-y: auto; background: #FAFAFA; flex: 1;">
-                <!-- Left Column: Route & Reservation Manifest -->
-                <div style="display: flex; flex-direction: column; gap: 14px;">
-                    <!-- Client Organization & Liaison -->
-                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">CLIENT ENTITY &amp; LIAISON</div>
-                        <div style="font-size: 14px; font-weight: 700; color: #111827;" id="tripModalClientName">Apex Logistics Global Inc.</div>
-                        <div style="font-size: 12px; color: #475569; margin-top: 3px;">
-                            Contact Liaison: <strong id="tripModalClientContact" style="color: #111827;">Rowena Mae Castaneda</strong> &bull; Operations Director
+            <div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 1rem; padding: 1.25rem 1.5rem; overflow-y: auto; background: #F8FAFC; flex: 1;">
+                <div style="display: flex; flex-direction: column; gap: 0.875rem;">
+                    <div class="card" style="padding: 0.875rem 1rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em;">Client Entity &amp; Liaison</div>
+                        <div style="font-size: 0.875rem; font-weight: 600; color: #1E293B;" id="tripModalClientName">--</div>
+                        <div style="font-size: 0.8125rem; color: #475569; margin-top: 2px;">
+                            Contact Liaison: <strong id="tripModalClientContact" style="color: #1E293B;">--</strong>
                         </div>
                     </div>
 
-                    <!-- Corridors & Checkpoints -->
-                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">CORRIDOR &amp; INTERMEDIATE CHECKPOINTS</div>
-                        <div style="font-size: 14px; font-weight: 700; color: #111827;" id="tripModalRoute">Makati CBD &rarr; Clark Logistics Hub</div>
-                        <div id="tripModalCheckpoints" style="font-size: 12px; color: #475569; margin-top: 4px; line-height: 1.4;">
-                            Tollways: Skyway Stage 3 Buendia Ramp &bull; NLEX Balintawak &bull; SCTEX Clark South Plaza
-                        </div>
+                    <div class="card" style="padding: 0.875rem 1rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em;">Corridor &amp; Checkpoints</div>
+                        <div style="font-size: 0.875rem; font-weight: 600; color: #1E293B;" id="tripModalRoute">--</div>
+                        <div id="tripModalCheckpoints" style="font-size: 0.8125rem; color: #475569; margin-top: 4px; line-height: 1.4;">--</div>
                     </div>
 
-                    <!-- Passenger Count & Scheduling Window -->
-                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">MANIFEST HEADCOUNT &amp; SCHEDULE</div>
-                        <div style="font-size: 13px; font-weight: 600; color: #111827;">
-                            Headcount: <strong id="tripModalPax" style="color: #D32F2F;">14 Passengers</strong> <span style="font-size: 11px; color: #64748B;" id="tripModalVehiclePref">(High-Roof Passenger Van)</span>
+                    <div class="card" style="padding: 0.875rem 1rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em;">Manifest Headcount &amp; Schedule</div>
+                        <div style="font-size: 0.875rem; font-weight: 600; color: #1E293B;">
+                            Headcount: <strong id="tripModalPax" style="color: #D32F2F;">--</strong> <span style="font-size: 0.8125rem; color: #64748B; font-weight: 400;" id="tripModalVehiclePref"></span>
                         </div>
-                        <div style="font-size: 12px; color: #475569; margin-top: 4px;">
-                            Window: <strong id="tripModalSchedule" style="color: #111827;">Oct 28, 2026 &bull; 08:00 – 18:00 PHT</strong>
+                        <div style="font-size: 0.8125rem; color: #475569; margin-top: 4px;">
+                            Window: <strong id="tripModalSchedule" style="color: #1E293B;">--</strong>
                         </div>
-                        <div id="tripModalDuration" style="font-size: 11px; color: #2E7D32; font-weight: 600; margin-top: 6px;">
-                            Est. Transit Duration: 2 hrs 15 mins (Express Route Buffer 100% Cleared)
-                        </div>
+                        <div id="tripModalDuration" style="font-size: 0.8125rem; color: #15803D; font-weight: 500; margin-top: 4px;">--</div>
                     </div>
                 </div>
 
-                <!-- Right Column: Resource Allocation & Dispatch Audit -->
-                <div style="display: flex; flex-direction: column; gap: 14px;">
-                    <!-- Assigned Vehicle Card -->
-                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">ALLOCATED FLEET ASSET</div>
-                        <div style="font-size: 14px; font-weight: 700; color: #111827;" id="tripModalVehicleModel">Toyota HiAce Commuter Deluxe</div>
-                        <div style="font-size: 12px; color: #475569; margin-top: 3px;" id="tripModalVehiclePlate">
-                            Plate: <strong>NCL-8821</strong> &bull; Capacity: 14 Seats &bull; Manila Hub
-                        </div>
-                        <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
-                            <span style="background: #E8F5E9; color: #2E7D32; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;">RFID Autosweep Active</span>
-                            <span style="background: #E0F2FE; color: #0284C7; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;">Fuel Gauge: 90%+ Cleared</span>
-                        </div>
+                <div style="display: flex; flex-direction: column; gap: 0.875rem;">
+                    <div class="card" style="padding: 0.875rem 1rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em;">Primary Allocated Unit</div>
+                        <div style="font-size: 0.875rem; font-weight: 600; color: #1E293B;" id="tripModalVehicleModel">--</div>
+                        <div style="font-size: 0.8125rem; color: #475569; margin-top: 2px;" id="tripModalVehiclePlate">--</div>
                     </div>
 
-                    <!-- Assigned Driver Card -->
-                    <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">LICENSED ROSTERED PILOT</div>
-                        <div style="font-size: 14px; font-weight: 700; color: #111827;" id="tripModalDriverName">Danilo Ramos</div>
-                        <div style="font-size: 12px; color: #475569; margin-top: 3px;" id="tripModalDriverLic">
-                            License: <strong>N01-18-094821</strong> (Professional RC 1,2,3)
-                        </div>
-                        <div id="tripModalDriverDuty" style="font-size: 11px; color: #15803D; font-weight: 600; margin-top: 6px;">
-                            ✓ Shift Cleared &bull; 8.5 hrs rest period audit compliant
-                        </div>
+                    <div class="card" style="padding: 0.875rem 1rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em;">Primary Assigned Pilot</div>
+                        <div style="font-size: 0.875rem; font-weight: 600; color: #1E293B;" id="tripModalDriverName">--</div>
+                        <div style="font-size: 0.8125rem; color: #475569; margin-top: 2px;" id="tripModalDriverLic">--</div>
+                        <div id="tripModalDriverDuty" style="font-size: 0.8125rem; color: #15803D; font-weight: 500; margin-top: 4px;">--</div>
                     </div>
 
-                    <!-- Staging / Clearance Audit -->
-                    <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 16px;">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">OPERATIONAL AUDIT TRAIL</div>
-                        <div id="tripModalStagedBy" style="font-size: 12px; color: #334155;">
-                            Staged by: <strong>Sigmund Malacas</strong> (Operations Manager)
-                        </div>
-                        <div id="tripModalConfirmedBy" style="font-size: 12px; color: #334155; margin-top: 2px;">
-                            Gate Clearance: <strong id="tripModalGatePass">GP-2026-1042</strong> &bull; Executive Sign-off
-                        </div>
-                        <div id="tripModalNotes" style="font-size: 11px; color: #64748B; font-style: italic; margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0;">
-                            Authorized express transit. Direct compliance verified under LTFRB standards.
-                        </div>
+                    <div class="card" style="padding: 0.875rem 1rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.04em;">All Allocated Units</div>
+                        <div id="tripModalAllocationsList" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+                    </div>
+
+                    <div class="card" style="padding: 0.875rem 1rem; background: #FFFFFF;">
+                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748B; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.04em;">Operational Audit Trail</div>
+                        <div id="tripModalStagedBy" style="font-size: 0.8125rem; color: #334155;">--</div>
+                        <div id="tripModalConfirmedBy" style="font-size: 0.8125rem; color: #334155; margin-top: 2px;">Gate Clearance: <strong id="tripModalGatePass">--</strong></div>
+                        <div id="tripModalNotes" style="font-size: 0.8125rem; color: #64748B; margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0;">--</div>
                     </div>
                 </div>
             </div>
 
-            <!-- Footer -->
-            <div style="padding: 14px 28px; background: #FFFFFF; border-top: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: center;">
-                <div style="font-size: 11px; color: #6B7280;">
-                    <span>Flight strip verified under RA 10173 and LTFRB Enterprise protocol.</span>
-                </div>
-                <div style="display: flex; gap: 10px;">
-                    <button type="button" id="printTripManifestBtn" style="padding: 8px 16px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #374151; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">Print Operational Manifest</button>
-                    <button type="button" id="dismissTripDetailsModalBtn" style="padding: 8px 18px; border: none; background: #D32F2F; color: #FFFFFF; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Dismiss &rarr;</button>
+            <div style="padding: 0.875rem 1.5rem; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-size: 0.8125rem; color: #64748B;">Flight strip verified under RA 10173 and LTFRB Enterprise protocol.</div>
+                <div style="display: flex; gap: 0.625rem;">
+                    <button type="button" id="printTripManifestBtn" class="btn btn-secondary">Print Operational Manifest</button>
+                    <button type="button" id="dismissTripDetailsModalBtn" class="btn btn-primary">Dismiss</button>
                 </div>
             </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
     <script src="js/service-orders.js"></script>
 </body>

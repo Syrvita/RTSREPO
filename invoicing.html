@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <title>ROVER | Trip Fee, Surcharge &amp; Invoice Calculation Engine (PB-012)</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/invoicing.css">
+</head>
+<body class="auth-pending">
+    <div class="admin-layout">
+        <!-- Fixed Sidebar (#2C1E1E) -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>ROVER</h2>
+                <div id="sidebarSubtext" class="subtext">MANAGEMENT &bull; FLEET OPERATIONS</div>
+            </div>
+            <nav class="sidebar-nav" id="sidebarNav">
+                <a href="manager.html" class="nav-item">Fleet Telemetry</a>
+                <a href="service-orders.html" class="nav-item">Service Orders</a>
+                <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
+                <a href="invoicing.html" class="nav-item active">Billing &amp; Invoicing</a>
+                <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
+                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-016">Maintenance Logs <span class="nav-soon-pill">PB-016</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-user-meta">
+                    <div class="avatar" id="userAvatarInitials">SM</div>
+                    <div class="sidebar-user-text">
+                        <span id="userFullName" class="sidebar-user-name">Sigmund Malacas</span>
+                        <span id="userRoleText" class="sidebar-user-role">OPERATIONS MANAGER</span>
+                    </div>
+                </div>
+                <button id="managerLogoutBtn" class="logout-btn" title="Log Out" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content invoicing-view">
+            <!-- Top Navigation -->
+            <header class="top-nav">
+                <div class="top-nav-left">
+                    <div class="breadcrumbs">OPERATIONS / BILLING &amp; INVOICING / FORM PB-012</div>
+                    <span class="billing-engine-badge">
+                        <span class="status-dot"></span> PHP RATE ENGINE ACTIVE &bull; 12% PH VAT READY
+                    </span>
+                </div>
+                <div class="top-nav-right">
+                    <span class="timestamp" id="invoicingClockDisplay">Oct 28, 2026 &bull; PHT</span>
+                    <span class="hub-chip">Manila Billing Desk</span>
+                </div>
+            </header>
+
+            <div class="workspace-container">
+                <!-- Feedback Toast Banner (Hidden by default) -->
+                <div id="invoicingToastBanner" class="invoicing-toast-banner" role="status" aria-live="polite" hidden>
+                    <span class="toast-dot"></span>
+                    <span id="invoicingToastMessage">Invoice generated and submitted for Admin review.</span>
+                </div>
+
+                <!-- Page Header -->
+                <div class="page-header">
+                    <div class="header-left">
+                        <h1>
+                            Trip Fee, Surcharge &amp; Invoice Calculation Engine
+                            <span class="pb012-tag">FORM PB-012</span>
+                        </h1>
+                        <p class="page-subtext">Compute itemized Philippine Peso (&#8369;) charter rates, PB-010 excess mileage, expressway tolls, overtime surcharges, corporate discounts, and 12% VAT for Admin release (PB-013).</p>
+                    </div>
+                    <div class="header-actions">
+                        <button type="button" id="refreshBillingLedgerBtn" class="btn-secondary-outline">Sync Completed Trips</button>
+                        <button type="button" id="exportBillingCsvBtn" class="btn-secondary-outline">Export Billing Ledger</button>
+                        <button type="button" id="billNextCompletedBtn" class="btn-primary-crimson">Calculate Next Unbilled Trip</button>
+                    </div>
+                </div>
+
+                <!-- 4-Column Billing & Revenue KPI Strip -->
+                <div class="metrics-grid" id="billingKpiGrid">
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">UNBILLED COMPLETED TRIPS</div>
+                        <div class="metric-num" id="kpiUnbilledTrips">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-crimson" id="kpiUnbilledSub">Awaiting PB-012 Calculation</span>
+                            <span>&bull;</span>
+                            <span>PB-010 Synced</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">DRAFT / PENDING ADMIN REVIEW</div>
+                        <div class="metric-num" id="kpiPendingReview">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-amber" id="kpiPendingSub">Queued for PB-013</span>
+                            <span>&bull;</span>
+                            <span>Admin Audit</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">TOTAL GROSS BILLED (&#8369;)</div>
+                        <div class="metric-num metric-num-currency" id="kpiTotalGrossBilled">&#8369;0.00</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-green" id="kpiGrossSub">Net Payable Ledger</span>
+                            <span>&bull;</span>
+                            <span>PHP</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">DISCOUNTS &amp; ADJUSTMENTS (&#8369;)</div>
+                        <div class="metric-num metric-num-currency" id="kpiTotalDiscounts">&#8369;0.00</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-blue" id="kpiDiscountsSub">Corporate Deductions</span>
+                            <span>&bull;</span>
+                            <span>Audit Logged</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Completed Trips & Generated Invoices Table -->
+                <section class="data-table-container">
+                    <div class="table-toolbar">
+                        <div class="toolbar-left">
+                            <h2>Completed Trips Ready for Billing &amp; Invoice Ledger</h2>
+                            <input type="text" id="billingSearchInput" class="table-search-input" placeholder="Search Booking ID, Invoice ID, Client, Plate...">
+                        </div>
+                        <div class="filter-group" id="billingFilterTabs">
+                            <button type="button" class="filter-btn active" data-filter="all">All</button>
+                            <button type="button" class="filter-btn" data-filter="ready">Ready to Bill (Completed)</button>
+                            <button type="button" class="filter-btn" data-filter="pending">Pending Admin Review</button>
+                            <button type="button" class="filter-btn" data-filter="returned">Returned for Revision</button>
+                            <button type="button" class="filter-btn" data-filter="approved">Approved / Released</button>
+                        </div>
+                    </div>
+
+                    <table class="data-table" id="billingLedgerTable">
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Invoice ID</th>
+                                <th>Client Entity</th>
+                                <th>Unit &amp; Route Corridor</th>
+                                <th>Duration / Odometer Delta</th>
+                                <th>Computed Total (&#8369;)</th>
+                                <th>Billing Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="billingLedgerTableBody">
+                            <!-- Populated dynamically via js/invoicing.js using textContent -->
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- Standard Philippine Fleet Rate Card Reference Banner -->
+                <div class="rate-reference-banner">
+                    <div class="banner-left">
+                        <span class="banner-badge">PH FLEET TARIFF</span>
+                        <strong>Approved Commercial Van Daily Charter Base Rates (80 km Included):</strong>
+                    </div>
+                    <div class="banner-rates">
+                        <span>HiAce Commuter: &#8369;5,500</span>
+                        <span>NV350 Urvan: &#8369;5,200</span>
+                        <span>Hyundai Grand Starex: &#8369;7,200</span>
+                        <span>L300 FB: &#8369;4,200</span>
+                        <span>Isuzu Traviz: &#8369;4,500</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- In-Page Invoice Calculation & Breakdown Modal (#invoiceCalculatorModal - PB-012) -->
+    <div id="invoiceCalculatorModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalInvoiceTitle">
+        <div class="modal-shell pb012-modal-shell">
+            <!-- Modal Header (#2C1E1E) -->
+            <div class="modal-header-dark">
+                <div class="modal-header-left">
+                    <div class="modal-icon-box" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+                            <line x1="8" y1="6" x2="16" y2="6"></line>
+                            <line x1="8" y1="10" x2="16" y2="10"></line>
+                            <line x1="8" y1="14" x2="12" y2="14"></line>
+                            <line x1="8" y1="18" x2="16" y2="18"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 id="modalInvoiceTitle">Trip Fee, Surcharge &amp; Invoice Calculation Engine</h3>
+                        <div class="modal-header-sub">
+                            <span>TARGET BOOKING:</span>
+                            <strong id="modalInvBookingId">#RQ-0000</strong>
+                            <span>&bull;</span>
+                            <strong id="modalInvNumberPreview">INV-NEW</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-header-right">
+                    <span class="form-badge-pb012">FORM PB-012</span>
+                    <button type="button" class="modal-close-btn" id="closeInvoiceModalBtn" aria-label="Close invoice modal">&times;</button>
+                </div>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body-content">
+                <!-- Read-Only Trip & PB-010 Telemetry Summary -->
+                <div class="trip-summary-card">
+                    <div class="trip-summary-top">
+                        <div>
+                            <span class="summary-eyebrow">COMPLETED TRIP &amp; PB-010 TELEMETRY SUMMARY</span>
+                            <div class="summary-client-title" id="modalInvClientName">—</div>
+                        </div>
+                        <span class="pill-status" id="modalInvStatusPill">—</span>
+                    </div>
+                    <div class="trip-detail-grid">
+                        <div class="trip-detail-item">
+                            <span class="detail-label">COMMERCIAL UNIT &amp; LTO PLATE</span>
+                            <span class="detail-value" id="modalInvVehicle">—</span>
+                        </div>
+                        <div class="trip-detail-item">
+                            <span class="detail-label">ROUTE CORRIDOR</span>
+                            <span class="detail-value" id="modalInvRoute">—</span>
+                        </div>
+                        <div class="trip-detail-item">
+                            <span class="detail-label">SCHEDULED VS. ACTUAL WINDOW</span>
+                            <span class="detail-value" id="modalInvWindow">—</span>
+                        </div>
+                        <div class="trip-detail-item">
+                            <span class="detail-label">PB-010 ODOMETER TELEMETRY</span>
+                            <span class="detail-value mono-value" id="modalInvOdometer">—</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="modalInvUnitsBreakdown" class="allocation-breakdown-box"></div>
+
+                <!-- Interactive Line-Item Fee & Surcharge Calculator -->
+                <div class="calculator-grid">
+                    <!-- Left Column: Inputs -->
+                    <div class="calculator-inputs-card">
+                        <div class="section-label-row">
+                            <span class="section-label">ITEMIZED FEE &amp; SURCHARGE INPUTS (PHP)</span>
+                            <span class="section-rule-hint" id="modalEditModeHint">Live Recalculation</span>
+                        </div>
+
+                        <div class="calc-row-2col">
+                            <div class="form-field-group">
+                                <label for="calcBaseRateInput" class="field-label">Base Vehicle Rental Rate (&#8369;)</label>
+                                <input type="number" id="calcBaseRateInput" class="field-input mono-value" min="0" step="0.01">
+                                <span class="field-helper" id="calcBaseRateHint">Auto-populated by van tier &amp; charter days</span>
+                            </div>
+                            <div class="form-field-group">
+                                <label for="calcTollFeesInput" class="field-label">Expressways &amp; Toll Fees (&#8369;)</label>
+                                <input type="number" id="calcTollFeesInput" class="field-input mono-value" min="0" step="0.01">
+                                <span class="field-helper">NLEX / SLEX / Skyway / NAIAX pass-through</span>
+                            </div>
+                        </div>
+
+                        <div class="calc-row-3col">
+                            <div class="form-field-group">
+                                <label for="calcOdometerDeltaInput" class="field-label">Total Distance (km)</label>
+                                <input type="number" id="calcOdometerDeltaInput" class="field-input mono-value" min="0" step="1">
+                            </div>
+                            <div class="form-field-group">
+                                <label for="calcIncludedKmInput" class="field-label">Base Allowance (km)</label>
+                                <input type="number" id="calcIncludedKmInput" class="field-input mono-value" min="0" step="1" value="80">
+                            </div>
+                            <div class="form-field-group">
+                                <label for="calcExcessKmRateInput" class="field-label">Excess Rate (&#8369;/km)</label>
+                                <input type="number" id="calcExcessKmRateInput" class="field-input mono-value" min="0" step="1" value="35">
+                            </div>
+                        </div>
+
+                        <div class="calc-row-2col">
+                            <div class="form-field-group">
+                                <label for="calcOvertimeInput" class="field-label">Overtime / Standby / Late Surcharge (&#8369;)</label>
+                                <input type="number" id="calcOvertimeInput" class="field-input mono-value" min="0" step="0.01">
+                                <span class="field-helper" id="calcOvertimeHint">Computed from late drop-off or manual entry</span>
+                            </div>
+                            <div class="form-field-group">
+                                <label for="calcVatModeSelect" class="field-label">12% Philippine VAT Handling</label>
+                                <select id="calcVatModeSelect" class="field-select">
+                                    <option value="exclusive">VAT Exclusive (+12% Added)</option>
+                                    <option value="inclusive">VAT Inclusive (12% Included)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Corporate / Contractual Discount Section -->
+                        <div class="discount-box">
+                            <div class="calc-row-2col">
+                                <div class="form-field-group">
+                                    <label for="calcDiscountModeSelect" class="field-label">Corporate Discount Mode</label>
+                                    <select id="calcDiscountModeSelect" class="field-select">
+                                        <option value="fixed">Fixed Deduction (&#8369; PHP)</option>
+                                        <option value="percent">Percentage Deduction (%)</option>
+                                    </select>
+                                </div>
+                                <div class="form-field-group">
+                                    <label for="calcDiscountValueInput" class="field-label">Discount Value</label>
+                                    <input type="number" id="calcDiscountValueInput" class="field-input mono-value" min="0" step="0.01" value="0">
+                                </div>
+                            </div>
+                            <div class="form-field-group">
+                                <label for="calcDiscountReasonInput" class="field-label">Discount Authorization / Justification Note <span class="required-if-discount">(Mandatory if discount &gt; 0)</span></label>
+                                <input type="text" id="calcDiscountReasonInput" class="field-input" placeholder="e.g. Corporate Partner Q4 SLA rebate or pre-approved tariff adjustment...">
+                            </div>
+                        </div>
+
+                        <!-- Validation Error Banner -->
+                        <div id="invoiceValidationAlert" class="modal-alert-box" hidden></div>
+                    </div>
+
+                    <!-- Right Column: Live Itemized Breakdown Summary -->
+                    <div class="calculator-summary-card">
+                        <div class="section-label-row">
+                            <span class="section-label">ITEMIZED BILLING BREAKDOWN</span>
+                        </div>
+                        <div class="breakdown-list">
+                            <div class="breakdown-line">
+                                <span>Base Rental Rate</span>
+                                <strong class="mono-value" id="sumBaseRate">&#8369;0.00</strong>
+                            </div>
+                            <div class="breakdown-line">
+                                <span id="sumMileageLabel">Excess Mileage (0 km)</span>
+                                <strong class="mono-value" id="sumMileageCharge">&#8369;0.00</strong>
+                            </div>
+                            <div class="breakdown-line">
+                                <span>Expressways &amp; Tolls</span>
+                                <strong class="mono-value" id="sumTollFees">&#8369;0.00</strong>
+                            </div>
+                            <div class="breakdown-line">
+                                <span>Overtime / Standby</span>
+                                <strong class="mono-value" id="sumOvertime">&#8369;0.00</strong>
+                            </div>
+                            <div class="breakdown-divider"></div>
+                            <div class="breakdown-line subtotal-line">
+                                <span>Gross Subtotal</span>
+                                <strong class="mono-value" id="sumGrossSubtotal">&#8369;0.00</strong>
+                            </div>
+                            <div class="breakdown-line discount-line">
+                                <span>Corporate Discount</span>
+                                <strong class="mono-value" id="sumDiscount">-&#8369;0.00</strong>
+                            </div>
+                            <div class="breakdown-line">
+                                <span id="sumVatLabel">PH VAT (12% Exclusive)</span>
+                                <strong class="mono-value" id="sumVatAmount">&#8369;0.00</strong>
+                            </div>
+                        </div>
+
+                        <div class="net-payable-box">
+                            <span class="net-payable-label">NET PAYABLE TOTAL (PHP)</span>
+                            <div class="net-payable-amount mono-value" id="sumNetTotal">&#8369;0.00</div>
+                            <span class="net-payable-sub" id="sumAuditFooter">Pending Manager authorization</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer-bar">
+                <div class="footer-status-hint" id="invoiceModalStatusHint">
+                    Generated invoices forward directly to Admin Review (PB-013).
+                </div>
+                <div class="footer-action-buttons">
+                    <button type="button" class="btn-secondary-outline" id="cancelInvoiceModalBtn">Cancel</button>
+                    <button type="button" class="btn-secondary-outline" id="saveDraftInvoiceBtn">Save Draft</button>
+                    <button type="button" class="btn-primary-crimson" id="submitInvoiceAdminBtn">Generate &amp; Submit Invoice for Admin Review</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/invoicing.js"></script>
+</body>
+</html>

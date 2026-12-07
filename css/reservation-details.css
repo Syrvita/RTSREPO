@@ -58,31 +58,36 @@
 
 /* Buttons and Interaction States */
 .btn-manifest-action {
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    line-height: 1.25;
     transition: all 0.15s ease;
     white-space: nowrap;
     outline: none;
 }
 
 #printManifestBtn:hover {
-    background-color: #F5F5F5 !important;
-    border-color: #CCCCCC !important;
+    background-color: #F8FAFC;
+    border-color: #94A3B8;
 }
 
 #openCancelModalBtn:hover:not(:disabled) {
-    background-color: #FFCDD2 !important;
-    border-color: #EF9A9A !important;
+    background-color: #FEE2E2;
+    border-color: #D32F2F;
 }
 
 #closeModalCrossBtn:hover {
-    color: #212121 !important;
+    color: #1E293B;
 }
 
 #keepReservationBtn:hover {
-    background-color: #F5F5F5 !important;
+    background-color: #F8FAFC;
 }
 
 #confirmCancellationSubmitBtn:hover {
-    background-color: #B71C1C !important;
+    background-color: #B71C1C;
 }
 
 /* Print Optimization */

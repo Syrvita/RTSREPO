@@ -1,112 +1,642 @@
 /* ==========================================================================
-   ROVER FLEET SYSTEMS - OPERATIONS MANAGER VIEW (css/manager.css)
-   Scoped Multi-Page Architecture (MPA)
-   Scoped strictly under .manager-view
+   ROVER FLEET SYSTEMS - LIVE FLEET GPS CORRIDOR TELEMETRY (css/manager.css)
+   PB-011: Metro Manila & Luzon Corridor Telemetry + Available Unit Monitoring
+   Native 1:1 CSS Flexbox/Grid — Zero viewport zoom overrides
    ========================================================================== */
 
 .manager-view {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background-color: #FDFDFD;
+    background-color: #F8FAFC;
 }
 
-/* Metrics Row */
-.manager-view .metrics-row {
+/* Sidebar User Meta */
+.sidebar-user-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.sidebar-footer .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #212121;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.sidebar-user-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sidebar-user-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #FFFFFF;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.sidebar-user-role {
+    font-size: 0.7rem;
+    color: #9E9E9E;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+
+/* Top Nav */
+.manager-view .top-nav-left,
+.manager-view .top-nav-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.manager-view .breadcrumbs {
+    color: #64748B;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    margin: 0;
+}
+
+.telemetry-live-pill {
+    background: #E8F5E9;
+    border: 1px solid #C8E6C9;
+    border-radius: 16px;
+    padding: 5px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #2E7D32;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.telemetry-live-pill .status-dot {
+    background: #2E7D32;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.manager-view .timestamp {
+    font-size: 12px;
+    color: #64748B;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.hub-select {
+    height: var(--control-height, 38px);
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    color: #1E293B;
+    background: #FFFFFF;
+    outline: none;
+    cursor: pointer;
+}
+
+.hub-select:focus {
+    border-color: #D32F2F;
+}
+
+/* Workspace Container */
+.manager-view .workspace-container {
+    padding: 28px 32px 36px;
+}
+
+/* Toast Banner */
+.telemetry-toast-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 16px;
+    margin-bottom: 18px;
+    border-radius: 8px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #065F46;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.telemetry-toast-banner[hidden] {
+    display: none;
+}
+
+.telemetry-toast-banner .toast-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10B981;
+    flex-shrink: 0;
+}
+
+/* Page Header */
+.manager-view .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+
+.manager-view .page-header h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #1E293B;
+    flex-wrap: wrap;
+}
+
+.live-mesh-tag {
+    background: #D32F2F;
+    color: #FFFFFF;
+    padding: 4px 9px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.live-mesh-dot {
+    width: 6px;
+    height: 6px;
+    background: #FFFFFF;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.page-subtext {
+    margin: 5px 0 0 0;
+    color: #64748B;
+    font-size: 0.8125rem;
+}
+
+.manager-view .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Buttons */
+.btn-primary-crimson {
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    background: #D32F2F;
+    color: #FFFFFF;
+    border: 1px solid #D32F2F;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+}
+
+.btn-primary-crimson:hover {
+    background: #B71C1C;
+    border-color: #B71C1C;
+}
+
+.btn-secondary-outline {
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    background: #FFFFFF;
+    color: #1E293B;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-secondary-outline:hover {
+    background: #F8FAFC;
+    border-color: #94A3B8;
+    color: #0F172A;
+}
+
+/* 4-Column Telemetry KPI Strip */
+.manager-view .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.5rem;
-    margin-top: 2rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem;
     margin-bottom: 1.5rem;
 }
 
-.manager-view .metric-box {
-    background-color: #FFFFFF;
-    border: 1px solid #EAEAEA;
-    border-radius: 8px;
-    padding: 24px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.manager-view .metric-title {
-    font-size: 0.75rem;
-    color: #757575;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-}
-
-.manager-view .metric-value {
-    font-size: 2rem;
-    font-weight: 700;
-    color: #212121;
-    margin: 0.5rem 0;
-}
-
-/* Telemetry Chart Section */
-.manager-view .telemetry-chart-container {
+.manager-view .dashboard-metric-card {
     background: #FFFFFF;
-    border-radius: 8px;
-    border: 1px solid #EEEEEE;
-    padding: 1.5rem;
-    margin-top: 1.5rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-}
-
-.manager-view .chart-bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    height: 140px;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px dashed #E0E0E0;
-}
-
-.manager-view .chart-labels {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: #9E9E9E;
-    font-weight: 500;
-}
-
-/* Data Table Container & Toolbar */
-.manager-view .data-table-container {
-    background-color: #FFFFFF;
     border: 1px solid #EAEAEA;
     border-radius: 8px;
-    overflow-x: auto;
+    padding: 18px 22px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
     display: flex;
     flex-direction: column;
-    margin-top: 1.5rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    justify-content: space-between;
+    min-width: 0;
 }
 
-.manager-view .table-toolbar {
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid #EEEEEE;
+.manager-view .metric-label {
+    font-size: 0.75rem;
+    color: #64748B;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    margin-bottom: 0.45rem;
+    white-space: nowrap;
+}
+
+.manager-view .metric-num {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #1E293B;
+    line-height: 1.2;
+    margin-bottom: 0.45rem;
+    white-space: nowrap;
+}
+
+.manager-view .metric-meta {
+    font-size: 0.75rem;
+    color: #64748B;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.manager-view .metric-meta span {
+    white-space: nowrap;
+}
+
+.meta-accent-emerald { color: #059669; font-weight: 600; }
+.meta-accent-blue { color: #0284C7; font-weight: 600; }
+.meta-accent-green { color: #2E7D32; font-weight: 600; }
+.meta-accent-crimson { color: #D32F2F; font-weight: 600; }
+
+/* ==========================================================================
+   INTERACTIVE CORRIDOR MAP PANEL (100% Local SVG)
+   ========================================================================== */
+.corridor-map-card {
+    background: #FFFFFF;
+    border: 1px solid #EAEAEA;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.map-toolbar {
+    padding: 16px 22px;
+    border-bottom: 1px solid #EAEAEA;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.map-toolbar-left {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.map-toolbar-left h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #1E293B;
+}
+
+.map-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+    color: #475569;
+    font-weight: 600;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.dot-available { background: #10B981; }
+.dot-intransit { background: #0284C7; }
+.dot-staged { background: #D97706; }
+.dot-maintenance { background: #D32F2F; }
+
+.map-toolbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.table-search-input {
+    width: 250px;
+    height: var(--control-height, 38px);
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    line-height: 1.25;
+    outline: none;
+    background: #FFFFFF;
+}
+
+.table-search-input:focus {
+    border-color: #D32F2F;
+}
+
+.filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filter-btn {
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    border-radius: var(--control-radius, 6px);
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.filter-btn:hover {
+    background: #F8FAFC;
+    color: #0F172A;
+}
+
+.filter-btn.active {
+    background: #2C1E1E;
+    color: #FFFFFF;
+    border-color: #2C1E1E;
+}
+
+/* Map + Roster Two-Column Grid */
+.corridor-map-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    min-height: 440px;
+}
+
+.corridor-map-stage {
+    position: relative;
+    background: #0F172A;
+    overflow: hidden;
+    border-right: 1px solid #EAEAEA;
+}
+
+.corridor-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 440px;
+}
+
+.corridor-markers-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.map-vehicle-pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    color: #FFFFFF;
+    font-size: 9px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    padding: 0;
+}
+
+.map-vehicle-pin:hover,
+.map-vehicle-pin.selected {
+    transform: translate(-50%, -50%) scale(1.28);
+    z-index: 20;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.map-vehicle-pin.pin-available { background: #10B981; }
+.map-vehicle-pin.pin-intransit { background: #0284C7; }
+.map-vehicle-pin.pin-staged { background: #D97706; }
+.map-vehicle-pin.pin-maintenance { background: #D32F2F; }
+
+.map-hud-badge {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #E2E8F0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+}
+
+/* Right Roster Sidebar */
+.map-roster-panel {
+    display: flex;
+    flex-direction: column;
+    background: #FFFFFF;
+    max-height: 460px;
+}
+
+.map-roster-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #EAEAEA;
+    background: #FAFAFA;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
-.manager-view .table-toolbar input {
-    width: 260px;
-    padding: 0.5rem 1rem;
-    border: 1px solid #E0E0E0;
-    border-radius: 4px;
-    font-size: 0.875rem;
-    outline: none;
-    font-family: inherit;
-    transition: border-color 0.2s;
+.roster-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #475569;
+    letter-spacing: 0.05em;
 }
 
-.manager-view .table-toolbar input:focus {
-    border-color: #D32F2F;
+.roster-count {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #D32F2F;
+}
+
+.map-roster-list {
+    overflow-y: auto;
+    flex: 1;
+}
+
+.roster-unit-row {
+    width: 100%;
+    text-align: left;
+    background: #FFFFFF;
+    border: none;
+    border-bottom: 1px solid #F1F5F9;
+    padding: 11px 16px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    transition: background-color 0.12s ease;
+}
+
+.roster-unit-row:hover,
+.roster-unit-row.selected {
+    background: #FEF2F2;
+}
+
+.roster-row-left {
+    min-width: 0;
+}
+
+.roster-unit-id {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #1E293B;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.roster-unit-hub {
+    font-size: 0.73rem;
+    color: #64748B;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 185px;
+}
+
+.roster-row-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.roster-speed {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #334155;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ==========================================================================
+   LIVE TELEMETRY FEED TABLE
+   ========================================================================== */
+.manager-view .data-table-container {
+    background: #FFFFFF;
+    border: 1px solid #EAEAEA;
+    border-radius: 8px;
+    overflow-x: auto;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.manager-view .table-toolbar {
+    padding: 15px 22px;
+    border-bottom: 1px solid #EAEAEA;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.manager-view .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.manager-view .toolbar-left h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #1E293B;
+}
+
+.table-sub-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748B;
+    background: #F1F5F9;
+    padding: 3px 10px;
+    border-radius: 12px;
 }
 
 .manager-view .data-table {
@@ -116,76 +646,465 @@
 
 .manager-view .data-table th,
 .manager-view .data-table td {
-    padding: 1rem 1.5rem;
+    padding: 14px 18px;
     text-align: left;
-    font-size: 0.875rem;
-    border-bottom: 1px solid #EEEEEE;
+    border-bottom: 1px solid #E2E8F0;
+    vertical-align: middle;
 }
 
 .manager-view .data-table th {
     font-weight: 600;
-    color: #757575;
-    background-color: #FAFAFA;
+    color: #64748B;
+    background: #F8FAFC;
     font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.manager-view .data-table td {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: #1E293B;
+}
+
+.manager-view .data-table tbody tr:hover td {
+    background: #F8FAFC;
+}
+
+.cell-unit-id {
+    font-weight: 800;
+    color: #2C1E1E;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.cell-sub-text {
+    font-size: 0.74rem;
+    color: #64748B;
+    margin-top: 2px;
+}
+
+.plate-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    color: #1E293B;
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+}
+
+.mono-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Operational Status Pills */
+.pill-status {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.pill-status .pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.pill-available {
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+}
+.pill-available .pill-dot { background: #10B981; }
+
+.pill-intransit {
+    background: #E0F2FE;
+    color: #0369A1;
+    border: 1px solid #BAE6FD;
+}
+.pill-intransit .pill-dot { background: #0284C7; }
+
+.pill-staged {
+    background: #FFFBEB;
+    color: #B45309;
+    border: 1px solid #FDE68A;
+}
+.pill-staged .pill-dot { background: #D97706; }
+
+.pill-maintenance {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+.pill-maintenance .pill-dot { background: #D32F2F; }
+
+.btn-inspect-gps {
+    height: var(--control-height-sm, 32px);
+    padding: 0 12px;
+    color: #1E293B;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.btn-inspect-gps:hover {
+    background: #FEF2F2;
+    border-color: #D32F2F;
+}
+
+.empty-table-cell {
+    text-align: center;
+    padding: 36px 18px;
+    color: #64748B;
+}
+
+/* Footer Banner */
+.telemetry-footer-banner {
+    margin-top: 1.5rem;
+    background: #2C1E1E;
+    color: #FFFFFF;
+    padding: 14px 22px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.85rem;
+}
+
+.banner-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.banner-version {
+    background: #D32F2F;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+
+.banner-right {
+    display: flex;
+    gap: 18px;
+    color: #CBD5E1;
+    font-size: 0.76rem;
+    font-weight: 600;
+    flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   IN-PAGE UNIT TELEMETRY INSPECTION MODAL (#gpsTelemetryModal - PB-011)
+   ========================================================================== */
+#gpsTelemetryModal.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 1200;
+}
+
+#gpsTelemetryModal.modal-overlay.active {
+    display: flex;
+}
+
+.pb011-modal-shell {
+    width: 100%;
+    max-width: 720px;
+    max-height: 92vh;
+    background: #FFFFFF;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-header-dark {
+    background: #2C1E1E;
+    color: #FFFFFF;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+}
+
+.modal-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.modal-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: rgba(211, 47, 47, 0.25);
+    border: 1px solid rgba(211, 47, 47, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.modal-header-dark h3 {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.modal-header-sub {
+    margin-top: 3px;
+    font-size: 0.74rem;
+    color: #CBD5E1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.modal-header-sub strong {
+    color: #FFFFFF;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.modal-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.form-badge-pb011 {
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #D32F2F;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.modal-close-btn {
+    background: transparent;
+    border: none;
+    color: #CBD5E1;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.modal-close-btn:hover {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.modal-body-content {
+    padding: 22px 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.telemetry-summary-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 16px 18px;
+}
+
+.telemetry-summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #E2E8F0;
+    margin-bottom: 12px;
+}
+
+.summary-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #64748B;
+    letter-spacing: 0.06em;
+    display: block;
+}
+
+.summary-unit-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 2px 0 6px;
+}
+
+.telemetry-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+}
+
+.telemetry-detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.detail-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #64748B;
     letter-spacing: 0.05em;
     text-transform: uppercase;
 }
 
-.manager-view .data-table td {
-    color: #424242;
+.detail-value {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #1E293B;
+}
+
+.telemetry-assignment-card,
+.ping-log-panel {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 14px 18px;
+}
+
+.section-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.section-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #2C1E1E;
+    letter-spacing: 0.05em;
+}
+
+.section-rule-hint {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748B;
+}
+
+.assignment-body {
+    font-size: 0.84rem;
+    color: #334155;
     line-height: 1.5;
 }
 
-.manager-view .data-table tr:hover td {
-    background-color: #FAFAFA;
+.ping-log-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 165px;
+    overflow-y: auto;
 }
 
-.manager-view .table-pagination {
-    padding: 1rem 1.5rem;
-    font-size: 0.75rem;
-    color: #757575;
-    font-weight: 500;
+.ping-log-item {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-left: 3px solid #2C1E1E;
+    border-radius: 5px;
+    padding: 8px 12px;
+    font-size: 0.76rem;
 }
 
-/* Status Badges */
-.manager-view .status-badge {
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-size: 0.7rem;
+.ping-log-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    display: inline-block;
+    color: #1E293B;
 }
 
-.manager-view .status-enroute {
-    background: #E8F5E9;
-    color: #2E7D32;
+.ping-log-meta {
+    margin-top: 3px;
+    color: #64748B;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
 }
 
-.manager-view .status-idle {
-    background: #FFF3E0;
-    color: #E65100;
+.modal-footer-bar {
+    padding: 14px 24px;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
 }
 
-.manager-view .status-delayed {
-    background: #FCECEB;
-    color: #D32F2F;
+.footer-status-hint {
+    font-size: 0.78rem;
+    color: #475569;
+    font-weight: 600;
 }
 
-/* Telemetry Action Button */
-.manager-view .btn-telemetry {
-    color: #D32F2F;
-    border: 1px solid #FFCDD2;
-    font-size: 0.7rem;
-    font-weight: 700;
-    padding: 0.25rem 0.75rem;
-    background: transparent;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s;
+.footer-action-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.manager-view .btn-telemetry:hover {
-    background: #FCECEB;
-    border-color: #D32F2F;
+/* Responsive Breakpoints */
+@media (max-width: 1180px) {
+    .manager-view .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .corridor-map-grid {
+        grid-template-columns: 1fr;
+    }
+    .corridor-map-stage {
+        border-right: none;
+        border-bottom: 1px solid #EAEAEA;
+    }
+    .map-roster-panel {
+        max-height: 260px;
+    }
+}
+
+@media (max-width: 768px) {
+    .manager-view .metrics-grid,
+    .telemetry-detail-grid {
+        grid-template-columns: 1fr;
+    }
 }

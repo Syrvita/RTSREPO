@@ -1,29 +1,123 @@
 /**
  * ROVER FLEET SYSTEMS - REGISTRATION CONTROLLER (js/register.js)
  * Scoped Multi-Page Architecture (MPA)
- * Handles Corporate Account Registration & KYC Onboarding Submission (register.html)
+ * Handles Corporate Account Registration & Private KYC Onboarding (PB-001)
  */
 
-document.addEventListener("DOMContentLoaded", () => {
-    const step1 = document.getElementById("step1");
-    const step2 = document.getElementById("step2");
-    const successStep = document.getElementById("successStep");
+document.addEventListener("DOMContentLoaded", function () {
+    var step1 = document.getElementById("step1");
+    var step2 = document.getElementById("step2");
+    var successStep = document.getElementById("successStep");
 
-    const btnNextStep = document.getElementById("btnNextStep");
-    const btnPrevStep = document.getElementById("btnPrevStep");
-    const btnSubmitReg = document.getElementById("btnSubmitReg");
-    const btnCancel = document.getElementById("btnCancel");
-    const btnReturnLogin = document.getElementById("btnReturnLogin");
+    var btnNextStep = document.getElementById("btnNextStep");
+    var btnPrevStep = document.getElementById("btnPrevStep");
+    var btnSubmitReg = document.getElementById("btnSubmitReg");
+    var btnCancel = document.getElementById("btnCancel");
+    var btnReturnLogin = document.getElementById("btnReturnLogin");
+
+    var kycSlots = [
+        {
+            dropEl: document.getElementById("kycDropSec"),
+            inputEl: document.getElementById("kycFileSec"),
+            statusEl: document.getElementById("kycStatusSec"),
+            docType: "SEC Registration / DTI Certificate",
+            file: null
+        },
+        {
+            dropEl: document.getElementById("kycDropBir"),
+            inputEl: document.getElementById("kycFileBir"),
+            statusEl: document.getElementById("kycStatusBir"),
+            docType: "BIR Form 2303",
+            file: null
+        }
+    ];
+
+    function notify(msg, type) {
+        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {
+            window.ROVER_UI.showToast(msg, type || "info");
+        }
+    }
+
+    function formatBytes(bytes) {
+        if (bytes < 1024 * 1024) {
+            return Math.max(1, Math.round(bytes / 1024)) + " KB";
+        }
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function attachKycSlot(slot) {
+        if (!slot.dropEl || !slot.inputEl) return;
+
+        function handleFileChoice(file) {
+            if (!file) return;
+            try {
+                window.RoverDB.validateKycFile(file);
+                slot.file = file;
+                slot.dropEl.classList.add("file-selected");
+                if (slot.statusEl) {
+                    slot.statusEl.textContent = "Staged: " + file.name + " (" + formatBytes(file.size) + ") ready for encrypted KYC upload";
+                    slot.statusEl.style.color = "#15803D";
+                    slot.statusEl.style.fontWeight = "600";
+                }
+            } catch (err) {
+                slot.file = null;
+                slot.inputEl.value = "";
+                slot.dropEl.classList.remove("file-selected");
+                var msg = window.RoverDB.sanitizeError(err, "Invalid KYC document selected.");
+                if (slot.statusEl) {
+                    slot.statusEl.textContent = msg;
+                    slot.statusEl.style.color = "#D32F2F";
+                    slot.statusEl.style.fontWeight = "600";
+                }
+                notify(msg, "error");
+            }
+        }
+
+        slot.dropEl.addEventListener("click", function (e) {
+            if (e.target !== slot.inputEl) {
+                slot.inputEl.click();
+            }
+        });
+
+        slot.inputEl.addEventListener("change", function () {
+            var chosen = slot.inputEl.files && slot.inputEl.files[0];
+            handleFileChoice(chosen);
+        });
+
+        slot.dropEl.addEventListener("dragover", function (e) {
+            e.preventDefault();
+            slot.dropEl.style.borderColor = "#D32F2F";
+        });
+
+        slot.dropEl.addEventListener("dragleave", function () {
+            slot.dropEl.style.borderColor = "";
+        });
+
+        slot.dropEl.addEventListener("drop", function (e) {
+            e.preventDefault();
+            slot.dropEl.style.borderColor = "";
+            var dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            handleFileChoice(dropped);
+        });
+    }
+
+    kycSlots.forEach(attachKycSlot);
 
     // Next Step: 1 -> 2
     if (btnNextStep) {
-        btnNextStep.addEventListener("click", () => {
-            const companyName = document.getElementById("regCompanyName") ? document.getElementById("regCompanyName").value.trim() : "";
-            const repName = document.getElementById("regRepName") ? document.getElementById("regRepName").value.trim() : "";
-            const email = document.getElementById("regEmail") ? document.getElementById("regEmail").value.trim() : "";
+        btnNextStep.addEventListener("click", function () {
+            var companyName = document.getElementById("regCompanyName") ? document.getElementById("regCompanyName").value.trim() : "";
+            var repName = document.getElementById("regRepName") ? document.getElementById("regRepName").value.trim() : "";
+            var email = document.getElementById("regEmail") ? document.getElementById("regEmail").value.trim() : "";
 
             if (!companyName || !repName || !email) {
-                alert("Please fill in company name, representative name, and corporate email before proceeding.");
+                notify("Please enter your registered company name, authorized representative, and corporate email.", "error");
+                return;
+            }
+
+            var hasAnyFile = kycSlots.some(function (s) { return !!s.file; });
+            if (!hasAnyFile) {
+                notify("Please upload at least one valid KYC document (SEC Registration / DTI or BIR Form 2303).", "error");
                 return;
             }
 
@@ -37,7 +131,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Previous Step: 2 -> 1
     if (btnPrevStep) {
-        btnPrevStep.addEventListener("click", () => {
+        btnPrevStep.addEventListener("click", function () {
             if (step1 && step2) {
                 step2.style.display = "none";
                 step1.style.display = "block";
@@ -48,80 +142,138 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Cancel Button
     if (btnCancel) {
-        btnCancel.addEventListener("click", () => {
+        btnCancel.addEventListener("click", function () {
             window.location.href = "index.html";
         });
     }
 
+    var regPwInput = document.getElementById("regPassword");
+    var regPwConfirmInput = document.getElementById("regPasswordConfirm");
+
+    function updatePasswordIndicators() {
+        var val = regPwInput ? regPwInput.value : "";
+        var confirmVal = regPwConfirmInput ? regPwConfirmInput.value : "";
+        var bar1 = document.getElementById("pwBar1");
+        var bar2 = document.getElementById("pwBar2");
+        var bar3 = document.getElementById("pwBar3");
+        var strengthLbl = document.getElementById("regPwStrengthLabel");
+        var matchHint = document.getElementById("regPwMatchHint");
+
+        var hasLen = val.length >= 8;
+        var hasMix = /[0-9]/.test(val) && /[^A-Za-z0-9]/.test(val);
+        var hasCase = /[A-Z]/.test(val) && /[a-z]/.test(val);
+
+        var score = 0;
+        if (val.length > 0) score = 1;
+        if (hasLen) score = 2;
+        if (hasLen && (hasMix || hasCase)) score = 3;
+
+        if (bar1) bar1.classList.toggle("active", score >= 1);
+        if (bar2) bar2.classList.toggle("active", score >= 2);
+        if (bar3) bar3.classList.toggle("active", score >= 3);
+        if (strengthLbl) {
+            strengthLbl.textContent = score === 0 ? "Minimum 8 characters"
+                : score === 1 ? "Weak (use 8+ characters)"
+                : score === 2 ? "Good (add symbols/numbers)"
+                : "Strong corporate password";
+        }
+        if (matchHint) {
+            if (!confirmVal && !val) {
+                matchHint.textContent = "Enter matching password to continue";
+                matchHint.style.color = "#64748B";
+            } else if (!confirmVal) {
+                matchHint.textContent = "Re-enter password to confirm";
+                matchHint.style.color = "#64748B";
+            } else if (val === confirmVal && hasLen) {
+                matchHint.textContent = "Passwords match and meet security policy";
+                matchHint.style.color = "#15803D";
+            } else if (val === confirmVal) {
+                matchHint.textContent = "Passwords match (minimum 8 characters required)";
+                matchHint.style.color = "#B45309";
+            } else {
+                matchHint.textContent = "Passwords do not match";
+                matchHint.style.color = "#D32F2F";
+            }
+        }
+    }
+
+    if (regPwInput) regPwInput.addEventListener("input", updatePasswordIndicators);
+    if (regPwConfirmInput) regPwConfirmInput.addEventListener("input", updatePasswordIndicators);
+
     // Submit Registration: 2 -> Success
     if (btnSubmitReg) {
-        btnSubmitReg.addEventListener("click", () => {
-            const pass = document.getElementById("regPassword") ? document.getElementById("regPassword").value : "";
-            const passConfirm = document.getElementById("regPasswordConfirm") ? document.getElementById("regPasswordConfirm").value : "";
-            const agreement = document.getElementById("termsCheckbox");
+        btnSubmitReg.addEventListener("click", async function () {
+            var pass = document.getElementById("regPassword") ? document.getElementById("regPassword").value : "";
+            var passConfirm = document.getElementById("regPasswordConfirm") ? document.getElementById("regPasswordConfirm").value : "";
+            var agreement = document.getElementById("termsCheckbox");
 
-            if (!pass || pass.length < 6) {
-                alert("Please enter a valid password (minimum 6 characters).");
+            if (!pass || pass.length < 8) {
+                notify("Please enter a valid corporate password (minimum 8 characters).", "error");
                 return;
             }
-
             if (pass !== passConfirm) {
-                alert("Passwords do not match. Please verify.");
+                notify("Password confirmation does not match. Please verify both fields.", "error");
                 return;
             }
-
             if (agreement && !agreement.checked) {
-                alert("Please accept the Terms of Service and Enterprise Master Services Agreement to proceed.");
+                notify("Please accept the Terms of Service and Enterprise Master Services Agreement to proceed.", "error");
                 return;
             }
 
-            // Save to pending registrations in roverDB
-            try {
-                const db = ROVER_DB.get();
-                if (!db.pendingRegistrations) db.pendingRegistrations = [];
-
-                const companyName = document.getElementById("regCompanyName") ? document.getElementById("regCompanyName").value.trim() : "Corporate Client";
-                const repName = document.getElementById("regRepName") ? document.getElementById("regRepName").value.trim() : "Authorized Liaison";
-                const email = document.getElementById("regEmail") ? document.getElementById("regEmail").value.trim() : "client@enterprise.ph";
-
-                db.pendingRegistrations.push({
-                    referenceId: "REF-APP-" + Math.floor(100000 + Math.random() * 900000),
-                    company: companyName,
-                    representative: repName,
-                    email: email,
-                    submittedAt: new Date().toISOString()
+            var files = kycSlots
+                .filter(function (s) { return !!s.file; })
+                .map(function (s) {
+                    return { document_type: s.docType, file: s.file };
                 });
-                ROVER_DB.save(db);
-            } catch (e) {
-                console.error("Could not register in roverDB:", e);
+
+            if (files.length === 0) {
+                notify("Please attach at least one KYC compliance document.", "error");
+                return;
             }
 
-            if (step2 && successStep) {
-                step2.style.display = "none";
-                successStep.style.display = "block";
-                window.scrollTo({ top: 0, behavior: "smooth" });
+            var companyName = document.getElementById("regCompanyName") ? document.getElementById("regCompanyName").value.trim() : "";
+            var repName = document.getElementById("regRepName") ? document.getElementById("regRepName").value.trim() : "";
+            var email = document.getElementById("regEmail") ? document.getElementById("regEmail").value.trim() : "";
+            var contactNumber = document.getElementById("regContact") ? document.getElementById("regContact").value.trim() : "";
+
+            btnSubmitReg.disabled = true;
+            var origLabel = btnSubmitReg.textContent;
+            btnSubmitReg.textContent = "UPLOADING ENCRYPTED KYC...";
+
+            try {
+                var result = await window.RoverDB.signUpClient({
+                    email: email,
+                    password: pass,
+                    full_name: repName,
+                    company_name: companyName,
+                    contact_number: contactNumber,
+                    privacy_consent_at: new Date().toISOString(),
+                    files: files
+                });
+
+                var refEl = document.getElementById("regGeneratedRefId");
+                if (refEl) {
+                    refEl.textContent = result.referenceId;
+                }
+
+                if (step2 && successStep) {
+                    step2.style.display = "none";
+                    successStep.style.display = "block";
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+                notify("Corporate KYC dossier " + result.referenceId + " submitted for Admin verification.", "success");
+            } catch (err) {
+                notify(window.RoverDB.sanitizeError(err, "Registration failed. Please verify inputs and try again."), "error");
+                btnSubmitReg.disabled = false;
+                btnSubmitReg.textContent = origLabel;
             }
         });
     }
 
     // Return to Login
     if (btnReturnLogin) {
-        btnReturnLogin.addEventListener("click", () => {
+        btnReturnLogin.addEventListener("click", function () {
             window.location.href = "index.html";
         });
     }
-
-    // Drag and drop mock feedback
-    const dropBoxes = document.querySelectorAll(".drag-drop-box");
-    dropBoxes.forEach(box => {
-        box.addEventListener("click", () => {
-            const currentSubtext = box.querySelector("div:last-child");
-            box.classList.add("file-selected");
-            if (currentSubtext) {
-                currentSubtext.innerText = "File Selected: Document_Signed.pdf (1.4 MB) ✓";
-                currentSubtext.style.color = "#2E7D32";
-                currentSubtext.style.fontWeight = "600";
-            }
-        });
-    });
 });

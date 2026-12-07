@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <title>ROVER | Admin Billing Review &amp; Client Release Gate (PB-013)</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/billing-review.css">
+</head>
+<body class="auth-pending">
+    <div class="admin-layout">
+        <!-- Fixed Sidebar (#2C1E1E) -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>ROVER</h2>
+                <div id="sidebarSubtext" class="subtext">ADMIN PORTAL &bull; FLEET SYSTEMS</div>
+            </div>
+            <nav class="sidebar-nav" id="sidebarNav">
+                <a href="admin.html" class="nav-item">KYC Verification</a>
+                <a href="admin-service-orders.html" class="nav-item">Dispatch Confirmation</a>
+                <a href="billing-review.html" class="nav-item active">Billing Review</a>
+                <a href="manager.html" class="nav-item">Fleet Telemetry</a>
+                <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
+                <a href="users.html" class="nav-item">User Management</a>
+                <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
+                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-015">Financial Reports <span class="nav-soon-pill">PB-015</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-user-meta">
+                    <div class="avatar" id="userAvatarInitials">OP</div>
+                    <div class="sidebar-user-text">
+                        <span id="userFullName" class="sidebar-user-name">Admin &bull; Ops Manila</span>
+                        <span id="userRoleText" class="sidebar-user-role">SYSTEM ADMINISTRATOR</span>
+                    </div>
+                </div>
+                <button id="adminLogoutBtn" class="logout-btn" title="Log Out" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content billing-review-view">
+            <!-- Top Navigation -->
+            <header class="top-nav">
+                <div class="top-nav-left">
+                    <div class="breadcrumbs">ADMINISTRATION / BILLING GOVERNANCE / FORM PB-013</div>
+                    <div class="badge green-badge governance-pill">
+                        <span class="status-dot"></span> CLIENT RELEASE GATE ACTIVE &bull; MANILA HUB
+                    </div>
+                </div>
+                <div class="top-nav-right">
+                    <span class="timestamp" id="auditClockDisplay">Oct 28, 2026 &bull; PHT</span>
+                    <div id="topNavAvatar" class="top-nav-avatar">OP</div>
+                </div>
+            </header>
+
+            <div class="workspace-container">
+                <!-- Audit Action Toast Banner (Hidden by default) -->
+                <div id="billingAuditToastBanner" class="audit-toast-banner" role="status" aria-live="polite" hidden>
+                    <span class="toast-dot"></span>
+                    <span id="billingAuditToastMessage">Billing audit decision logged.</span>
+                </div>
+
+                <!-- Page Header -->
+                <div class="page-header">
+                    <div class="header-left">
+                        <h1>
+                            Admin Billing Report Review &amp; Client Release Gate
+                            <span class="pb013-tag">FORM PB-013</span>
+                        </h1>
+                        <p class="page-subtext">Audit PB-012 Manager-submitted invoices against PB-010 trip &amp; odometer telemetry, return discrepancies for revision, or confirm &amp; release to corporate clients (PB-014).</p>
+                    </div>
+                    <div class="header-actions">
+                        <button type="button" id="syncBillingQueueBtn" class="btn-secondary-outline">Sync PB-012 Queue</button>
+                        <button type="button" id="exportAuditLedgerBtn" class="btn-secondary-outline">Export Audit Ledger CSV</button>
+                        <button type="button" id="auditNextPendingBtn" class="btn-primary-crimson">Audit Next Pending Invoice</button>
+                    </div>
+                </div>
+
+                <!-- 4-Column Admin Billing Audit KPI Strip -->
+                <div class="metrics-grid" id="adminBillingKpiGrid">
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">PENDING ADMIN REVIEW</div>
+                        <div class="metric-num" id="kpiAuditPending">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-amber" id="kpiAuditPendingSub">Submitted by Manager (PB-012)</span>
+                            <span>&bull;</span>
+                            <span>Gate Lock</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">CONFIRMED &amp; RELEASED TO CLIENT</div>
+                        <div class="metric-num" id="kpiAuditConfirmed">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-green" id="kpiAuditConfirmedSub">Ready for PB-014 Settlement</span>
+                            <span>&bull;</span>
+                            <span>Verified</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">RETURNED FOR REVISION</div>
+                        <div class="metric-num" id="kpiAuditReturned">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-crimson" id="kpiAuditReturnedSub">Flagged to Manager Queue</span>
+                            <span>&bull;</span>
+                            <span>Correction</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">TOTAL CONFIRMED BILLING VOLUME (&#8369;)</div>
+                        <div class="metric-num metric-num-currency" id="kpiAuditConfirmedVolume">&#8369;0.00</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-blue" id="kpiAuditVolumeSub">Audited Net Payable</span>
+                            <span>&bull;</span>
+                            <span>12% PH VAT</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Billing Reports & Invoice Audit Ledger Table -->
+                <section class="data-table-container">
+                    <div class="table-toolbar">
+                        <div class="toolbar-left">
+                            <h2>Billing Reports &amp; Invoice Audit Ledger</h2>
+                            <input type="text" id="auditSearchInput" class="table-search-input" placeholder="Search Invoice ID, Booking ID, Client, Corridor...">
+                        </div>
+                        <div class="filter-group" id="auditFilterTabs">
+                            <button type="button" class="filter-btn active" data-filter="all">All Invoices</button>
+                            <button type="button" class="filter-btn" data-filter="pending">Pending Admin Review</button>
+                            <button type="button" class="filter-btn" data-filter="confirmed">Confirmed &amp; Released</button>
+                            <button type="button" class="filter-btn" data-filter="returned">Returned for Revision</button>
+                        </div>
+                    </div>
+
+                    <table class="data-table" id="adminBillingTable">
+                        <thead>
+                            <tr>
+                                <th>Invoice ID</th>
+                                <th>Booking ID</th>
+                                <th>Client Entity</th>
+                                <th>Unit &amp; Route Corridor</th>
+                                <th>Net Payable (&#8369;)</th>
+                                <th>Submitted By / Date</th>
+                                <th>Audit Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminBillingTableBody">
+                            <!-- Populated dynamically via js/billing-review.js using textContent -->
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- Governance Footer Banner -->
+                <div class="governance-footer-banner">
+                    <div class="banner-left">
+                        <span class="banner-badge">FORM PB-013</span>
+                        <strong>Rover Admin Billing Governance &amp; Release Control</strong>
+                    </div>
+                    <div class="banner-right">
+                        <span>Cross-Checked with PB-010 Odometer Logs</span>
+                        <span>Client Notifications Synced to PB-014</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- In-Page Billing Audit & Confirmation Modal (#billingAuditModal - PB-013) -->
+    <div id="billingAuditModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalAuditTitle">
+        <div class="modal-shell pb013-modal-shell">
+            <!-- Modal Header (#2C1E1E) -->
+            <div class="modal-header-dark">
+                <div class="modal-header-left">
+                    <div class="modal-icon-box" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <path d="M9 12l2 2 4-4"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 id="modalAuditTitle">Admin Billing Report Review &amp; Client Release Gate</h3>
+                        <div class="modal-header-sub">
+                            <span>AUDIT TARGET:</span>
+                            <strong id="modalAuditInvoiceId">INV-2026-0000</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-header-right">
+                    <span class="form-badge-pb013">FORM PB-013</span>
+                    <button type="button" class="modal-close-btn" id="closeBillingAuditModalBtn" aria-label="Close audit modal">&times;</button>
+                </div>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body-content">
+                <!-- Source Telemetry & Reservation Cross-Check Block -->
+                <div class="crosscheck-summary-card">
+                    <div class="crosscheck-top">
+                        <div>
+                            <span class="summary-eyebrow">SOURCE TELEMETRY &amp; RESERVATION CROSS-CHECK</span>
+                            <div class="summary-client-name">
+                                <span id="modalAuditBookingId">#RQ-0000</span>
+                                <span>&bull;</span>
+                                <span id="modalAuditClient">—</span>
+                            </div>
+                        </div>
+                        <span class="pill-status" id="modalAuditStatusPill">—</span>
+                    </div>
+                    <div class="crosscheck-detail-grid">
+                        <div class="crosscheck-item">
+                            <span class="detail-label">COMMERCIAL VEHICLE &amp; LTO PLATE</span>
+                            <span class="detail-value" id="modalAuditVehicle">—</span>
+                        </div>
+                        <div class="crosscheck-item">
+                            <span class="detail-label">ROUTE CORRIDOR</span>
+                            <span class="detail-value" id="modalAuditRoute">—</span>
+                        </div>
+                        <div class="crosscheck-item">
+                            <span class="detail-label">PB-010 COMPLETION &amp; ODOMETER DELTA</span>
+                            <span class="detail-value mono-value" id="modalAuditTelemetry">—</span>
+                        </div>
+                        <div class="crosscheck-item">
+                            <span class="detail-label">MANAGER SUBMISSION (PB-012)</span>
+                            <span class="detail-value" id="modalAuditSubmittedMeta">—</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="modalAuditUnitsBreakdown" class="allocation-breakdown-box"></div>
+
+                <!-- Two-Column Audit Breakdown & Admin Decision -->
+                <div class="audit-workspace-grid">
+                    <!-- Left: Read-Only Itemized Financial Breakdown Ledger -->
+                    <div class="audit-ledger-card">
+                        <div class="section-label-row">
+                            <span class="section-label">ITEMIZED FINANCIAL BREAKDOWN LEDGER (PHP)</span>
+                            <span class="section-rule-hint">Read-Only Audit View</span>
+                        </div>
+                        <div class="ledger-rows">
+                            <div class="ledger-row">
+                                <span>Base Vehicle Rental Rate</span>
+                                <strong class="mono-value" id="auditLineBaseRate">&#8369;0.00</strong>
+                            </div>
+                            <div class="ledger-row">
+                                <span id="auditLineMileageLabel">Excess Mileage Charge</span>
+                                <strong class="mono-value" id="auditLineMileage">&#8369;0.00</strong>
+                            </div>
+                            <div class="ledger-row">
+                                <span>Expressways &amp; Toll Fees</span>
+                                <strong class="mono-value" id="auditLineTolls">&#8369;0.00</strong>
+                            </div>
+                            <div class="ledger-row">
+                                <span>Overtime / Standby Surcharge</span>
+                                <strong class="mono-value" id="auditLineOvertime">&#8369;0.00</strong>
+                            </div>
+                            <div class="ledger-divider"></div>
+                            <div class="ledger-row subtotal-row">
+                                <span>Gross Subtotal</span>
+                                <strong class="mono-value" id="auditLineGross">&#8369;0.00</strong>
+                            </div>
+                            <div class="ledger-row discount-row">
+                                <span>Corporate / Contractual Discount</span>
+                                <strong class="mono-value" id="auditLineDiscount">-&#8369;0.00</strong>
+                            </div>
+                            <div class="discount-reason-note" id="auditLineDiscountReason" hidden></div>
+                            <div class="ledger-row">
+                                <span id="auditLineVatLabel">12% PH VAT Breakdown</span>
+                                <strong class="mono-value" id="auditLineVatAmount">&#8369;0.00</strong>
+                            </div>
+                        </div>
+
+                        <div class="verified-total-banner">
+                            <span class="verified-total-label">VERIFIED NET PAYABLE TOTAL (PHP)</span>
+                            <div class="verified-total-amount mono-value" id="auditLineNetTotal">&#8369;0.00</div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Admin Audit Decision & Remarks Controls -->
+                    <div class="audit-decision-card">
+                        <div class="section-label-row">
+                            <span class="section-label">ADMIN AUDIT DECISION &amp; SIGN-OFF</span>
+                            <span class="section-rule-hint" id="auditDecisionModeTag">Gate Action Required</span>
+                        </div>
+
+                        <div class="processed-meta-box" id="auditProcessedMeta" hidden></div>
+
+                        <div class="form-field-group">
+                            <label for="adminAuditRemarksInput" class="field-label">
+                                Admin Audit Remarks / Sign-Off Note
+                                <span class="required-hint">(Mandatory if returning for revision)</span>
+                            </label>
+                            <textarea id="adminAuditRemarksInput" class="field-textarea" rows="5" placeholder="Document tariff verification, toll receipt validation, or itemized correction instructions for the Manager..."></textarea>
+                        </div>
+
+                        <div id="billingAuditAlertBox" class="modal-alert-box" hidden></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer-bar">
+                <div class="footer-status-hint" id="billingAuditFooterHint">
+                    Confirming releases invoice to Client Portal (PB-014) and triggers a client notification.
+                </div>
+                <div class="footer-action-buttons">
+                    <button type="button" class="btn-secondary-outline" id="cancelBillingAuditModalBtn">Cancel</button>
+                    <button type="button" class="btn-revision-amber" id="returnInvoiceRevisionBtn">Return for Revision</button>
+                    <button type="button" class="btn-primary-crimson" id="confirmReleaseInvoiceBtn">Confirm &amp; Release to Client</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/billing-review.js"></script>
+</body>
+</html>

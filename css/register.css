@@ -43,19 +43,24 @@
 
 .form-label {
     display: block;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    color: #424242;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748B;
     margin-bottom: 0.5rem;
 }
 
 .form-input {
     width: 100%;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--color-border-input, #E0E0E0);
-    border-radius: 6px;
+    height: var(--control-height-lg, 44px);
+    padding: 0 12px;
+    border: 1px solid var(--color-border-input, #CBD5E1);
+    border-radius: var(--control-radius, 6px);
     font-family: inherit;
     font-size: 0.875rem;
+    line-height: 1.25;
+    color: #1E293B;
     outline: none;
     box-sizing: border-box;
     transition: border-color 0.2s;
@@ -66,11 +71,11 @@
 }
 
 .drag-drop-box {
-    border: 2px dashed #BDBDBD;
+    border: 1px solid #CBD5E1;
     border-radius: 8px;
     padding: 2rem;
     text-align: center;
-    background: #FAFAFA;
+    background: #F8FAFC;
     cursor: pointer;
     transition: background 0.2s, border-color 0.2s;
     margin-bottom: 1rem;

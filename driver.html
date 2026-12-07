@@ -2,140 +2,326 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ROVER | Driver Terminal</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <title>ROVER | Driver Operations Terminal (PB-010)</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/driver.css">
 </head>
-<body class="driver-body">
-    <div id="mobileTerminal" class="driver-terminal">
-        <!-- Top Nav -->
-        <header class="driver-header">
-            <div style="font-size: 1.5rem; color: #424242; cursor: pointer;">&#9776;</div>
-            <div style="font-size: 1.25rem; font-weight: 800; color: #D32F2F; letter-spacing: 0.1em;">ROVER</div>
-            <div style="display: flex; align-items: center; gap: 1rem;">
-                <div style="position: relative; font-size: 1.25rem; color: #757575;">
-                    &#128276;<span style="position: absolute; top: -2px; right: -2px; background: #D32F2F; width: 8px; height: 8px; border-radius: 50%; border: 2px solid #FFF9F9;"></span>
-                </div>
-                <div id="driverAvatarInitials" class="avatar" style="width: 32px; height: 32px; border-radius: 50%; background: #D32F2F; color: white; display: flex; align-items: center; justify-content: center; font-size: 0.875rem; font-weight: 600;">ES</div>
+<body class="auth-pending">
+    <div class="admin-layout">
+        <!-- Fixed Sidebar (#2C1E1E) -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>ROVER</h2>
+                <div id="sidebarSubtext" class="subtext">DRIVER TERMINAL &bull; FLEET OPS</div>
             </div>
-        </header>
-
-        <div style="padding: 0 1.25rem;">
-            <!-- Profile Card -->
-            <div style="background: white; border-radius: 12px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03); margin-bottom: 1.5rem; border: 1px solid #F5F5F5;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <span style="background: #E8F5E9; color: #2E7D32; border-radius: 50%; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-size: 0.6rem;">&#10004;</span>
-                        <strong id="driverName" style="font-size: 1.125rem; color: #212121; font-weight: 700;">Eduardo Santos</strong>
+            <nav class="sidebar-nav" id="driverSidebarNav">
+                <a href="#" class="nav-item active" data-view="assigned" id="navAssignedTrips">Assigned Trips</a>
+                <a href="#" class="nav-item" data-view="history" id="navTripHistory">Trip History</a>
+                <a href="#" class="nav-item" data-view="incident" id="navReportIncident">Report Damage / Incident</a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-user-meta">
+                    <div class="avatar driver-avatar" id="userAvatarInitials">ES</div>
+                    <div class="sidebar-user-text">
+                        <span id="driverName" class="sidebar-user-name">Eduardo Santos</span>
+                        <span id="sidebarDriverId" class="sidebar-user-role">DRV-101 &bull; DRIVER</span>
                     </div>
-                    <span style="background: #E3F2FD; color: #1976D2; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em;">07:00-19:00</span>
                 </div>
-                <div style="font-size: 0.875rem; color: #757575; margin-bottom: 1rem; font-weight: 500;">ID: RVR-FLT-0382 &bull; Fleet MPV Pool</div>
-                <div style="background: #FCECEB; border-radius: 8px; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center;">
+                <button id="driverLogoutBtn" class="logout-btn" title="Log Out" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content driver-portal-view">
+            <!-- Top Navigation Header -->
+            <header class="top-nav">
+                <div class="top-nav-left">
+                    <div class="breadcrumbs" id="driverBreadcrumb">OPERATIONS / DRIVER TERMINAL / FORM PB-010</div>
+                    <span class="driver-duty-badge" id="driverDutyBadge">
+                        <span class="duty-dot" id="driverDutyDot"></span>
+                        <span id="driverDutyText">Available &bull; Telemetry Live</span>
+                    </span>
+                </div>
+                <div class="top-nav-right">
+                    <div class="driver-identity-chip">
+                        <span class="chip-name" id="topDriverName">Eduardo Santos</span>
+                        <span class="chip-divider">&bull;</span>
+                        <span class="chip-id" id="topDriverId">DRV-101</span>
+                        <span class="chip-divider">&bull;</span>
+                        <span class="chip-license" id="topDriverLicense">LTO Active</span>
+                    </div>
+                    <span class="datetime" id="driverTerminalClock">Oct 28, 2026 &bull; PHT</span>
+                </div>
+            </header>
+
+            <div class="dashboard-container">
+                <!-- Feedback Toast Banner (Hidden by default) -->
+                <div id="driverToastBanner" class="driver-toast-banner" role="status" aria-live="polite" hidden>
+                    <span class="toast-indicator"></span>
+                    <span id="driverToastMessage">Status update logged.</span>
+                </div>
+
+                <!-- Header Section -->
+                <div class="dashboard-header">
                     <div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                            <span id="driverStatusIndicator" style="width: 8px; height: 8px; background: #1976D2; border-radius: 50%; display: inline-block;"></span>
-                            <span id="driverStatusText" style="font-size: 0.875rem; font-weight: 700; color: #212121;">Available for Dispatch</span>
+                        <h1 id="driverPageTitle">Assigned Trip Manifests</h1>
+                        <p class="subtext" id="driverPageSubtitle">Review your rostered dispatches, inspect gate pass instructions, and log sequential trip-status milestones.</p>
+                    </div>
+                    <div class="header-actions">
+                        <button type="button" class="btn-secondary-outline" id="refreshDriverManifestsBtn">Refresh Manifests</button>
+                        <button type="button" class="btn-primary-crimson" id="quickUpdateActiveBtn">Update Active Trip</button>
+                    </div>
+                </div>
+
+                <!-- 4-Column Driver KPI Strip -->
+                <div class="metrics-grid" id="driverKpiGrid">
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">ASSIGNED TRIPS</div>
+                        <div class="metric-num" id="kpiAssignedTrips">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-crimson" id="kpiAssignedSub">Active &amp; Scheduled</span>
+                            <span>&bull;</span>
+                            <span id="kpiDriverHub">Manila Hub</span>
                         </div>
-                        <div style="font-size: 0.75rem; color: #757575; font-weight: 500;">GPS Active &bull; Metro Manila Hub</div>
                     </div>
-                    <button id="driverStatusToggleBtn" class="driver-btn-toggle">ONLINE</button>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">CURRENTLY IN TRANSIT</div>
+                        <div class="metric-num" id="kpiInTransit">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-blue" id="kpiInTransitSub">Live Corridor</span>
+                            <span>&bull;</span>
+                            <span>GPS Verified</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">COMPLETED TRIPS</div>
+                        <div class="metric-num" id="kpiCompletedTrips">0</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-green" id="kpiCompletedSub">SLA Logged</span>
+                            <span>&bull;</span>
+                            <span id="kpiDriverRating">4.9 / 5.0</span>
+                        </div>
+                    </div>
+                    <div class="dashboard-metric-card">
+                        <div class="metric-label">NEXT SCHEDULED DISPATCH</div>
+                        <div class="metric-num metric-num-compact" id="kpiNextDispatch">None</div>
+                        <div class="metric-meta">
+                            <span class="meta-accent-slate" id="kpiNextDispatchRoute">No pending dispatch</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assigned Trips / Trip History Manifests Table -->
+                <section class="data-table-container" id="driverManifestsSection">
+                    <div class="table-toolbar">
+                        <div class="toolbar-left">
+                            <h2 id="manifestTableHeading">Active &amp; Scheduled Dispatches</h2>
+                            <input type="text" id="driverTripSearchInput" class="table-search-input" placeholder="Search Booking ID, Client, Route, Plate...">
+                        </div>
+                        <div class="filter-group" id="driverStatusFilterGroup">
+                            <button type="button" class="filter-btn active" data-filter="all">All</button>
+                            <button type="button" class="filter-btn" data-filter="assigned">Assigned</button>
+                            <button type="button" class="filter-btn" data-filter="enroute">En Route</button>
+                            <button type="button" class="filter-btn" data-filter="intransit">In Transit</button>
+                        </div>
+                    </div>
+
+                    <table class="data-table" id="driverTripsTable">
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Client Entity</th>
+                                <th>Route Corridor &amp; Schedule</th>
+                                <th>Assigned Unit &amp; LTO Plate</th>
+                                <th>Current Trip Status</th>
+                                <th>Action Controls</th>
+                            </tr>
+                        </thead>
+                        <tbody id="driverTripsTableBody">
+                            <!-- Populated dynamically via js/driver.js using textContent -->
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- PB-016 Placeholder Section (Shown when "Report Damage / Incident" is selected) -->
+                <section class="incident-placeholder-card" id="incidentPlaceholderSection" hidden>
+                    <div class="placeholder-header">
+                        <span class="pb-badge">FORM PB-016 &bull; COMING SOON</span>
+                        <h2>Vehicle Damage &amp; Road Incident Reporting</h2>
+                        <p>This module is reserved for Product Backlog Item PB-016. Drivers will be able to log pre-trip defects, expressway incidents, and photo evidence directly tied to their assigned commercial unit.</p>
+                    </div>
+                    <div class="placeholder-meta-grid">
+                        <div class="placeholder-info-box">
+                            <div class="info-label">EMERGENCY DISPATCH HOTLINE</div>
+                            <div class="info-value">+63 2 8890-ROVER (24/7)</div>
+                        </div>
+                        <div class="placeholder-info-box">
+                            <div class="info-label">ASSIGNED FLEET HUB</div>
+                            <div class="info-value" id="placeholderDriverHub">Manila Hub</div>
+                        </div>
+                        <div class="placeholder-info-box">
+                            <div class="info-label">ROSTERED DRIVER ID</div>
+                            <div class="info-value" id="placeholderDriverId">DRV-101</div>
+                        </div>
+                    </div>
+                    <div class="placeholder-actions">
+                        <button type="button" class="btn-primary-crimson" id="returnToAssignedTripsBtn">Return to Assigned Trips</button>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- In-Page Trip Manifest & Status Update Modal (PB-010) -->
+    <div id="driverTripUpdateModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTripTitle">
+        <div class="modal-shell pb010-modal-shell">
+            <!-- Modal Header (#2C1E1E) -->
+            <div class="modal-header-dark">
+                <div class="modal-header-left">
+                    <div class="modal-icon-box" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <polyline points="9 12 11 14 15 10"></polyline>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 id="modalTripTitle">Trip Execution &amp; Status Terminal</h3>
+                        <div class="modal-header-sub">
+                            <span>MANIFEST RECORD:</span>
+                            <strong id="modalTripBookingId">#RQ-0000</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-header-right">
+                    <span class="form-badge-pb010">FORM PB-010</span>
+                    <button type="button" class="modal-close-btn" id="closeDriverTripModalBtn" aria-label="Close modal">&times;</button>
                 </div>
             </div>
 
-            <!-- Current Dispatch Section -->
-            <div style="margin-bottom: 2rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <span style="width: 8px; height: 8px; background: #D32F2F; border-radius: 50%; display: inline-block;"></span>
-                        <strong style="font-size: 0.875rem; color: #212121; letter-spacing: 0.05em;">CURRENT DISPATCH</strong>
+            <!-- Modal Body -->
+            <div class="modal-body-content">
+                <!-- Read-Only Trip Summary Block -->
+                <div class="manifest-summary-card">
+                    <div class="manifest-summary-top">
+                        <div class="manifest-summary-title">
+                            <span class="summary-eyebrow">ASSIGNED DISPATCH MANIFEST</span>
+                            <div class="summary-client-name" id="modalClientEntity">—</div>
+                        </div>
+                        <span class="pill-status" id="modalCurrentStatusPill">—</span>
                     </div>
-                    <span style="background: #FCECEB; color: #D32F2F; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em;">#DSP-9941</span>
-                </div>
-
-                <!-- Telemetry Map Placeholder -->
-                <div style="height: 220px; background: linear-gradient(135deg, #2C1E1E, #4A3A3A); border-radius: 12px; position: relative; margin-bottom: 1.25rem; overflow: hidden; box-shadow: 0 8px 16px rgba(0,0,0,0.15);">
-                    <!-- Map background pattern simulation -->
-                    <div style="position: absolute; width: 100%; height: 100%; opacity: 0.1; background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 20px 20px;"></div>
-                    
-                    <!-- Top Left Pill -->
-                    <div style="position: absolute; top: 1rem; left: 1rem; background: white; padding: 0.5rem 0.75rem; border-radius: 999px; display: flex; align-items: center; gap: 0.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
-                        <span style="color: #1976D2; font-size: 1rem; font-weight: 700;">&#10140;</span>
-                        <span style="font-size: 0.75rem; font-weight: 700; color: #212121;">Ayala Ave in 2.4 km</span>
+                    <div class="manifest-detail-grid">
+                        <div class="manifest-detail-item">
+                            <span class="detail-label">ROUTE CORRIDOR</span>
+                            <span class="detail-value" id="modalRouteCorridor">—</span>
+                        </div>
+                        <div class="manifest-detail-item">
+                            <span class="detail-label">SCHEDULE WINDOW</span>
+                            <span class="detail-value" id="modalScheduleWindow">—</span>
+                        </div>
+                        <div class="manifest-detail-item">
+                            <span class="detail-label">ASSIGNED VEHICLE &amp; LTO PLATE</span>
+                            <span class="detail-value" id="modalVehicleUnit">—</span>
+                        </div>
+                        <div class="manifest-detail-item">
+                            <span class="detail-label">GATE PASS / DISPATCH REF</span>
+                            <span class="detail-value" id="modalGatePassRef">—</span>
+                        </div>
                     </div>
-                    
-                    <!-- Top Right Pill -->
-                    <div style="position: absolute; top: 1rem; right: 1rem; background: #1976D2; padding: 0.5rem 0.75rem; border-radius: 999px; display: flex; align-items: center; gap: 0.5rem; color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
-                        <span style="font-size: 0.875rem;">&#9432;</span>
-                        <span style="font-size: 0.75rem; font-weight: 700;">48 km/h</span>
-                    </div>
-                    
-                    <!-- Bottom Left Box -->
-                    <div style="position: absolute; bottom: 1rem; left: 1rem; background: rgba(0,0,0,0.6); padding: 0.6rem 0.875rem; border-radius: 6px; color: white; font-size: 0.75rem; backdrop-filter: blur(4px); font-weight: 500; border: 1px solid rgba(255,255,255,0.1);">
-                        Smooth EDSA South Corridor
-                    </div>
-                    
-                    <!-- Bottom Right Box -->
-                    <div style="position: absolute; bottom: 1rem; right: 1rem; background: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.2); color: #1976D2; font-size: 1.25rem; transform: rotate(-45deg);">
-                        &#10148;
+                    <div class="manifest-notes-box">
+                        <span class="detail-label">DISPATCH INSTRUCTIONS</span>
+                        <p id="modalDispatchNotes">—</p>
                     </div>
                 </div>
 
-                <!-- Enterprise Account Card -->
-                <div style="background: #FCECEB; border-radius: 12px; padding: 1.25rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border: 1px solid #F8D8D6;">
-                    <div>
-                        <div style="font-size: 0.7rem; color: #D32F2F; font-weight: 800; letter-spacing: 0.05em; margin-bottom: 0.25rem;">ENTERPRISE ACCOUNT</div>
-                        <div style="font-size: 1rem; font-weight: 700; color: #212121;">Apex Logistics Global Inc.</div>
+                <!-- Sequential Status Progression Stepper -->
+                <div class="status-progression-panel">
+                    <div class="section-label-row">
+                        <span class="section-label">SEQUENTIAL TRIP-STATUS PROGRESSION</span>
+                        <span class="section-rule-hint">Forward-Only State Enforcement</span>
                     </div>
-                    <div style="text-align: right;">
-                        <div style="font-size: 0.7rem; color: #757575; font-weight: 700; margin-bottom: 0.25rem; letter-spacing: 0.05em;">ESTIMATED ETA</div>
-                        <div style="font-size: 1.5rem; font-weight: 800; color: #D32F2F; line-height: 1;">45 min</div>
+                    <div class="progression-stepper" id="modalStatusStepper">
+                        <div class="step-node" data-step="0">
+                            <span class="step-dot">1</span>
+                            <span class="step-text">Assigned / Dispatched</span>
+                        </div>
+                        <div class="step-connector"></div>
+                        <div class="step-node" data-step="1">
+                            <span class="step-dot">2</span>
+                            <span class="step-text">En Route to Pickup</span>
+                        </div>
+                        <div class="step-connector"></div>
+                        <div class="step-node" data-step="2">
+                            <span class="step-dot">3</span>
+                            <span class="step-text">In Transit</span>
+                        </div>
+                        <div class="step-connector"></div>
+                        <div class="step-node" data-step="3">
+                            <span class="step-dot">4</span>
+                            <span class="step-text">Completed</span>
+                        </div>
                     </div>
+
+                    <!-- Next Status Control -->
+                    <div class="form-field-group" id="nextStatusControlGroup">
+                        <label for="nextTripStatusSelect" class="field-label">Next Authorized Milestone</label>
+                        <select id="nextTripStatusSelect" class="field-select">
+                            <!-- Populated dynamically with only the next valid forward state -->
+                        </select>
+                        <div class="field-helper-text" id="nextStatusHelperText"></div>
+                    </div>
+
+                    <!-- Optional Field / Telemetry Inputs -->
+                    <div class="telemetry-inputs-grid" id="telemetryInputsGrid">
+                        <div class="form-field-group">
+                            <label for="tripOdometerInput" class="field-label">Odometer Reading (km) <span class="optional-tag">Optional</span></label>
+                            <input type="number" id="tripOdometerInput" class="field-input" min="0" step="1" placeholder="e.g. 48215">
+                        </div>
+                        <div class="form-field-group">
+                            <label for="tripRemarksInput" class="field-label">Driver Dispatch Remarks <span class="optional-tag">Optional</span></label>
+                            <textarea id="tripRemarksInput" class="field-textarea" rows="2" placeholder="e.g. NLEX traffic advisory, arrival confirmed at Gate 4, passenger boarding complete..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Validation / Terminal Lock Alert -->
+                    <div id="driverModalAlertBox" class="modal-alert-box" hidden></div>
                 </div>
 
-                <!-- Unit & Manifest Cards -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                    <!-- Left Card -->
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #F5F5F5;">
-                        <div style="font-size: 0.7rem; color: #9E9E9E; font-weight: 800; letter-spacing: 0.05em; margin-bottom: 0.75rem;">ASSIGNED UNIT</div>
-                        <div style="font-size: 1rem; font-weight: 700; color: #212121; margin-bottom: 0.25rem;">Toyota HiAce Commuter</div>
-                        <div style="font-size: 0.75rem; color: #757575; font-weight: 500;">NVA-1234 &bull; Passenger Van (Unit RV-VAN-104)</div>
+                <!-- Status Audit Trail -->
+                <div class="audit-history-panel">
+                    <div class="section-label-row">
+                        <span class="section-label">TIMESTAMPED STATUS AUDIT TRAIL</span>
+                        <span class="section-rule-hint" id="modalAuditCount">0 Entries</span>
                     </div>
-                    <!-- Right Card -->
-                    <div style="background: white; border-radius: 12px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #F5F5F5;">
-                        <div style="font-size: 0.7rem; color: #9E9E9E; font-weight: 800; letter-spacing: 0.05em; margin-bottom: 0.75rem;">MANIFEST</div>
-                        <div style="font-size: 1rem; font-weight: 700; color: #212121; margin-bottom: 0.25rem;">Executive Shuttle</div>
-                        <div style="font-size: 0.75rem; color: #1976D2; font-weight: 700;">8 Pax Registered</div>
-                    </div>
+                    <ul class="audit-history-list" id="modalStatusHistoryList">
+                        <!-- Populated dynamically via textContent -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer-bar">
+                <div class="footer-status-hint" id="driverModalStatusHint">
+                    Ready to log next operational milestone.
+                </div>
+                <div class="footer-action-buttons">
+                    <button type="button" class="btn-secondary-outline" id="cancelDriverTripModalBtn">Cancel</button>
+                    <button type="button" class="btn-primary-crimson" id="confirmTripStatusBtn">Confirm &amp; Log Status Update</button>
                 </div>
             </div>
         </div>
-
-        <!-- Bottom Navigation Bar -->
-        <nav class="driver-bottom-nav">
-            <div class="driver-nav-tab active">
-                <span class="tab-icon">&#128171;</span>
-                <span>Route</span>
-            </div>
-            <div class="driver-nav-tab">
-                <span class="tab-icon">&#128197;</span>
-                <span>Schedule</span>
-            </div>
-            <div class="driver-nav-tab">
-                <span class="tab-icon">&#128221;</span>
-                <span>Logs</span>
-            </div>
-            <div id="driverLogoutBtn" class="driver-nav-tab">
-                <span class="tab-icon">&#128100;</span>
-                <span>Profile</span>
-            </div>
-        </nav>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
     <script src="js/driver.js"></script>
 </body>

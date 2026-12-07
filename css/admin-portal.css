@@ -13,8 +13,8 @@
 
 .admin-portal-view .metric-box {
     background-color: #FFFFFF;
-    border: 1px solid #E0E0E0;
-    border-radius: 12px;
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 8px;
     padding: 1.5rem;
     display: flex;
     flex-direction: column;
@@ -22,15 +22,20 @@
 }
 
 .admin-portal-view .metric-title {
-    font-size: 0.875rem;
-    color: #757575;
-    font-weight: 500;
+    font-size: 0.75rem;
+    color: #64748B;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
 }
 
 .admin-portal-view .metric-value {
-    font-size: 2.5rem;
+    font-size: 1.5rem;
     font-weight: 700;
-    color: #212121;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #1E293B;
 }
 
 .admin-portal-view .status-pill {
@@ -66,8 +71,8 @@
 
 .admin-portal-view .data-table-container {
     background-color: #FFFFFF;
-    border: 1px solid #E0E0E0;
-    border-radius: 12px;
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 8px;
     overflow-x: auto;
     display: flex;
     flex-direction: column;
@@ -76,16 +81,22 @@
 
 .admin-portal-view .table-toolbar {
     padding: 1rem 1.5rem;
-    border-bottom: 1px solid #E0E0E0;
+    border-bottom: 1px solid var(--color-border, #E2E8F0);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .admin-portal-view .table-toolbar input {
-    padding: 0.5rem 1rem;
-    border: 1px solid #E0E0E0;
-    border-radius: 6px;
+    height: var(--control-height, 38px);
+    padding: 0 12px;
+    border: 1px solid var(--color-border-input, #CBD5E1);
+    border-radius: var(--control-radius, 6px);
     font-size: 0.875rem;
     outline: none;
-    width: 250px;
+    width: 260px;
 }
 
 .admin-portal-view .data-table {
@@ -95,25 +106,29 @@
 
 .admin-portal-view .data-table th,
 .admin-portal-view .data-table td {
-    padding: 1rem 1.5rem;
+    padding: 0.875rem 1.25rem;
     text-align: left;
-    font-size: 0.875rem;
-    border-bottom: 1px solid #EEEEEE;
+    border-bottom: 1px solid #E2E8F0;
 }
 
 .admin-portal-view .data-table th {
+    font-size: 0.75rem;
     font-weight: 600;
-    color: #757575;
-    background-color: #FAFAFA;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748B;
+    background-color: #F8FAFC;
 }
 
 .admin-portal-view .data-table td {
-    color: #424242;
-    line-height: 1.5;
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: #1E293B;
+    line-height: 1.45;
 }
 
 .admin-portal-view .data-table td strong {
-    color: #212121;
+    color: #1E293B;
 }
 
 .admin-portal-view .active-row {
@@ -133,37 +148,40 @@
     width: 380px;
     flex-shrink: 0;
     background-color: #FFFFFF;
-    border: 1px solid #E0E0E0;
-    border-radius: 12px;
-    padding: 2rem;
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 8px;
+    padding: 1.5rem;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
 
 .admin-portal-view .dossier-panel h3 {
-    font-size: 1.25rem;
-    font-weight: 700;
-    margin-bottom: 1.5rem;
-    color: #212121;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-bottom: 1.25rem;
+    color: #1E293B;
 }
 
 .admin-portal-view .dossier-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.5rem;
 }
 
 .admin-portal-view .dossier-label {
     font-size: 0.75rem;
-    color: #9E9E9E;
-    font-weight: 500;
+    color: #64748B;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
     margin-bottom: 0.25rem;
 }
 
 .admin-portal-view .dossier-value {
     font-size: 0.875rem;
     font-weight: 600;
-    color: #424242;
+    color: #1E293B;
 }
 
 .admin-portal-view .dossier-attachments h4 {
@@ -206,39 +224,44 @@
 
 .admin-portal-view .dossier-actions {
     display: flex;
-    gap: 1rem;
-    margin-top: 2rem;
+    align-items: center;
+    gap: 8px;
+    margin-top: 1.5rem;
 }
 
 .admin-portal-view .btn-ghost-reject {
     flex: 1;
-    background: transparent;
-    border: 1px solid #E0E0E0;
-    color: #424242;
-    padding: 0.75rem;
-    border-radius: 8px;
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    color: #1E293B;
+    border-radius: var(--control-radius, 6px);
     font-weight: 600;
     font-size: 0.875rem;
+    line-height: 1.25;
     cursor: pointer;
     transition: all 0.2s;
     font-family: inherit;
 }
 
 .admin-portal-view .btn-ghost-reject:hover {
-    background-color: #F5F5F5;
+    background-color: #F8FAFC;
     color: #D32F2F;
     border-color: #D32F2F;
 }
 
 .admin-portal-view .btn-primary-approve {
     flex: 1;
+    height: var(--control-height, 38px);
+    padding: 0 14px;
     background-color: #D32F2F;
     color: #FFFFFF;
-    border: none;
-    padding: 0.75rem;
-    border-radius: 8px;
+    border: 1px solid #D32F2F;
+    border-radius: var(--control-radius, 6px);
     font-weight: 600;
     font-size: 0.875rem;
+    line-height: 1.25;
     cursor: pointer;
     transition: background-color 0.2s;
     font-family: inherit;
@@ -246,6 +269,7 @@
 
 .admin-portal-view .btn-primary-approve:hover {
     background-color: #B71C1C;
+    border-color: #B71C1C;
 }
 
 /* Bottom Banner */
@@ -279,9 +303,10 @@
     display: block;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #424242;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748B;
     margin-bottom: 0.5rem;
-    letter-spacing: 0.02em;
 }
 
 .admin-portal-view .form-group input,
@@ -289,15 +314,17 @@
 .form-group input,
 .form-group select {
     width: 100%;
-    padding: 0.75rem 1rem;
-    border: 1px solid #E0E0E0;
-    border-radius: 8px;
+    height: var(--control-height, 38px);
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
     font-family: inherit;
     font-size: 0.875rem;
+    line-height: 1.25;
     outline: none;
     box-sizing: border-box;
     background: #FFFFFF;
-    color: #212121;
+    color: #1E293B;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -313,7 +340,7 @@
 .modal-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 1rem;
-    margin-top: 2.5rem;
+    gap: 8px;
+    margin-top: 2rem;
     align-items: center;
 }

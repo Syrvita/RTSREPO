@@ -1,69 +1,637 @@
 /**
- * ROVER FLEET SYSTEMS - DRIVER TERMINAL CONTROLLER (js/driver.js)
- * Scoped Multi-Page Architecture (MPA)
- * Handles Driver Terminal & Real-Time Mission Telemetry (driver.html)
+ * ROVER FLEET SYSTEMS - DRIVER OPERATIONS TERMINAL (js/driver.js)
+ * PB-010: Assigned Unit Allocations & Sequential Trip-Status Update Workflow
+ * Zero-Trust Supabase Auth + Server-Scoped reservation_allocations & trip_status_logs
  */
 
-document.addEventListener("DOMContentLoaded", () => {
-    // 1. RBAC Route Protection (Driver only)
-    const currentUser = ROVER_AUTH.requireRole("Driver");
-    if (!currentUser) return;
+(function () {
+    "use strict";
 
-    // 2. Hydrate Driver Profile Name & Avatar
-    const driverNameEl = document.getElementById("driverName");
-    if (driverNameEl && currentUser.name) {
-        driverNameEl.innerText = currentUser.name;
+    function normalizeTripStage(status) {
+        var s = String(status || "").trim().toLowerCase();
+        if (!s) return 0;
+        if (s.includes("cancel") || s.includes("reject")) return -1;
+        if (s.includes("complet")) return 3;
+        if (s === "in_transit" || s.includes("in transit")) return 2;
+        if (s === "en_route" || s.includes("en route")) return 1;
+        return 0;
     }
 
-    const driverAvatarEl = document.getElementById("driverAvatarInitials");
-    if (driverAvatarEl && currentUser.name) {
-        const parts = currentUser.name.split(" ");
-        const initials = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].substring(0, 2);
-        driverAvatarEl.innerText = initials.toUpperCase();
+    function getDisplayStatusLabel(status) {
+        return window.RoverFormat ? window.RoverFormat.formatLabel(status || "driver_assigned") : String(status || "Driver Assigned");
     }
 
-    // 3. Online / Offline Status Toggle
-    const statusBtn = document.getElementById("driverStatusToggleBtn");
-    const statusIndicator = document.getElementById("driverStatusIndicator");
-    const statusText = document.getElementById("driverStatusText");
+    function getAllowedNextTransition(currentStatus) {
+        var stage = normalizeTripStage(currentStatus);
+        if (stage === 0) return { code: "en_route", label: "En Route to Pickup" };
+        if (stage === 1) return { code: "in_transit", label: "In Transit" };
+        if (stage === 2) return { code: "completed", label: "Completed" };
+        return null;
+    }
 
-    if (statusBtn) {
-        statusBtn.addEventListener("click", () => {
-            if (statusBtn.classList.contains("offline")) {
-                statusBtn.classList.remove("offline");
-                statusBtn.innerText = "ONLINE";
-                if (statusIndicator) statusIndicator.style.background = "#1976D2";
-                if (statusText) statusText.innerText = "Available for Dispatch";
-            } else {
-                statusBtn.classList.add("offline");
-                statusBtn.innerText = "OFFLINE";
-                if (statusIndicator) statusIndicator.style.background = "#9E9E9E";
-                if (statusText) statusText.innerText = "Driver Off-Duty / Rest";
+    function getNextStatusDescription(nextCode) {
+        if (nextCode === "en_route") return "Logs departure from hub toward the client pickup corridor.";
+        if (nextCode === "in_transit") return "Confirms passenger or cargo boarding and live corridor transit.";
+        if (nextCode === "completed") return "Concludes this vehicle unit manifest and triggers fleet availability & odometer sync.";
+        return "This unit manifest has reached a terminal state and can no longer be modified.";
+    }
+
+    window.ROVER_PB010 = {
+        normalizeTripStage: normalizeTripStage,
+        getDisplayStatusLabel: getDisplayStatusLabel,
+        getAllowedNextTransition: getAllowedNextTransition
+    };
+
+    if (typeof document === "undefined") return;
+
+    document.addEventListener("DOMContentLoaded", async function () {
+        var sessionCtx = await window.RoverDB.requireAuth("driver");
+        if (!sessionCtx) return;
+
+        var driverRecord = sessionCtx.driver;
+        var profile = sessionCtx.profile;
+        var allocationsCache = [];
+        var currentView = "assigned";
+        var currentFilter = "all";
+        var currentSearch = "";
+        var activeModalAllocationId = null;
+
+        function setText(id, value) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = value === null || value === undefined ? "" : String(value);
+        }
+
+        function updateDriverClock() {
+            var now = new Date();
+            setText("driverTerminalClock", now.toLocaleString("en-PH", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true
+            }) + " \u2022 PHT");
+        }
+
+        function formatTimestampShort(isoStr) {
+            if (!isoStr) return "\u2014";
+            var dt = new Date(isoStr);
+            if (Number.isNaN(dt.getTime())) return String(isoStr);
+            return dt.toLocaleString("en-PH", {
+                month: "short",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true
+            });
+        }
+
+        function showToast(message, isErr) {
+            if (isErr && window.ROVER_UI) {
+                window.ROVER_UI.showToast(message, "error");
             }
-        });
-    }
+            var banner = document.getElementById("driverToastBanner");
+            var msgEl = document.getElementById("driverToastMessage");
+            if (!banner || !msgEl) return;
+            msgEl.textContent = message;
+            banner.hidden = false;
+            window.clearTimeout(banner._hideTimer);
+            banner._hideTimer = window.setTimeout(function () {
+                banner.hidden = true;
+            }, 5000);
+        }
 
-    // 4. Tab Navigation Interaction
-    const tabs = document.querySelectorAll(".driver-nav-tab");
-    tabs.forEach(tab => {
-        tab.addEventListener("click", () => {
-            if (tab.id === "driverLogoutBtn" || tab.id === "navProfileLogout") {
-                // Logout is handled via ROVER_AUTH.bindLogoutButtons
+        function hydrateDriverIdentity() {
+            var fullName = (driverRecord && driverRecord.name) || profile.full_name || profile.email || "ROVER Driver";
+            var driverCode = driverRecord ? driverRecord.displayId : "UNLINKED";
+            var rating = driverRecord && driverRecord.rating ? driverRecord.rating : "4.9 / 5.0";
+            var licenseNo = driverRecord ? driverRecord.license : "LTO Verified";
+            var dutyCode = driverRecord ? driverRecord.duty_status : "available";
+            var dutyLabel = window.RoverFormat.formatLabel(dutyCode);
+
+            var nameParts = fullName.split(" ").filter(Boolean);
+            var initials = nameParts.length > 1
+                ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
+                : fullName.substring(0, 2).toUpperCase();
+
+            setText("userAvatarInitials", initials);
+            setText("driverName", fullName);
+            setText("sidebarDriverId", driverCode + " \u2022 DRIVER");
+            setText("topDriverName", fullName);
+            setText("topDriverId", driverCode);
+            setText("topDriverLicense", "Professional RC 1,2,3 (" + licenseNo + ")");
+            setText("driverDutyText", dutyLabel + " \u2022 Telemetry Live");
+            setText("kpiDriverHub", "Manila Hub");
+            setText("kpiDriverRating", rating);
+            setText("placeholderDriverHub", "Manila Hub");
+            setText("placeholderDriverId", driverCode);
+        }
+
+        function buildStatusPill(statusText) {
+            var stage = normalizeTripStage(statusText);
+            var label = getDisplayStatusLabel(statusText);
+
+            var pill = document.createElement("span");
+            pill.className = "pill-status " + (
+                stage === 3 ? "pill-completed"
+                : stage === 2 ? "pill-intransit"
+                : stage === 1 ? "pill-enroute"
+                : stage === -1 ? "pill-cancelled"
+                : "pill-assigned"
+            );
+
+            var dot = document.createElement("span");
+            dot.className = "status-dot-sm";
+            pill.appendChild(dot);
+            pill.appendChild(document.createTextNode(label));
+            return pill;
+        }
+
+        function renderKpis(driverAllocs) {
+            var activeTrips = driverAllocs.filter(function (t) {
+                var st = normalizeTripStage(t.unitStatusCode);
+                return st === 0 || st === 1 || st === 2;
+            });
+            var inTransitTrips = driverAllocs.filter(function (t) {
+                return normalizeTripStage(t.unitStatusCode) === 2;
+            });
+            var completedTrips = driverAllocs.filter(function (t) {
+                return normalizeTripStage(t.unitStatusCode) === 3;
+            });
+
+            var upcomingTrips = driverAllocs
+                .filter(function (t) {
+                    var st = normalizeTripStage(t.unitStatusCode);
+                    return st === 0 || st === 1;
+                })
+                .sort(function (a, b) {
+                    var ta = a.startTime ? new Date(a.startTime).getTime() : Number.MAX_SAFE_INTEGER;
+                    var tb = b.startTime ? new Date(b.startTime).getTime() : Number.MAX_SAFE_INTEGER;
+                    return ta - tb;
+                });
+
+            setText("kpiAssignedTrips", activeTrips.length);
+            setText("kpiInTransit", inTransitTrips.length);
+            setText("kpiCompletedTrips", completedTrips.length);
+
+            if (upcomingTrips.length > 0) {
+                var nextTrip = upcomingTrips[0];
+                setText("kpiNextDispatch", nextTrip.manifestTitle + " \u2022 " + nextTrip.schedule);
+                setText("kpiNextDispatchRoute", nextTrip.route);
+            } else if (inTransitTrips.length > 0) {
+                var liveTrip = inTransitTrips[0];
+                setText("kpiNextDispatch", liveTrip.manifestTitle + " (Live Now)");
+                setText("kpiNextDispatchRoute", liveTrip.route);
+            } else {
+                setText("kpiNextDispatch", "All Clear");
+                setText("kpiNextDispatchRoute", "No pending scheduled dispatches");
+            }
+
+            var quickBtn = document.getElementById("quickUpdateActiveBtn");
+            if (quickBtn) quickBtn.disabled = activeTrips.length === 0;
+        }
+
+        function renderTripsTable(driverAllocs) {
+            var tbody = document.getElementById("driverTripsTableBody");
+            if (!tbody) return;
+            tbody.textContent = "";
+
+            var searchLower = currentSearch.trim().toLowerCase();
+            var filtered = driverAllocs.filter(function (t) {
+                var stage = normalizeTripStage(t.unitStatusCode);
+                if (currentView === "assigned") {
+                    if (stage === 3 || stage === -1) return false;
+                    if (currentFilter === "assigned" && stage !== 0) return false;
+                    if (currentFilter === "enroute" && stage !== 1) return false;
+                    if (currentFilter === "intransit" && stage !== 2) return false;
+                } else if (currentView === "history") {
+                    if (stage !== 3 && stage !== -1) return false;
+                }
+
+                if (searchLower) {
+                    var hay = [
+                        t.manifestTitle,
+                        t.displayId,
+                        t.slotLabel,
+                        t.client,
+                        t.route,
+                        t.origin,
+                        t.destination,
+                        t.schedule,
+                        t.vehicleModel,
+                        t.vehiclePlate,
+                        t.unitStatusLabel
+                    ].join(" ").toLowerCase();
+                    if (!hay.includes(searchLower)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                var tr = document.createElement("tr");
+                var td = document.createElement("td");
+                td.colSpan = 6;
+                td.className = "empty-table-cell";
+                td.textContent = !driverRecord
+                    ? "Driver roster profile is not yet linked to your account. Contact ROVER Admin."
+                    : currentView === "history"
+                        ? "No completed or archived unit trips match the current filter."
+                        : "No active assigned unit trips match the current filter.";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
                 return;
             }
-            tabs.forEach(t => t.classList.remove("active"));
-            tab.classList.add("active");
-        });
-    });
 
-    // 5. Profile Tab Logout Fallback
-    const profileLogout = document.getElementById("driverLogoutBtn") || document.getElementById("navProfileLogout");
-    if (profileLogout) {
-        profileLogout.addEventListener("click", () => {
-            const confirmLogout = confirm("Confirm log out from Driver Terminal?");
-            if (confirmLogout) {
-                ROVER_AUTH.logout();
+            filtered.forEach(function (alloc) {
+                var tr = document.createElement("tr");
+                var stage = normalizeTripStage(alloc.unitStatusCode);
+
+                var tdId = document.createElement("td");
+                var idSpan = document.createElement("span");
+                idSpan.className = "cell-booking-id";
+                idSpan.textContent = alloc.manifestTitle;
+                tdId.appendChild(idSpan);
+                tr.appendChild(tdId);
+
+                var tdClient = document.createElement("td");
+                var clientName = document.createElement("div");
+                clientName.className = "cell-primary-text";
+                clientName.textContent = alloc.client;
+                tdClient.appendChild(clientName);
+                var slotSub = document.createElement("div");
+                slotSub.className = "cell-secondary-text";
+                slotSub.textContent = alloc.slotLabel + " Charter Unit";
+                tdClient.appendChild(slotSub);
+                tr.appendChild(tdClient);
+
+                var tdRoute = document.createElement("td");
+                var routeText = document.createElement("div");
+                routeText.className = "cell-primary-text";
+                routeText.textContent = alloc.route;
+                tdRoute.appendChild(routeText);
+                var schedText = document.createElement("div");
+                schedText.className = "cell-secondary-text";
+                schedText.textContent = alloc.schedule;
+                tdRoute.appendChild(schedText);
+                tr.appendChild(tdRoute);
+
+                var tdUnit = document.createElement("td");
+                var unitLine = document.createElement("div");
+                unitLine.className = "cell-primary-text";
+                unitLine.textContent = alloc.slotLabel + " \u2022 " + alloc.vehicleModel;
+                tdUnit.appendChild(unitLine);
+                var plateBadge = document.createElement("span");
+                plateBadge.className = "plate-badge";
+                plateBadge.textContent = "LTO " + alloc.vehiclePlate;
+                tdUnit.appendChild(plateBadge);
+                tr.appendChild(tdUnit);
+
+                var tdStatus = document.createElement("td");
+                tdStatus.appendChild(buildStatusPill(alloc.unitStatusCode));
+                tr.appendChild(tdStatus);
+
+                var tdAction = document.createElement("td");
+                var actionBtn = document.createElement("button");
+                actionBtn.type = "button";
+                if (stage === 3 || stage === -1) {
+                    actionBtn.className = "table-action-btn-outline";
+                    actionBtn.textContent = "View Manifest";
+                } else {
+                    actionBtn.className = "table-action-btn-primary";
+                    actionBtn.textContent = "Update Status";
+                }
+                actionBtn.addEventListener("click", function () { openTripModal(alloc.allocationId); });
+                tdAction.appendChild(actionBtn);
+                tr.appendChild(tdAction);
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderAll() {
+            hydrateDriverIdentity();
+            renderKpis(allocationsCache);
+            renderTripsTable(allocationsCache);
+        }
+
+        async function loadDriverTrips() {
+            try {
+                if (!driverRecord) {
+                    allocationsCache = [];
+                } else {
+                    allocationsCache = await window.RoverDB.getDriverAllocations(driverRecord.id);
+                }
+                renderAll();
+            } catch (err) {
+                showToast(window.RoverDB.sanitizeError(err, "Unable to load assigned driver manifests."), true);
+            }
+        }
+
+        function openTripModal(allocationId) {
+            var alloc = allocationsCache.find(function (a) { return a.allocationId === allocationId; });
+            if (!alloc) return;
+
+            activeModalAllocationId = alloc.allocationId;
+            var currentCode = alloc.unitStatusCode;
+            var currentLabel = getDisplayStatusLabel(currentCode);
+            var stage = normalizeTripStage(currentCode);
+            var allowedNext = getAllowedNextTransition(currentCode);
+            var bareBooking = String(alloc.displayId || "").replace(/^#/, "");
+
+            setText("modalTripBookingId", alloc.manifestTitle);
+            setText("modalClientEntity", alloc.client);
+            setText("modalRouteCorridor", alloc.route);
+            setText("modalScheduleWindow", alloc.schedule);
+            setText("modalVehicleUnit", alloc.slotLabel + " \u2022 " + alloc.vehicleModel + " (" + alloc.vehiclePlate + ")");
+            setText("modalGatePassRef", "GP-" + bareBooking);
+            setText("modalDispatchNotes", alloc.dispatchNotes || "Follow standard ROVER safety and expressway protocol.");
+
+            var pillContainer = document.getElementById("modalCurrentStatusPill");
+            if (pillContainer) {
+                var newPill = buildStatusPill(currentCode);
+                newPill.id = "modalCurrentStatusPill";
+                pillContainer.replaceWith(newPill);
+            }
+
+            var stepperNodes = document.querySelectorAll("#modalStatusStepper .step-node");
+            stepperNodes.forEach(function (node) {
+                var stepIdx = Number(node.getAttribute("data-step"));
+                node.classList.remove("completed", "current");
+                if (stage === -1) return;
+                if (stepIdx < stage || (stage === 3 && stepIdx === 3)) node.classList.add("completed");
+                else if (stepIdx === stage) node.classList.add("current");
+            });
+
+            var selectEl = document.getElementById("nextTripStatusSelect");
+            var odometerInput = document.getElementById("tripOdometerInput");
+            var remarksInput = document.getElementById("tripRemarksInput");
+            var confirmBtn = document.getElementById("confirmTripStatusBtn");
+            var alertBox = document.getElementById("driverModalAlertBox");
+            var hintEl = document.getElementById("driverModalStatusHint");
+
+            if (odometerInput) {
+                var prefillOdo = alloc.endOdometerKm !== null && alloc.endOdometerKm !== undefined
+                    ? alloc.endOdometerKm
+                    : (alloc.startOdometerKm !== null && alloc.startOdometerKm !== undefined ? alloc.startOdometerKm : "");
+                odometerInput.value = prefillOdo === "" ? "" : String(prefillOdo);
+            }
+            if (remarksInput) remarksInput.value = "";
+
+            if (selectEl) {
+                selectEl.textContent = "";
+                if (allowedNext) {
+                    var opt = document.createElement("option");
+                    opt.value = allowedNext.code;
+                    opt.textContent = allowedNext.label + (
+                        allowedNext.code === "in_transit" ? " (Passenger/Cargo Onboard)"
+                        : allowedNext.code === "completed" ? " (Trip Concluded)"
+                        : " (Departing Hub)"
+                    );
+                    selectEl.appendChild(opt);
+                    selectEl.disabled = false;
+                } else {
+                    var lockedOpt = document.createElement("option");
+                    lockedOpt.value = "";
+                    lockedOpt.textContent = "Terminal State Reached (" + currentLabel + ")";
+                    selectEl.appendChild(lockedOpt);
+                    selectEl.disabled = true;
+                }
+            }
+
+            setText("nextStatusHelperText", getNextStatusDescription(allowedNext ? allowedNext.code : null));
+            if (odometerInput) odometerInput.disabled = !allowedNext;
+            if (remarksInput) remarksInput.disabled = !allowedNext;
+            if (confirmBtn) {
+                confirmBtn.disabled = !allowedNext;
+                confirmBtn.textContent = "Log Status Transition";
+            }
+
+            if (alertBox) {
+                if (!allowedNext) {
+                    alertBox.hidden = false;
+                    alertBox.className = "modal-alert-box info-locked";
+                    alertBox.textContent = "This unit manifest is marked " + currentLabel + ". Forward progression is closed to preserve audit integrity.";
+                } else {
+                    alertBox.hidden = true;
+                    alertBox.className = "modal-alert-box";
+                    alertBox.textContent = "";
+                }
+            }
+
+            if (hintEl) {
+                hintEl.textContent = allowedNext
+                    ? ("Next authorized transition: " + currentLabel + " \u2192 " + allowedNext.label)
+                    : ("Manifest locked (" + currentLabel + ")");
+            }
+
+            var historyList = document.getElementById("modalStatusHistoryList");
+            var history = Array.isArray(alloc.statusHistory) ? alloc.statusHistory : [];
+            setText("modalAuditCount", history.length + (history.length === 1 ? " Entry" : " Entries"));
+
+            if (historyList) {
+                historyList.textContent = "";
+                if (history.length === 0) {
+                    var emptyLi = document.createElement("li");
+                    emptyLi.className = "audit-history-item";
+                    emptyLi.textContent = "No status transition entries recorded yet.";
+                    historyList.appendChild(emptyLi);
+                } else {
+                    history.slice().reverse().forEach(function (entry) {
+                        var li = document.createElement("li");
+                        li.className = "audit-history-item";
+
+                        var topRow = document.createElement("div");
+                        topRow.className = "audit-history-top";
+                        var stSpan = document.createElement("span");
+                        stSpan.textContent = window.RoverFormat.formatLabel(entry.rawStatus || entry.status || "status_update");
+                        var tsSpan = document.createElement("span");
+                        tsSpan.className = "audit-history-meta";
+                        tsSpan.textContent = formatTimestampShort(entry.timestamp);
+                        topRow.appendChild(stSpan);
+                        topRow.appendChild(tsSpan);
+                        li.appendChild(topRow);
+
+                        var metaLine = document.createElement("div");
+                        metaLine.className = "audit-history-meta";
+                        var odoText = (entry.odometer !== null && entry.odometer !== undefined)
+                            ? (" \u2022 Odometer: " + Number(entry.odometer).toLocaleString() + " km")
+                            : "";
+                        metaLine.textContent = "Logged milestone" + odoText;
+                        li.appendChild(metaLine);
+
+                        if (entry.remarks) {
+                            var remLine = document.createElement("div");
+                            remLine.className = "audit-history-remarks";
+                            remLine.textContent = entry.remarks;
+                            li.appendChild(remLine);
+                        }
+
+                        historyList.appendChild(li);
+                    });
+                }
+            }
+
+            var modal = document.getElementById("driverTripUpdateModal");
+            if (modal) modal.classList.add("active");
+        }
+
+        function closeTripModal() {
+            var modal = document.getElementById("driverTripUpdateModal");
+            if (modal) modal.classList.remove("active");
+            activeModalAllocationId = null;
+        }
+
+        async function handleConfirmStatusUpdate() {
+            if (!activeModalAllocationId) return;
+            var selectEl = document.getElementById("nextTripStatusSelect");
+            var odometerInput = document.getElementById("tripOdometerInput");
+            var remarksInput = document.getElementById("tripRemarksInput");
+            var alertBox = document.getElementById("driverModalAlertBox");
+            var confirmBtn = document.getElementById("confirmTripStatusBtn");
+
+            var nextStatus = selectEl ? selectEl.value : "";
+            var odometerRaw = odometerInput ? odometerInput.value.trim() : "";
+            var remarksRaw = remarksInput ? remarksInput.value.trim() : "";
+
+            if (!nextStatus) return;
+
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = "Saving Milestone...";
+            }
+
+            try {
+                var currentAlloc = allocationsCache.find(function (a) { return a.allocationId === activeModalAllocationId; });
+                await window.RoverDB.advanceAllocationTripStatus({
+                    allocationId: activeModalAllocationId,
+                    nextStatus: nextStatus,
+                    odometerKm: odometerRaw === "" ? null : odometerRaw,
+                    remarks: remarksRaw
+                });
+                var labelUsed = currentAlloc ? currentAlloc.manifestTitle : "Unit";
+                closeTripModal();
+                await loadDriverTrips();
+                var releasedMsg = nextStatus === "completed" ? " Vehicle availability synced." : "";
+                showToast(labelUsed + " progressed to " + window.RoverFormat.formatLabel(nextStatus) + "." + releasedMsg, false);
+            } catch (err) {
+                if (alertBox) {
+                    alertBox.hidden = false;
+                    alertBox.className = "modal-alert-box";
+                    alertBox.textContent = window.RoverDB.sanitizeError(err, "Unable to update trip status.");
+                }
+            } finally {
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = "Log Status Transition";
+                }
+            }
+        }
+
+        function switchSidebarView(viewName) {
+            currentView = viewName;
+            document.querySelectorAll("#driverSidebarNav .nav-item").forEach(function (link) {
+                link.classList.toggle("active", link.getAttribute("data-view") === viewName);
+            });
+
+            var manifestsSection = document.getElementById("driverManifestsSection");
+            var incidentSection = document.getElementById("incidentPlaceholderSection");
+            var filterGroup = document.getElementById("driverStatusFilterGroup");
+
+            if (viewName === "incident") {
+                setText("driverPageTitle", "Report Damage / Incident");
+                setText("driverPageSubtitle", "Pre-trip defect logging and incident telemetry module (Scheduled for PB-016).");
+                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL / FORM PB-016");
+                if (manifestsSection) manifestsSection.hidden = true;
+                if (incidentSection) incidentSection.hidden = false;
+            } else if (viewName === "history") {
+                setText("driverPageTitle", "Completed Trip History");
+                setText("driverPageSubtitle", "Inspect concluded manifests, odometer logs, and signed-off status audit trails.");
+                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL / TRIP HISTORY");
+                setText("manifestTableHeading", "Concluded & Archived Dispatches");
+                if (manifestsSection) manifestsSection.hidden = false;
+                if (incidentSection) incidentSection.hidden = true;
+                if (filterGroup) filterGroup.style.display = "none";
+                renderAll();
+            } else {
+                setText("driverPageTitle", "Assigned Trip Manifests");
+                setText("driverPageSubtitle", "Review your rostered unit dispatches, inspect gate pass instructions, and log sequential trip-status milestones.");
+                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL / FORM PB-010");
+                setText("manifestTableHeading", "Active & Scheduled Dispatches");
+                if (manifestsSection) manifestsSection.hidden = false;
+                if (incidentSection) incidentSection.hidden = true;
+                if (filterGroup) filterGroup.style.display = "flex";
+                renderAll();
+            }
+        }
+
+        document.querySelectorAll("#driverSidebarNav .nav-item").forEach(function (link) {
+            link.addEventListener("click", function (e) {
+                e.preventDefault();
+                var view = link.getAttribute("data-view");
+                if (view) switchSidebarView(view);
+            });
+        });
+
+        var returnBtn = document.getElementById("returnToAssignedTripsBtn");
+        if (returnBtn) returnBtn.addEventListener("click", function () { switchSidebarView("assigned"); });
+
+        var searchInput = document.getElementById("driverTripSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", function (e) {
+                currentSearch = e.target.value || "";
+                renderAll();
+            });
+        }
+
+        document.querySelectorAll("#driverStatusFilterGroup .filter-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                document.querySelectorAll("#driverStatusFilterGroup .filter-btn").forEach(function (b) { b.classList.remove("active"); });
+                btn.classList.add("active");
+                currentFilter = btn.getAttribute("data-filter") || "all";
+                renderAll();
+            });
+        });
+
+        var refreshBtn = document.getElementById("refreshDriverManifestsBtn");
+        if (refreshBtn) {
+            refreshBtn.addEventListener("click", async function () {
+                await loadDriverTrips();
+                showToast("Driver manifests synced with live database.");
+            });
+        }
+
+        var quickUpdateBtn = document.getElementById("quickUpdateActiveBtn");
+        if (quickUpdateBtn) {
+            quickUpdateBtn.addEventListener("click", function () {
+                var liveTrip = allocationsCache.find(function (t) {
+                    var st = normalizeTripStage(t.unitStatusCode);
+                    return st === 2 || st === 1;
+                }) || allocationsCache.find(function (t) { return normalizeTripStage(t.unitStatusCode) === 0; });
+                if (liveTrip) openTripModal(liveTrip.allocationId);
+            });
+        }
+
+        var closeBtn = document.getElementById("closeDriverTripModalBtn");
+        var cancelBtn = document.getElementById("cancelDriverTripModalBtn");
+        var confirmBtn = document.getElementById("confirmTripStatusBtn");
+        var modalOverlay = document.getElementById("driverTripUpdateModal");
+
+        if (closeBtn) closeBtn.addEventListener("click", closeTripModal);
+        if (cancelBtn) cancelBtn.addEventListener("click", closeTripModal);
+        if (confirmBtn) confirmBtn.addEventListener("click", handleConfirmStatusUpdate);
+        if (modalOverlay) {
+            modalOverlay.addEventListener("click", function (e) {
+                if (e.target === modalOverlay) closeTripModal();
+            });
+        }
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && modalOverlay && modalOverlay.classList.contains("active")) {
+                closeTripModal();
             }
         });
-    }
-});
+
+        updateDriverClock();
+        window.setInterval(updateDriverClock, 30000);
+        await loadDriverTrips();
+    });
+})();

@@ -1,217 +1,306 @@
 /**
  * ROVER FLEET SYSTEMS - RESERVATION DETAILS CONTROLLER (js/reservation-details.js)
- * Form PB-006: Client Reservation Ticket Inspection & Cancellation Workflow
+ * Form PB-006: Multi-Unit Manifest Inspection & Cancellation Workflow
  * Scoped Multi-Page Architecture (MPA)
- * Compatible with local file:// protocol
  */
 
-document.addEventListener("DOMContentLoaded", () => {
-    // 1. Session Verification
-    const activeUser = ROVER_AUTH.requireRole(["Client", "Admin"]);
-    if (!activeUser) return;
+document.addEventListener("DOMContentLoaded", async function () {
+    var sessionCtx = await window.RoverDB.requireAuth(["client", "admin"]);
+    if (!sessionCtx) return;
 
-    // 2. Data Retrieval
-    const urlParams = new URLSearchParams(window.location.search);
-    let requestedId = urlParams.get("id");
+    var fmt = window.RoverFormat || {
+        formatLabel: function (v) { return String(v || ""); },
+        formatCurrencyPhp: function (v) { return "\u20B1" + Number(v || 0).toFixed(2); }
+    };
+
+    function formatPHP(amount) {
+        return fmt.formatCurrencyPhp(amount);
+    }
+
+    function clearElement(el) {
+        if (!el) return;
+        while (el.firstChild) {
+            el.removeChild(el.firstChild);
+        }
+    }
+
+    function notify(msg, tone) {
+        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {
+            window.ROVER_UI.showToast(msg, tone || "info");
+        }
+    }
+
+    function makeStatusPill(statusCode) {
+        var code = String(statusCode || "submitted").toLowerCase();
+        var span = document.createElement("span");
+        span.className = "rover-pill";
+        if (code === "cancelled" || code === "needs_correction") span.classList.add("rover-pill-crimson");
+        else if (code === "completed") span.classList.add("rover-pill-neutral");
+        else if (code === "en_route" || code === "in_transit") span.classList.add("rover-pill-blue");
+        else if (code === "confirmed" || code === "driver_assigned") span.classList.add("rover-pill-green");
+        else span.classList.add("rover-pill-amber");
+        span.textContent = fmt.formatLabel(code);
+        return span;
+    }
+
+    var urlParams = new URLSearchParams(window.location.search);
+    var requestedId = urlParams.get("id");
     if (!requestedId && window.location.hash) {
         requestedId = window.location.hash.replace(/^#/, "");
     }
-    if (!requestedId) requestedId = "RQ-1042";
 
-    const normalizedId = requestedId.startsWith("#") ? requestedId : "#" + requestedId;
-    const plainId = requestedId.replace(/^#/, "");
-
-    const db = ROVER_DB.get();
-    let currentReservation = (db.reservations || []).find(r => 
-        r.id === requestedId || 
-        r.id === normalizedId || 
-        (r.id && r.id.replace(/^#/, "") === plainId)
-    );
-
-    // If reservation is missing, generate default fallback record matching RQ-1042
-    if (!currentReservation) {
-        currentReservation = {
-            id: normalizedId,
-            client: activeUser.name || "Apex Logistics Global Inc.",
-            route: "Makati CBD to Clark Logistics Hub",
-            schedule: "Oct 28, 2026 • 06:30 AM",
-            start: "Oct 28, 2026 • 06:30 AM",
-            return: "Oct 28, 2026 • 06:00 PM",
-            pickup: "Makati CBD (Ayala Tower 1)",
-            destination: "Clark Logistics Hub Terminal 2",
-            vehicleType: "Toyota HiAce Commuter (14 Seats)",
-            units: 1,
-            estimatedPax: 14,
-            costCenter: "APX-LOG-OPS-2026",
-            status: "Pending Review",
-            notes: "Executive partner and passenger logistics corridor transfer.",
-            totalFee: "PHP 12,450.00"
-        };
-        // Persist default record to db
-        db.reservations = db.reservations || [];
-        db.reservations.unshift(currentReservation);
-        ROVER_DB.save(db);
-    }
-
-    // 2b. Configure dynamic back link based on referrer or query param
-    const backLink = document.getElementById("backToRequestsLink");
+    var backLink = document.getElementById("backToRequestsLink");
     if (backLink) {
-        const returnTo = urlParams.get("from");
+        var returnTo = urlParams.get("from");
         if (returnTo === "active-bookings" || (document.referrer && document.referrer.includes("active-bookings.html"))) {
             backLink.href = "active-bookings.html";
-            backLink.innerHTML = "&larr; Back to Active Bookings";
+            backLink.textContent = "\u2190 Back to Active Bookings";
         } else if (returnTo === "client" || (document.referrer && document.referrer.includes("client.html"))) {
             backLink.href = "client.html";
-            backLink.innerHTML = "&larr; Back to Dashboard";
+            backLink.textContent = "\u2190 Back to Dashboard";
         }
     }
 
-    // 3. Render Manifest State
-    renderManifest(currentReservation);
+    var currentReservation = null;
+    try {
+        if (requestedId) {
+            currentReservation = await window.RoverDB.getReservationById(requestedId);
+        } else {
+            var all = await window.RoverDB.getReservations();
+            currentReservation = all[0] || null;
+        }
+    } catch (err) {
+        notify(window.RoverDB.sanitizeError(err, "Unable to fetch reservation manifest."), "error");
+    }
+
+    if (!currentReservation) {
+        notify("Requested reservation manifest was not found or is outside your access scope.", "error");
+        return;
+    }
 
     function renderManifest(res) {
-        const ticketId = res.id.startsWith("#") ? res.id : "#" + res.id;
+        var manifestTicketIdTag = document.getElementById("manifestTicketIdTag");
+        var breadcrumbTicketId = document.getElementById("breadcrumbTicketId");
+        var cancelModalSubtitle = document.getElementById("cancelModalSubtitleTicketId");
+        var cancelSummaryTicketId = document.getElementById("cancelSummaryTicketId");
 
-        // Populate Ticket IDs
-        const manifestTicketIdTag = document.getElementById("manifestTicketIdTag");
-        const breadcrumbTicketId = document.getElementById("breadcrumbTicketId");
-        const cancelModalSubtitle = document.getElementById("cancelModalSubtitleTicketId");
-        const cancelSummaryTicketId = document.getElementById("cancelSummaryTicketId");
+        if (manifestTicketIdTag) manifestTicketIdTag.textContent = res.displayId;
+        if (breadcrumbTicketId) breadcrumbTicketId.textContent = res.displayId;
+        if (cancelModalSubtitle) cancelModalSubtitle.textContent = "FORM PB-006 \u2022 MANIFEST TICKET " + res.displayId;
+        if (cancelSummaryTicketId) cancelSummaryTicketId.textContent = res.displayId;
 
-        if (manifestTicketIdTag) manifestTicketIdTag.innerText = ticketId;
-        if (breadcrumbTicketId) breadcrumbTicketId.innerText = ticketId;
-        if (cancelModalSubtitle) cancelModalSubtitle.innerText = `FORM PB-006 • MANIFEST TICKET ${ticketId}`;
-        if (cancelSummaryTicketId) cancelSummaryTicketId.innerText = ticketId;
+        var pickupLocEl = document.getElementById("manifestPickupLoc");
+        var destLocEl = document.getElementById("manifestDestLoc");
+        var pickupDateEl = document.getElementById("manifestPickupDate");
+        var returnDateEl = document.getElementById("manifestReturnDate");
+        var corridorBadgeEl = document.getElementById("manifestCorridorDistance");
 
-        // Populate Locations & Dates
-        const pickupLocEl = document.getElementById("manifestPickupLoc");
-        const destLocEl = document.getElementById("manifestDestLoc");
-        const pickupDateEl = document.getElementById("manifestPickupDate");
-        const returnDateEl = document.getElementById("manifestReturnDate");
+        if (pickupLocEl) pickupLocEl.textContent = res.origin;
+        if (destLocEl) destLocEl.textContent = res.destination;
+        if (pickupDateEl) pickupDateEl.textContent = res.start;
+        if (returnDateEl) returnDateEl.textContent = res.return;
+        if (corridorBadgeEl) corridorBadgeEl.textContent = res.billableDays + " Day Charter \u2022 " + res.assignmentProgressText;
 
-        if (pickupLocEl) pickupLocEl.innerText = res.pickup || "Makati CBD (Ayala Tower 1)";
-        if (destLocEl) destLocEl.innerText = res.destination || "Clark Logistics Hub Terminal 2";
-        if (pickupDateEl) pickupDateEl.innerText = res.schedule || res.start || "Oct 28, 2026 • 06:30 AM";
-        if (returnDateEl) returnDateEl.innerText = res.return || "Oct 28, 2026 • 06:00 PM";
+        var vehicleTypeEl = document.getElementById("manifestVehicleType");
+        var paxBadgeEl = document.getElementById("manifestPaxBadge");
+        var unitBadgeEl = document.getElementById("manifestUnitCountBadge");
 
-        // Vehicle & Pax
-        const vehicleTypeEl = document.getElementById("manifestVehicleType");
-        const paxBadgeEl = document.getElementById("manifestPaxBadge");
-        const unitBadgeEl = document.getElementById("manifestUnitCountBadge");
+        if (vehicleTypeEl) vehicleTypeEl.textContent = res.unitSummary;
+        if (paxBadgeEl) paxBadgeEl.textContent = (res.estimatedPax || 14) + " PAX MAX";
+        if (unitBadgeEl) unitBadgeEl.textContent = res.unitCount + (res.unitCount === 1 ? " Unit Requested" : " Units Requested");
 
-        if (vehicleTypeEl) vehicleTypeEl.innerText = res.vehicleType || "Toyota HiAce Commuter (14 Seats)";
-        if (paxBadgeEl) paxBadgeEl.innerText = `${res.estimatedPax || (res.units ? res.units * 14 : 14)} PAX MAX`;
-        if (unitBadgeEl) unitBadgeEl.innerText = `Manifest Unit 1 of ${res.units || 1}`;
+        // Render Multi-Unit Slots inside #manifestAllocationsList
+        var allocListEl = document.getElementById("manifestAllocationsList");
+        if (allocListEl) {
+            clearElement(allocListEl);
+            var allocs = Array.isArray(res.allocations) ? res.allocations : [];
+            if (allocs.length === 0) {
+                var emptySlot = document.createElement("div");
+                emptySlot.className = "allocation-slot-status";
+                emptySlot.textContent = "Unit allocation slots are pending initialization.";
+                allocListEl.appendChild(emptySlot);
+            } else {
+                allocs.forEach(function (alloc) {
+                    var card = document.createElement("div");
+                    card.className = "allocation-slot-card";
 
-        // Cost Center & Total Fee
-        const costCenterEl = document.getElementById("manifestCostCenter");
-        const totalFeeEl = document.getElementById("manifestTotalFee");
-        const savingsEl = document.getElementById("cancelEstimatedSavings");
+                    var head = document.createElement("div");
+                    head.className = "allocation-slot-header";
+                    var title = document.createElement("span");
+                    title.className = "allocation-slot-title";
+                    title.textContent = alloc.slotLabel + " \u2022 " + alloc.requestedModel;
+                    head.appendChild(title);
+                    head.appendChild(makeStatusPill(alloc.unitStatusCode));
+                    card.appendChild(head);
 
-        if (costCenterEl) costCenterEl.innerText = res.costCenter || "APX-LOG-OPS-2026";
-        if (totalFeeEl) totalFeeEl.innerText = res.totalFee || "PHP 12,450.00";
-        if (savingsEl) savingsEl.innerText = "PHP 10,582.50";
+                    var grid = document.createElement("div");
+                    grid.className = "allocation-slot-grid";
 
-        // Status Badge & Action Controls
-        const statusBadgeEl = document.getElementById("manifestStatusBadge");
-        const openCancelModalBtn = document.getElementById("openCancelModalBtn");
-        const allocationBoxEl = document.getElementById("allocationStatusBox");
+                    var vDiv = document.createElement("div");
+                    var vLbl = document.createElement("div");
+                    vLbl.className = "detail-label";
+                    vLbl.textContent = "Assigned Fleet Asset";
+                    var vVal = document.createElement("div");
+                    vVal.style.cssText = "font-size: 0.875rem; font-weight: 600; color: #1E293B; margin-top: 2px;";
+                    vVal.textContent = alloc.vehicle
+                        ? (alloc.vehicle.id + " \u2022 " + alloc.vehicle.model + " (" + alloc.vehicle.plate_number + ")")
+                        : "Pending Vehicle Assignment";
+                    vDiv.appendChild(vLbl);
+                    vDiv.appendChild(vVal);
 
-        const isCancelled = res.status === "Cancelled";
-        const isConfirmed = res.status === "Confirmed";
+                    var dDiv = document.createElement("div");
+                    var dLbl = document.createElement("div");
+                    dLbl.className = "detail-label";
+                    dLbl.textContent = "Assigned Shift Driver";
+                    var dVal = document.createElement("div");
+                    dVal.style.cssText = "font-size: 0.875rem; font-weight: 600; color: #1E293B; margin-top: 2px;";
+                    dVal.textContent = alloc.driverName
+                        ? (alloc.driverName + (alloc.driverLicense ? " (Lic: " + alloc.driverLicense + ")" : ""))
+                        : "Pending Driver Assignment";
+                    dDiv.appendChild(dLbl);
+                    dDiv.appendChild(dVal);
+
+                    grid.appendChild(vDiv);
+                    grid.appendChild(dDiv);
+                    card.appendChild(grid);
+                    allocListEl.appendChild(card);
+                });
+            }
+        }
+
+        var costCenterEl = document.getElementById("manifestCostCenter");
+        var totalFeeEl = document.getElementById("manifestTotalFee");
+        var savingsEl = document.getElementById("cancelEstimatedSavings");
+        var billingTagEl = document.getElementById("manifestBillingTag");
+        var lineBaseEl = document.getElementById("manifestLineBase");
+        var lineTollsEl = document.getElementById("manifestLineTolls");
+        var lineStagingEl = document.getElementById("manifestLineStaging");
+        var totalLabelEl = document.getElementById("manifestTotalLabel");
+        var paymentTermsEl = document.getElementById("manifestPaymentTerms");
+
+        if (costCenterEl) costCenterEl.textContent = (res.clientProfile && res.clientProfile.company_name) || "Corporate Billing Account";
+
+        var inv = res.invoice;
+        if (inv) {
+            var baseVal = Number(inv.base_rate_php || 0);
+            var surchargesVal = Number(inv.excess_mileage_php || 0) + Number(inv.toll_fees_php || 0) + Number(inv.overtime_surcharge_php || 0);
+            var taxNetVal = Number(inv.vat_php || 0) - Number(inv.discount_php || 0);
+            var netTotalVal = Number(inv.net_total_php || 0);
+
+            if (lineBaseEl) lineBaseEl.textContent = formatPHP(baseVal);
+            if (lineTollsEl) lineTollsEl.textContent = formatPHP(surchargesVal);
+            if (lineStagingEl) lineStagingEl.textContent = (taxNetVal >= 0 ? "+" : "") + formatPHP(taxNetVal) + " (12% VAT / Disc)";
+            if (totalFeeEl) totalFeeEl.textContent = formatPHP(netTotalVal);
+            if (savingsEl) savingsEl.textContent = formatPHP(netTotalVal * 0.85);
+
+            var invStatus = String(inv.billing_status || "").toLowerCase();
+            var invStatusLabel = fmt.formatLabel(invStatus);
+            if (invStatus === "confirmed_released") {
+                if (billingTagEl) {
+                    billingTagEl.textContent = "OFFICIAL INVOICE RELEASED (" + inv.displayId + ")";
+                    billingTagEl.style.background = "#ECFDF5";
+                    billingTagEl.style.color = "#047857";
+                }
+                if (totalLabelEl) totalLabelEl.textContent = "Final Audited Invoice Total (" + inv.displayId + ")";
+                if (paymentTermsEl) paymentTermsEl.textContent = "Released & Audited \u2022 Corporate Net-30";
+            } else {
+                if (billingTagEl) {
+                    billingTagEl.textContent = invStatusLabel.toUpperCase() + " (" + inv.displayId + ")";
+                    billingTagEl.style.background = "#FFFBEB";
+                    billingTagEl.style.color = "#B45309";
+                }
+                if (totalLabelEl) totalLabelEl.textContent = "Computed Invoice Amount (" + invStatusLabel + ")";
+            }
+        } else {
+            var estRate = Number(res.estimatedBaseRatePhp || 5500);
+            if (lineBaseEl) lineBaseEl.textContent = formatPHP(estRate);
+            if (lineTollsEl) lineTollsEl.textContent = formatPHP(0);
+            if (lineStagingEl) lineStagingEl.textContent = "+" + formatPHP(estRate * 0.12) + " (Est. 12% VAT)";
+            if (totalFeeEl) totalFeeEl.textContent = formatPHP(estRate * 1.12);
+            if (savingsEl) savingsEl.textContent = formatPHP(estRate * 1.12 * 0.85);
+        }
+
+        var statusBadgeEl = document.getElementById("manifestStatusBadge");
+        var openCancelModalBtn = document.getElementById("openCancelModalBtn");
+        var allocationBoxEl = document.getElementById("allocationStatusBox");
+        var code = res.statusCode;
+        var label = fmt.formatLabel(code);
 
         if (statusBadgeEl) {
-            if (isCancelled) {
-                statusBadgeEl.className = "status-pill status-cancelled";
-                statusBadgeEl.style.background = "#FFEBEE";
-                statusBadgeEl.style.color = "#C62828";
-                statusBadgeEl.style.border = "1px solid #FFCDD2";
-                statusBadgeEl.innerHTML = "✕ Cancelled";
-            } else if (isConfirmed) {
-                statusBadgeEl.className = "status-pill status-confirmed";
-                statusBadgeEl.style.background = "#E8F5E9";
-                statusBadgeEl.style.color = "#2E7D32";
-                statusBadgeEl.style.border = "1px solid #C8E6C9";
-                statusBadgeEl.innerHTML = "✓ Confirmed";
-            } else {
-                statusBadgeEl.className = "status-pill status-pending";
-                statusBadgeEl.style.background = "#FFF3E0";
-                statusBadgeEl.style.color = "#E65100";
-                statusBadgeEl.style.border = "1px solid #FFE0B2";
-                statusBadgeEl.innerHTML = "• Pending Review";
-            }
+            statusBadgeEl.className = "rover-pill";
+            if (code === "cancelled" || code === "needs_correction") statusBadgeEl.classList.add("rover-pill-crimson");
+            else if (code === "completed") statusBadgeEl.classList.add("rover-pill-neutral");
+            else if (code === "in_transit" || code === "en_route") statusBadgeEl.classList.add("rover-pill-blue");
+            else if (code === "confirmed" || code === "driver_assigned") statusBadgeEl.classList.add("rover-pill-green");
+            else statusBadgeEl.classList.add("rover-pill-amber");
+            statusBadgeEl.textContent = label;
         }
 
         if (openCancelModalBtn) {
-            if (isCancelled) {
+            var isAdmin = sessionCtx.profile.role === "admin";
+            var canCancel = isAdmin
+                ? (code !== "cancelled" && code !== "completed" && code !== "in_transit" && code !== "en_route")
+                : (code === "submitted" || code === "needs_correction");
+
+            if (!canCancel) {
                 openCancelModalBtn.disabled = true;
-                openCancelModalBtn.style.opacity = "0.5";
-                openCancelModalBtn.style.cursor = "not-allowed";
-                openCancelModalBtn.style.background = "#EEEEEE";
-                openCancelModalBtn.style.color = "#9E9E9E";
-                openCancelModalBtn.style.borderColor = "#E0E0E0";
-                openCancelModalBtn.innerHTML = `✕ Reservation Cancelled`;
+                openCancelModalBtn.textContent = code === "cancelled"
+                    ? "Reservation Cancelled"
+                    : code === "completed"
+                        ? "Trip Completed"
+                        : "Cancellation Locked";
             } else {
                 openCancelModalBtn.disabled = false;
-                openCancelModalBtn.style.opacity = "1";
-                openCancelModalBtn.style.cursor = "pointer";
-                openCancelModalBtn.style.background = "#FFEBEE";
-                openCancelModalBtn.style.color = "#D32F2F";
-                openCancelModalBtn.style.borderColor = "#FFCDD2";
-                openCancelModalBtn.innerHTML = `
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-                    Cancel Reservation
-                `;
+                openCancelModalBtn.textContent = "Cancel Reservation";
             }
         }
 
-        // Allocation Box State Mutation
         if (allocationBoxEl) {
-            if (isCancelled) {
-                const cancelTimeStr = res.cancelledAt ? new Date(res.cancelledAt).toLocaleString() : "Recent notice";
-                const safeReason = escapeHTML(res.cancellationReason || "Client Schedule Change");
-                const safeNotes = res.cancellationNotes ? escapeHTML(res.cancellationNotes) : "";
-                allocationBoxEl.style.background = "#FFEBEE";
-                allocationBoxEl.style.borderColor = "#FFCDD2";
-                allocationBoxEl.innerHTML = `
-                    <span style="color: #D32F2F; font-size: 16px; margin-top: 1px;">✕</span>
-                    <div style="font-size: 12.5px; color: #B71C1C; line-height: 1.5;">
-                        <strong>Reservation Cancelled by Client.</strong> Reason: <em>${safeReason}</em>.<br>
-                        This ticket manifest was officially cancelled on ${cancelTimeStr}. Reserved fleet units have been returned to active dispatch inventory.
-                        ${safeNotes ? `<br><span style="color: #424242;"><strong>Justification:</strong> ${safeNotes}</span>` : ""}
-                    </div>
-                `;
-            } else if (isConfirmed) {
-                allocationBoxEl.style.background = "#E8F5E9";
-                allocationBoxEl.style.borderColor = "#A5D6A7";
-                allocationBoxEl.innerHTML = `
-                    <span style="color: #2E7D32; font-size: 16px; margin-top: 1px;">✓</span>
-                    <div style="font-size: 12.5px; color: #1B5E20; line-height: 1.5;">
-                        <strong>Vehicle &amp; Driver Dispatched.</strong> Assigned fleet unit has been staged and driver clearance verified for scheduled corridor transit.
-                    </div>
-                `;
+            clearElement(allocationBoxEl);
+            var bodyDiv = document.createElement("div");
+            bodyDiv.style.cssText = "font-size: 0.8125rem; line-height: 1.5;";
+
+            if (code === "cancelled") {
+                allocationBoxEl.style.background = "#FEF2F2";
+                allocationBoxEl.style.borderColor = "#FECACA";
+                bodyDiv.style.color = "#B91C1C";
+                var strongTitle = document.createElement("strong");
+                strongTitle.textContent = "Reservation Cancelled. ";
+                bodyDiv.appendChild(strongTitle);
+                bodyDiv.appendChild(document.createTextNode("Reason: " + (res.cancellationReason || "Client Schedule Change") + ". Reserved fleet assets have been released."));
+            } else if (["completed", "in_transit", "en_route", "confirmed", "driver_assigned"].indexOf(code) !== -1) {
+                allocationBoxEl.style.background = "#ECFDF5";
+                allocationBoxEl.style.borderColor = "#A7F3D0";
+                bodyDiv.style.color = "#047857";
+                var strongOk = document.createElement("strong");
+                strongOk.textContent = code === "completed" ? "Trip Completed & Logged. " : "Fleet & Duty Pilot Allocation Active. ";
+                bodyDiv.appendChild(strongOk);
+                bodyDiv.appendChild(document.createTextNode(res.unitSummary + " (" + res.assignmentProgressText + ")."));
             } else {
-                allocationBoxEl.style.background = "#FFF8E1";
-                allocationBoxEl.style.borderColor = "#FFE082";
-                allocationBoxEl.innerHTML = `
-                    <span style="color: #F57F17; font-size: 16px; margin-top: 1px;">⏱</span>
-                    <div style="font-size: 12.5px; color: #7F5800; line-height: 1.5;">
-                        <strong>Vehicle &amp; Driver Allocation Pending.</strong> Operations Manager is currently validating unit availability and driver shift clearance at Manila Hub.
-                    </div>
-                `;
+                allocationBoxEl.style.background = "#FFFBEB";
+                allocationBoxEl.style.borderColor = "#FDE68A";
+                bodyDiv.style.color = "#78350F";
+                var strongWait = document.createElement("strong");
+                strongWait.textContent = code === "needs_correction" ? "Revision Requested by Operations. " : "Allocation in Progress. ";
+                bodyDiv.appendChild(strongWait);
+                bodyDiv.appendChild(document.createTextNode(res.notes || "Operations Manager is validating unit availability and shift clearance."));
             }
+
+            allocationBoxEl.appendChild(bodyDiv);
         }
     }
 
-    // 4. Modal Interactions & Cancellation Workflow
-    const cancelModal = document.getElementById("cancelModalOverlay");
-    const openCancelModalBtn = document.getElementById("openCancelModalBtn");
-    const closeModalCrossBtn = document.getElementById("closeModalCrossBtn");
-    const keepReservationBtn = document.getElementById("keepReservationBtn");
-    const cancelForm = document.getElementById("cancelReservationForm");
+    renderManifest(currentReservation);
+
+    var cancelModal = document.getElementById("cancelModalOverlay");
+    var openCancelModalBtn = document.getElementById("openCancelModalBtn");
+    var closeModalCrossBtn = document.getElementById("closeModalCrossBtn");
+    var keepReservationBtn = document.getElementById("keepReservationBtn");
+    var cancelForm = document.getElementById("cancelReservationForm");
+    var cancelSubmitBtn = document.getElementById("confirmCancellationSubmitBtn");
 
     function openModal() {
-        if (currentReservation.status === "Cancelled") return;
+        if (openCancelModalBtn && openCancelModalBtn.disabled) return;
         if (cancelModal) cancelModal.style.display = "flex";
     }
 
@@ -222,75 +311,56 @@ document.addEventListener("DOMContentLoaded", () => {
     if (openCancelModalBtn) openCancelModalBtn.addEventListener("click", openModal);
     if (closeModalCrossBtn) closeModalCrossBtn.addEventListener("click", closeModal);
     if (keepReservationBtn) keepReservationBtn.addEventListener("click", closeModal);
-
-    // Close on overlay backdrop click
     if (cancelModal) {
-        cancelModal.addEventListener("click", (e) => {
+        cancelModal.addEventListener("click", function (e) {
             if (e.target === cancelModal) closeModal();
         });
     }
 
-    // Handle Form Submission
     if (cancelForm) {
-        cancelForm.addEventListener("submit", (e) => {
+        cancelForm.addEventListener("submit", async function (e) {
             e.preventDefault();
+            var reasonSelect = document.getElementById("cancelReasonSelect");
+            var notesTextarea = document.getElementById("cancelNotesTextarea");
+            var selectedReason = reasonSelect ? reasonSelect.value : "Client Schedule Change";
+            var enteredNotes = notesTextarea ? notesTextarea.value.trim() : "";
+            var fullReason = enteredNotes ? (selectedReason + " - " + enteredNotes) : selectedReason;
 
-            const reasonSelect = document.getElementById("cancelReasonSelect");
-            const notesTextarea = document.getElementById("cancelNotesTextarea");
-
-            const selectedReason = reasonSelect ? reasonSelect.value : "Client Schedule Change";
-            const enteredNotes = notesTextarea ? notesTextarea.value.trim() : "";
-
-            // Mutate Database
-            const database = ROVER_DB.get();
-            const target = (database.reservations || []).find(r => r.id === currentReservation.id);
-            const feeWarningDisclosure = "15% standby surcharge disclosure acknowledged per MSA Section 4.2";
-            if (target) {
-                target.status = "Cancelled";
-                target.cancellationReason = selectedReason;
-                target.cancellationNotes = enteredNotes;
-                target.feeWarningDisclosure = feeWarningDisclosure;
-                target.cancelledAt = new Date().toISOString();
-                currentReservation = target;
-                ROVER_DB.save(database);
-            } else {
-                currentReservation.status = "Cancelled";
-                currentReservation.cancellationReason = selectedReason;
-                currentReservation.cancellationNotes = enteredNotes;
-                currentReservation.feeWarningDisclosure = feeWarningDisclosure;
-                currentReservation.cancelledAt = new Date().toISOString();
-                database.reservations = database.reservations || [];
-                database.reservations.unshift(currentReservation);
-                ROVER_DB.save(database);
+            if (cancelSubmitBtn) {
+                cancelSubmitBtn.disabled = true;
+                cancelSubmitBtn.textContent = "Cancelling...";
             }
 
-            closeModal();
-            renderManifest(currentReservation);
+            try {
+                currentReservation = await window.RoverDB.cancelReservation(currentReservation.id, fullReason);
+                closeModal();
+                renderManifest(currentReservation);
 
-            // Display Success Notification Banner
-            const banner = document.getElementById("manifestNotificationBanner");
-            const bannerText = document.getElementById("manifestNotificationText");
-            if (banner) {
-                if (bannerText) bannerText.innerText = `Reservation ${currentReservation.id} was successfully cancelled. Manifest status and audit trail updated.`;
-                banner.style.display = "flex";
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                var banner = document.getElementById("manifestNotificationBanner");
+                var bannerText = document.getElementById("manifestNotificationText");
+                if (banner) {
+                    if (bannerText) {
+                        bannerText.textContent = "Reservation " + currentReservation.displayId + " was cancelled. Manifest status and fleet inventory updated.";
+                    }
+                    banner.style.display = "flex";
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+                notify("Reservation " + currentReservation.displayId + " cancelled.", "info");
+            } catch (err) {
+                notify(window.RoverDB.sanitizeError(err, "Unable to cancel reservation."), "error");
+            } finally {
+                if (cancelSubmitBtn) {
+                    cancelSubmitBtn.disabled = false;
+                    cancelSubmitBtn.textContent = "Confirm Cancellation";
+                }
             }
         });
     }
 
-    // 5. Print Manifest
-    const printBtn = document.getElementById("printManifestBtn");
+    var printBtn = document.getElementById("printManifestBtn");
     if (printBtn) {
-        printBtn.addEventListener("click", () => {
+        printBtn.addEventListener("click", function () {
             window.print();
-        });
-    }
-
-    // 6. Logout Binding
-    const logoutBtn = document.getElementById("clientLogoutBtn");
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", () => {
-            ROVER_AUTH.logout();
         });
     }
 });

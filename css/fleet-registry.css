@@ -22,16 +22,17 @@
 }
 
 .fleet-registry-view .dashboard-header h1 {
-    color: #212121;
+    color: #1E293B;
     margin: 0;
-    font-size: 1.5rem;
-    font-weight: 700;
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.25;
 }
 
 .fleet-registry-view .dashboard-header .subtext {
     margin-top: 0.25rem;
-    color: #757575;
-    font-size: 0.875rem;
+    color: #64748B;
+    font-size: 0.8125rem;
 }
 
 .fleet-registry-view .metrics-grid {
@@ -54,19 +55,21 @@
 
 .fleet-registry-view .metric-label {
     font-size: 0.75rem;
-    color: #757575;
-    font-weight: 700;
+    color: #64748B;
+    font-weight: 600;
     margin-bottom: 0.5rem;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
 }
 
 .fleet-registry-view .metric-num {
-    font-size: 32px;
+    font-size: 1.5rem;
     font-weight: 700;
-    color: #212121;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #1E293B;
     margin-bottom: 0.5rem;
-    line-height: 1.1;
+    line-height: 1.2;
 }
 
 .fleet-registry-view .metric-meta {
@@ -87,20 +90,22 @@
 
 .fleet-registry-view .table-toolbar {
     padding: 16px 24px;
-    border-bottom: 1px solid #EAEAEA;
+    border-bottom: 1px solid #E2E8F0;
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 16px;
-    background: #FAFAFA;
+    gap: 8px;
+    background: #F8FAFC;
 }
 
 .fleet-registry-view .table-search-input {
-    padding: 8px 12px;
-    border: 1px solid #E0E0E0;
-    border-radius: 4px;
-    font-size: 13px;
+    height: var(--control-height, 38px);
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    line-height: 1.25;
     width: 280px;
     outline: none;
     font-family: inherit;
@@ -120,25 +125,27 @@
 
 .fleet-registry-view .filter-btn {
     background: #FFFFFF;
-    border: 1px solid #E0E0E0;
-    padding: 6px 12px;
-    border-radius: 4px;
-    font-size: 12px;
+    border: 1px solid #CBD5E1;
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    line-height: 1.25;
     font-weight: 600;
-    color: #616161;
+    color: #1E293B;
     cursor: pointer;
     transition: all 0.2s;
 }
 
 .fleet-registry-view .filter-btn:hover {
-    border-color: #BDBDBD;
-    color: #212121;
+    border-color: #94A3B8;
+    color: #0F172A;
 }
 
 .fleet-registry-view .filter-btn.active {
-    background: #212121;
+    background: #2C1E1E;
     color: #FFFFFF;
-    border-color: #212121;
+    border-color: #2C1E1E;
 }
 
 .fleet-registry-view .data-table {
@@ -148,21 +155,24 @@
 }
 
 .fleet-registry-view .data-table th {
-    background: #FAFAFA;
+    background: #F8FAFC;
     padding: 12px 20px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #757575;
-    letter-spacing: 0.05em;
-    border-bottom: 1px solid #EAEAEA;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #64748B;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid #E2E8F0;
     white-space: nowrap;
 }
 
 .fleet-registry-view .data-table td {
     padding: 14px 20px;
-    border-bottom: 1px solid #F5F5F5;
-    font-size: 13px;
-    color: #424242;
+    border-bottom: 1px solid #E2E8F0;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.45;
+    color: #1E293B;
     vertical-align: middle;
 }
 

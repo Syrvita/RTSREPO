@@ -3,10 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Corporate Account Registration</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/register.css">
 </head>
@@ -18,8 +16,8 @@
             ROVER <span style="font-size: 1rem; color: #9E9E9E; font-weight: 400;">|</span> <span style="font-size: 0.875rem; font-weight: 700; color: #424242;">ENTERPRISE GATEWAY</span>
         </div>
         <div style="display: flex; gap: 1.5rem; font-size: 0.875rem; font-weight: 600;">
-            <a href="javascript:void(0)" style="color: #424242; text-decoration: none;">Client Support</a>
-            <a href="javascript:void(0)" style="color: #424242; text-decoration: none;">KYC Guide</a>
+            <a href="#" style="color: #424242; text-decoration: none;">Client Support</a>
+            <a href="#" style="color: #424242; text-decoration: none;">KYC Guide</a>
         </div>
     </header>
 
@@ -33,8 +31,9 @@
             </div>
             <div style="text-align: right; background: #FAFAFA; padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid #E0E0E0;">
                 <div style="font-size: 0.75rem; font-weight: 700; color: #424242; margin-bottom: 0.25rem;">FORM CODE PB-001 (Rev. 2025)</div>
-                <div style="font-size: 0.75rem; color: #2E7D32; font-weight: 600; display: flex; align-items: center; gap: 0.25rem; justify-content: flex-end;">
-                    <span style="color: #4CAF50;">&#10004;</span> SEC Compliance Ready
+                <div style="font-size: 0.75rem; color: #166534; font-weight: 600; display: flex; align-items: center; gap: 0.375rem; justify-content: flex-end;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    SEC Compliance Ready
                 </div>
             </div>
         </div>
@@ -52,40 +51,48 @@
             <h2 style="font-size: 1.125rem; margin-bottom: 1rem; color: #212121;">1. Corporate Details</h2>
             <div class="form-grid-2x2">
                 <div>
-                    <label class="form-label">Company Name</label>
-                    <input type="text" id="regCompanyName" class="form-input" placeholder="Registered Corporate Name" value="Apex Logistics Global Inc.">
+                    <label class="form-label" for="regCompanyName">Company Name</label>
+                    <input type="text" id="regCompanyName" class="form-input" placeholder="Registered Corporate Name" autocomplete="organization">
                 </div>
                 <div>
-                    <label class="form-label">Authorized Representative</label>
-                    <input type="text" id="regRepName" class="form-input" placeholder="Full Name" value="Rowena Mae Castaneda">
+                    <label class="form-label" for="regRepName">Authorized Representative</label>
+                    <input type="text" id="regRepName" class="form-input" placeholder="Full Name" autocomplete="name">
                 </div>
                 <div>
-                    <label class="form-label">Corporate Email Address</label>
-                    <input type="email" id="regEmail" class="form-input" placeholder="name@company.com" value="r.castaneda@apexlogistics.ph">
+                    <label class="form-label" for="regEmail">Corporate Email Address</label>
+                    <input type="email" id="regEmail" class="form-input" placeholder="name@company.com" autocomplete="email">
                 </div>
                 <div>
-                    <label class="form-label">Contact Number</label>
-                    <input type="tel" id="regContact" class="form-input" placeholder="+63 900 000 0000" value="+63 917 555 0192">
+                    <label class="form-label" for="regContact">Contact Number</label>
+                    <input type="tel" id="regContact" class="form-input" placeholder="+63 900 000 0000" autocomplete="tel">
                 </div>
             </div>
 
             <!-- Section 2 -->
             <h2 style="font-size: 1.125rem; margin-bottom: 1rem; color: #212121;">2. KYC Document Uploads</h2>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                <div class="drag-drop-box">
-                    <div style="font-size: 1.5rem; color: #9E9E9E; margin-bottom: 0.5rem;">&#128193;</div>
+                <div class="drag-drop-box" id="kycDropSec" data-doc-type="SEC / DTI Certificate">
+                    <input type="file" id="kycFileSec" accept=".pdf,application/pdf,image/jpeg,image/png" hidden>
+                    <div style="color: #64748B; margin-bottom: 0.5rem; display: flex; justify-content: center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    </div>
                     <div style="font-size: 0.875rem; font-weight: 600; color: #424242; margin-bottom: 0.25rem;">SEC Registration / DTI Certificate</div>
-                    <div style="font-size: 0.75rem; color: #9E9E9E;">Drag & drop PDF here, or click to browse</div>
+                    <div id="kycStatusSec" style="font-size: 0.75rem; color: #64748B;">Drag &amp; drop PDF, JPG, or PNG (max 5 MB), or click to browse</div>
                 </div>
-                <div class="drag-drop-box">
-                    <div style="font-size: 1.5rem; color: #9E9E9E; margin-bottom: 0.5rem;">&#128196;</div>
+                <div class="drag-drop-box" id="kycDropBir" data-doc-type="BIR Form 2303">
+                    <input type="file" id="kycFileBir" accept=".pdf,application/pdf,image/jpeg,image/png" hidden>
+                    <div style="color: #64748B; margin-bottom: 0.5rem; display: flex; justify-content: center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    </div>
                     <div style="font-size: 0.875rem; font-weight: 600; color: #424242; margin-bottom: 0.25rem;">BIR Form 2303</div>
-                    <div style="font-size: 0.75rem; color: #9E9E9E;">Drag & drop PDF here, or click to browse</div>
+                    <div id="kycStatusBir" style="font-size: 0.75rem; color: #64748B;">Drag &amp; drop PDF, JPG, or PNG (max 5 MB), or click to browse</div>
                 </div>
             </div>
 
             <div class="alert-box">
-                <div style="font-size: 1.25rem; color: #1976D2;">&#9432;</div>
+                <div style="color: #1D4ED8; flex-shrink: 0; margin-top: 2px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                </div>
                 <div>
                     <strong style="color: #424242; display: block; margin-bottom: 0.25rem;">DATA GOVERNANCE GUARANTEE</strong>
                     All uploaded compliance documents are encrypted at rest using 256-bit AES encryption. Access is strictly limited to authorized compliance officers.
@@ -93,8 +100,8 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #EEEEEE;">
-                <button type="button" id="btnCancel" class="btn-ghost" style="padding: 0.75rem 1.5rem;">Cancel</button>
-                <button type="button" id="btnNextStep" class="btn-primary-small" style="padding: 0.75rem 2rem;">NEXT STEP &rarr;</button>
+                <button type="button" id="btnCancel" class="btn-ghost">Cancel</button>
+                <button type="button" id="btnNextStep" class="btn-primary-small">NEXT STEP &rarr;</button>
             </div>
         </div>
 
@@ -111,23 +118,23 @@
             <h2 style="font-size: 1.125rem; margin-bottom: 1rem; color: #212121;">3. Account Security</h2>
             <div class="form-grid-2x2" style="margin-bottom: 0.5rem;">
                 <div>
-                    <label class="form-label">Create Password</label>
-                    <input type="password" id="regPassword" class="form-input" placeholder="••••••••">
+                    <label class="form-label" for="regPassword">Create Password</label>
+                    <input type="password" id="regPassword" class="form-input" placeholder="Minimum 8 characters" autocomplete="new-password">
                     <div class="pw-strength">
-                        <div class="pw-bar active"></div>
-                        <div class="pw-bar active"></div>
-                        <div class="pw-bar"></div>
+                        <div class="pw-bar" id="pwBar1"></div>
+                        <div class="pw-bar" id="pwBar2"></div>
+                        <div class="pw-bar" id="pwBar3"></div>
                     </div>
-                    <div style="font-size: 0.75rem; color: #757575; display: flex; justify-content: space-between;">
-                        <span>8+ characters</span>
-                        <span>Numbers & symbols</span>
+                    <div style="font-size: 0.75rem; color: #64748B; display: flex; justify-content: space-between;">
+                        <span id="regPwStrengthLabel">Minimum 8 characters</span>
+                        <span>Numbers &amp; symbols</span>
                     </div>
                 </div>
                 <div>
-                    <label class="form-label">Confirm Password</label>
-                    <input type="password" id="regPasswordConfirm" class="form-input" placeholder="••••••••">
-                    <div style="font-size: 0.75rem; color: #4CAF50; margin-top: 0.5rem; display: flex; align-items: center; gap: 0.25rem;">
-                        &#10004; Passwords match
+                    <label class="form-label" for="regPasswordConfirm">Confirm Password</label>
+                    <input type="password" id="regPasswordConfirm" class="form-input" placeholder="Re-enter password" autocomplete="new-password">
+                    <div id="regPwMatchHint" style="font-size: 0.75rem; color: #64748B; margin-top: 0.5rem;">
+                        Enter matching password to continue
                     </div>
                 </div>
             </div>
@@ -152,7 +159,9 @@
             </div>
 
             <div class="alert-box" style="margin-top: 1.5rem;">
-                <div style="font-size: 1.25rem; color: #1976D2;">&#9432;</div>
+                <div style="color: #1D4ED8; flex-shrink: 0; margin-top: 2px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                </div>
                 <div>
                     <strong style="color: #424242; display: block; margin-bottom: 0.25rem;">DATA GOVERNANCE GUARANTEE</strong>
                     By submitting this form, you agree to Rover's data processing terms. All information is secured in an ISO 27001 certified environment.
@@ -160,29 +169,31 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #EEEEEE;">
-                <button type="button" id="btnPrevStep" class="btn-ghost" style="padding: 0.75rem 1.5rem;">&larr; Back</button>
-                <button type="button" id="btnSubmitReg" class="btn-primary-small" style="padding: 0.75rem 2rem; background: #D32F2F;">SUBMIT REGISTRATION &rarr;</button>
+                <button type="button" id="btnPrevStep" class="btn-ghost">&larr; Back</button>
+                <button type="button" id="btnSubmitReg" class="btn-primary-small" style="background: #D32F2F;">SUBMIT REGISTRATION &rarr;</button>
             </div>
         </div>
 
         <!-- SUCCESS STEP: Submission Complete -->
         <div id="successStep" style="display: none; text-align: center; padding: 3rem 1rem;">
-            <div style="font-size: 3rem; color: #4CAF50; margin-bottom: 1rem;">&#10004;</div>
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: #DCFCE7; color: #16A34A; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </div>
             <div style="background: #E8F5E9; color: #2E7D32; display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 1.5rem;">
                 PB-001 (REV. 2025) &bull; SUBMISSION COMPLETE
             </div>
             <h2 style="font-size: 1.75rem; color: #212121; margin-bottom: 0.5rem;">Corporate Application Under Review</h2>
             <p style="font-size: 0.875rem; color: #757575; margin-bottom: 2rem;">Your registration details and compliance documents have been securely transmitted to our underwriting team.</p>
             
-            <div style="background: #FAFAFA; border: 1px solid #EEEEEE; border-radius: 8px; padding: 1.5rem; max-width: 400px; margin: 0 auto 2.5rem auto;">
-                <div style="font-size: 0.75rem; font-weight: 700; color: #9E9E9E; margin-bottom: 0.5rem;">APPLICATION REFERENCE</div>
-                <div style="font-size: 1.125rem; font-weight: 700; color: #212121; margin-bottom: 1rem; letter-spacing: 0.05em;">REF-APP-2026-0926</div>
+            <div class=" form-ref-box" style="background: #FAFAFA; border: 1px solid #EEEEEE; border-radius: 8px; padding: 1.5rem; max-width: 400px; margin: 0 auto 2.5rem auto;">
+                <div style="font-size: 0.75rem; font-weight: 700; color: #64748B; margin-bottom: 0.5rem;">APPLICATION REFERENCE</div>
+                <div id="regGeneratedRefId" class="mono-value" style="font-size: 1.125rem; font-weight: 700; color: #1E293B; margin-bottom: 1rem; letter-spacing: 0.05em;">REF-APP-2026-0926</div>
                 <div style="background: #E8F5E9; color: #2E7D32; font-size: 0.75rem; font-weight: 600; padding: 0.5rem; border-radius: 4px; display: inline-block;">
                     Estimated SLA Turnaround: 24 - 48 Hours
                 </div>
             </div>
 
-            <button type="button" id="btnReturnLogin" class="btn-primary-small" style="padding: 0.875rem 2rem; font-size: 1rem;">Return to Login &rarr;</button>
+            <button type="button" id="btnReturnLogin" class="btn-primary-small">Return to Login &rarr;</button>
         </div>
     </main>
 
@@ -190,11 +201,14 @@
     <footer class="register-footer">
         <div style="margin-bottom: 0.5rem;">&copy; 2025 Rover Transport Logistics Inc.</div>
         <div>
-            <a href="javascript:void(0)" style="color: #9E9E9E; text-decoration: none; margin: 0 0.5rem;">Privacy Policy</a> | 
-            <a href="javascript:void(0)" style="color: #9E9E9E; text-decoration: none; margin: 0 0.5rem;">Terms of Service</a> | 
-            <a href="javascript:void(0)" style="color: #9E9E9E; text-decoration: none; margin: 0 0.5rem;">Compliance Standards</a>
+            <a href="#" style="color: #9E9E9E; text-decoration: none; margin: 0 0.5rem;">Privacy Policy</a> | 
+            <a href="#" style="color: #9E9E9E; text-decoration: none; margin: 0 0.5rem;">Terms of Service</a> | 
+            <a href="#" style="color: #9E9E9E; text-decoration: none; margin: 0 0.5rem;">Compliance Standards</a>
         </div>
     </footer>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
     <script src="js/register.js"></script>
 </body>

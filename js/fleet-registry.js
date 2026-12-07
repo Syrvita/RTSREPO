@@ -1,157 +1,333 @@
 /**
  * ROVER FLEET SYSTEMS - FLEET REGISTRY CONTROLLER (js/fleet-registry.js)
  * Scoped Multi-Page Architecture (MPA)
- * Asset Inventory & Fleet Tracking Controller
- * Compatible with local file:// protocol
+ * Asset Inventory & Fleet Tracking Controller (PB-007)
  */
 
-document.addEventListener("DOMContentLoaded", () => {
-    // 1. RBAC Route Protection (Allows Manager and Admin)
-    const currentUser = ROVER_AUTH.requireRole(["Manager", "Admin"]);
-    if (!currentUser) return;
+document.addEventListener("DOMContentLoaded", async function () {
+    // 1. Server-Verified RBAC Route Protection (Allows Manager and Admin)
+    var sessionCtx = await window.RoverDB.requireAuth(["manager", "admin"]);
+    if (!sessionCtx) return;
 
-    // Adapt sidebar if logged in as Admin
-    if (currentUser.role === "Admin") {
-        const subtext = document.getElementById("sidebarSubtext");
-        if (subtext) subtext.innerHTML = "ADMIN PORTAL &bull; FLEET SYSTEMS";
-        const nav = document.getElementById("sidebarNav");
-        if (nav) {
-            nav.innerHTML = `
-                <a href="admin.html" class="nav-item">Dashboard</a>
-                <a href="admin.html" class="nav-item">KYC Verification</a>
-                <a href="admin-service-orders.html" class="nav-item">Dispatch Confirmation</a>
-                <a href="fleet-registry.html" class="nav-item active">Fleet Registry</a>
-                <a href="users.html" class="nav-item">User Management</a>
-                <a href="users.html" class="nav-item">Driver Directory</a>
-                <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="javascript:void(0)" class="nav-item">Expense Reports</a>
-            `;
+    var fleetCache = [];
+    var reservationsCache = [];
+    var currentFilter = "all";
+
+    function notify(msg, type) {
+        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {
+            window.ROVER_UI.showToast(msg, type || "info");
         }
     }
 
-    const tbody = document.getElementById("fleetTableBody");
-    const searchInput = document.getElementById("fleetSearchInput");
-    const exportBtn = document.getElementById("exportFleetCsvBtn");
+    function clearElement(el) {
+        if (!el) return;
+        while (el.firstChild) {
+            el.removeChild(el.firstChild);
+        }
+    }
 
-    let currentFilter = "all";
+    // Adapt sidebar cleanly if logged in as Admin
+    if (sessionCtx.profile.role === "admin") {
+        var subtext = document.getElementById("sidebarSubtext");
+        if (subtext) subtext.textContent = "ADMIN PORTAL \u2022 FLEET SYSTEMS";
+        var nav = document.getElementById("sidebarNav");
+        if (nav) {
+            nav.textContent = "";
+            var adminLinks = [
+                { href: "admin.html", label: "KYC Verification" },
+                { href: "admin-service-orders.html", label: "Dispatch Confirmation" },
+                { href: "billing-review.html", label: "Billing Review" },
+                { href: "manager.html", label: "Fleet Telemetry" },
+                { href: "fleet-registry.html", label: "Fleet Registry", active: true },
+                { href: "users.html", label: "User Management" },
+                { href: "forecasting.html", label: "Demand Forecasting" },
+                { href: "#", label: "Financial Reports", upcoming: "PB-015" }
+            ];
+            adminLinks.forEach(function (item) {
+                var a = document.createElement("a");
+                a.href = item.href;
+                a.className = "nav-item" + (item.active ? " active" : "") + (item.upcoming ? " nav-item-upcoming" : "");
+                if (item.upcoming) {
+                    a.setAttribute("data-upcoming-pb", item.upcoming);
+                    a.appendChild(document.createTextNode(item.label + " "));
+                    var pill = document.createElement("span");
+                    pill.className = "nav-soon-pill";
+                    pill.textContent = item.upcoming;
+                    a.appendChild(pill);
+                } else {
+                    a.textContent = item.label;
+                }
+                nav.appendChild(a);
+            });
+        }
+    }
 
-    // 2. Render Fleet Table
+    var tbody = document.getElementById("fleetTableBody");
+    var searchInput = document.getElementById("fleetSearchInput");
+    var exportBtn = document.getElementById("exportFleetCsvBtn");
+
+    function isMaintenanceStatus(statusStr) {
+        var s = String(statusStr || "").toLowerCase();
+        return s === "maintenance" || s.includes("maintenance") || s.includes("pms") || s.includes("offline");
+    }
+
+    function isAvailableStatus(statusStr) {
+        return String(statusStr || "") === "Available";
+    }
+
+    function isVansCategory(unit) {
+        var t = String(unit.type || "").toLowerCase();
+        var m = String(unit.model || "").toLowerCase();
+        return t.includes("van") || m.includes("hiace") || m.includes("urvan");
+    }
+
+    function isUtilityCategory(unit) {
+        var t = String(unit.type || "").toLowerCase();
+        var m = String(unit.model || "").toLowerCase();
+        return t.includes("utility") || t.includes("cargo") || m.includes("l300") || m.includes("traviz");
+    }
+
+    function isExecCategory(unit) {
+        var t = String(unit.type || "").toLowerCase();
+        var m = String(unit.model || "").toLowerCase();
+        return t.includes("executive") || m.includes("starex") || m.includes("staria") || m.includes("grandia");
+    }
+
+    function buildUnitStatusPill(unit) {
+        var raw = String(unit.status || "Available");
+        var pill = document.createElement("span");
+        if (isAvailableStatus(raw)) {
+            pill.className = "pill-status pill-available";
+            pill.textContent = "\u25CF Available";
+        } else if (isMaintenanceStatus(raw)) {
+            pill.className = "pill-status pill-maintenance";
+            pill.textContent = "\u25CF Maintenance";
+        } else if (raw === "Locked / In-Use" || raw.includes("In Transit") || raw.includes("Active Trip") || raw.includes("En Route")) {
+            pill.className = "pill-status pill-in-use";
+            pill.textContent = "\u25CF " + raw;
+        } else {
+            pill.className = "pill-status pill-assigned";
+            pill.textContent = "\u25CF " + (raw === "Assigned" ? "Assigned (Clear)" : raw);
+        }
+        return pill;
+    }
+
+    function getUnitActiveTrip(unitId) {
+        return reservationsCache.find(function (r) {
+            var activeStatuses = ["submitted", "pending_dispatch", "driver_assigned", "confirmed", "en_route", "in_transit"];
+            if (activeStatuses.indexOf(r.statusCode) === -1) return false;
+            var hasSlot = Array.isArray(r.allocations) && r.allocations.some(function (a) {
+                return a.vehicleId === unitId && a.unitStatusCode !== "cancelled" && a.unitStatusCode !== "completed";
+            });
+            return hasSlot || r.vehicle_id === unitId;
+        }) || null;
+    }
+
     function renderFleetTable() {
         if (!tbody) return;
-        const db = ROVER_DB.get();
-        const fleet = db.fleet || [];
+        var fleet = fleetCache;
 
-        // Calculate and update metrics
-        const totalUnits = fleet.length;
-        const availableUnits = fleet.filter(u => u.status === "Available").length;
-        const inUseUnits = fleet.filter(u => u.status !== "Available" && u.status !== "Maintenance").length;
-        const maintenanceUnits = fleet.filter(u => u.status === "Maintenance").length;
+        var totalUnits = fleet.length;
+        var availableUnits = fleet.filter(function (u) { return isAvailableStatus(u.status); }).length;
+        var maintenanceUnits = fleet.filter(function (u) { return isMaintenanceStatus(u.status); }).length;
+        var inUseUnits = fleet.filter(function (u) { return !isAvailableStatus(u.status) && !isMaintenanceStatus(u.status); }).length;
+        var vansCount = fleet.filter(isVansCategory).length;
+        var utilityCount = fleet.filter(isUtilityCategory).length;
+        var execCount = fleet.filter(isExecCategory).length;
 
-        const elTotal = document.getElementById("metricFleetTotal");
-        const elAvailable = document.getElementById("metricFleetAvailable");
-        const elActive = document.getElementById("metricFleetActive");
-        const elMaint = document.getElementById("metricFleetMaintenance");
+        var elTotal = document.getElementById("metricFleetTotal");
+        var elAvailable = document.getElementById("metricFleetAvailable");
+        var elActive = document.getElementById("metricFleetActive");
+        var elMaint = document.getElementById("metricFleetMaintenance");
 
-        if (elTotal) elTotal.innerText = totalUnits;
-        if (elAvailable) elAvailable.innerText = availableUnits;
-        if (elActive) elActive.innerText = inUseUnits;
-        if (elMaint) elMaint.innerText = maintenanceUnits;
+        if (elTotal) elTotal.textContent = String(totalUnits);
+        if (elAvailable) elAvailable.textContent = String(availableUnits);
+        if (elActive) elActive.textContent = String(inUseUnits);
+        if (elMaint) elMaint.textContent = String(maintenanceUnits);
 
-        // Filter and Search
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : "";
+        var fAll = document.getElementById("filterFleetAll");
+        var fAvail = document.getElementById("filterFleetAvailable");
+        var fUse = document.getElementById("filterFleetInUse");
+        var fVans = document.getElementById("filterFleetVans");
+        var fUtil = document.getElementById("filterFleetUtility");
+        var fExec = document.getElementById("filterFleetExec");
 
-        const filtered = fleet.filter(unit => {
-            const matchesQuery = !query ||
-                (unit.id && unit.id.toLowerCase().includes(query)) ||
-                (unit.model && unit.model.toLowerCase().includes(query)) ||
-                (unit.type && unit.type.toLowerCase().includes(query)) ||
-                (unit.plate && unit.plate.toLowerCase().includes(query)) ||
-                (unit.hub && unit.hub.toLowerCase().includes(query)) ||
-                (unit.status && unit.status.toLowerCase().includes(query));
+        if (fAll) fAll.textContent = "All Units (" + totalUnits + ")";
+        if (fAvail) fAvail.textContent = "Available (" + availableUnits + ")";
+        if (fUse) fUse.textContent = "In-Use / Assigned (" + inUseUnits + ")";
+        if (fVans) fVans.textContent = "Passenger Vans (" + vansCount + ")";
+        if (fUtil) fUtil.textContent = "Utility & Cargo (" + utilityCount + ")";
+        if (fExec) fExec.textContent = "Executive (" + execCount + ")";
 
+        var query = searchInput ? searchInput.value.toLowerCase().trim() : "";
+        var filtered = fleet.filter(function (unit) {
+            var matchesQuery = !query ||
+                unit.displayId.toLowerCase().includes(query) ||
+                unit.model.toLowerCase().includes(query) ||
+                unit.type.toLowerCase().includes(query) ||
+                unit.plate.toLowerCase().includes(query) ||
+                unit.hub.toLowerCase().includes(query) ||
+                unit.status.toLowerCase().includes(query);
             if (!matchesQuery) return false;
 
-            if (currentFilter === "all") return true;
-            if (currentFilter === "available") return unit.status === "Available";
-            if (currentFilter === "in-use") return unit.status !== "Available" && unit.status !== "Maintenance";
-            if (currentFilter === "vans") return (unit.type || "").toLowerCase().includes("van") || (unit.model || "").toLowerCase().includes("hiace") || (unit.model || "").toLowerCase().includes("urvan");
-            if (currentFilter === "utility") return (unit.type || "").toLowerCase().includes("utility") || (unit.type || "").toLowerCase().includes("cargo") || (unit.model || "").toLowerCase().includes("l300") || (unit.model || "").toLowerCase().includes("traviz");
-            if (currentFilter === "exec") return (unit.type || "").toLowerCase().includes("executive") || (unit.model || "").toLowerCase().includes("starex") || (unit.model || "").toLowerCase().includes("staria") || (unit.model || "").toLowerCase().includes("grandia");
-
+            if (currentFilter === "available") return isAvailableStatus(unit.status);
+            if (currentFilter === "in-use") return !isAvailableStatus(unit.status) && !isMaintenanceStatus(unit.status);
+            if (currentFilter === "vans") return isVansCategory(unit);
+            if (currentFilter === "utility") return isUtilityCategory(unit);
+            if (currentFilter === "exec") return isExecCategory(unit);
             return true;
         });
 
-        tbody.innerHTML = "";
+        clearElement(tbody);
 
         if (filtered.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="7" style="text-align: center; color: #78909C; padding: 2rem;">
-                        No vehicle assets match the current filter or search criteria.
-                    </td>
-                </tr>
-            `;
+            var emptyTr = document.createElement("tr");
+            var emptyTd = document.createElement("td");
+            emptyTd.colSpan = 7;
+            emptyTd.style.cssText = "text-align: center; color: #64748B; padding: 2rem;";
+            emptyTd.textContent = "No vehicle assets match the current filter or search criteria.";
+            emptyTr.appendChild(emptyTd);
+            tbody.appendChild(emptyTr);
             return;
         }
 
-        filtered.forEach(unit => {
-            const tr = document.createElement("tr");
+        filtered.forEach(function (unit) {
+            var tr = document.createElement("tr");
+            var hubInfo = unit.gpsHub || "Manila Hub";
+            var linkedTrip = getUnitActiveTrip(unit.id);
 
-            const isAvailable = unit.status === "Available";
-            const isInUse = unit.status === "Locked / In-Use";
-            const isAssigned = unit.status === "Assigned";
-            const isMaint = unit.status === "Maintenance";
+            // 1. UNIT ID
+            var tdId = document.createElement("td");
+            var strongId = document.createElement("strong");
+            strongId.style.color = "#1565C0";
+            strongId.className = "tabular-nums";
+            strongId.textContent = unit.displayId;
+            tdId.appendChild(strongId);
 
-            const statusPill = isAvailable ?
-                `<span class="pill-status pill-available">● Available</span>` :
-                isInUse ?
-                `<span class="pill-status pill-in-use">● Locked / In-Use</span>` :
-                isAssigned ?
-                `<span class="pill-status pill-assigned">● Assigned (Clear)</span>` :
-                `<span class="pill-status pill-maintenance">● Maintenance</span>`;
+            // 2. VEHICLE MODEL
+            var tdModel = document.createElement("td");
+            var modelMain = document.createElement("div");
+            modelMain.style.cssText = "font-weight: 600; color: #1E293B;";
+            modelMain.textContent = unit.model;
+            var modelSub = document.createElement("div");
+            modelSub.style.cssText = "font-size: 11px; color: #64748B;";
+            modelSub.appendChild(document.createTextNode("Plate: "));
+            var plateStrong = document.createElement("strong");
+            plateStrong.className = "tabular-nums";
+            plateStrong.textContent = unit.plate;
+            modelSub.appendChild(plateStrong);
+            modelSub.appendChild(document.createTextNode(" \u2022 " + hubInfo + " \u2022 Rate " + window.ROVER_UI.formatPHP(unit.dailyRatePhp)));
+            tdModel.appendChild(modelMain);
+            tdModel.appendChild(modelSub);
 
-            const hubInfo = unit.hub || "Manila Hub";
-            const plateInfo = unit.plate ? `Plate: <strong>${escapeHTML(unit.plate)}</strong> • ` : "";
-            const bufferInfo = unit.currentTrip ?
-                `<strong style="color: #D32F2F;">Trip ${escapeHTML(unit.currentTrip)}</strong>` :
-                unit.scheduleBuffer ?
-                `<span style="color: #2E7D32; font-weight: 500;">${escapeHTML(unit.scheduleBuffer)}</span>` :
-                `<span style="color: #757575;">Ready at ${escapeHTML(hubInfo)}</span>`;
+            // 3. CLASSIFICATION
+            var tdType = document.createElement("td");
+            var typeBadge = document.createElement("span");
+            typeBadge.className = "type-badge";
+            typeBadge.textContent = unit.type;
+            tdType.appendChild(typeBadge);
 
-            tr.innerHTML = `
-                <td><strong style="color: #1565C0;">${escapeHTML(unit.id)}</strong></td>
-                <td>
-                    <div style="font-weight: 600; color: #212121;">${escapeHTML(unit.model)}</div>
-                    <div style="font-size: 11px; color: #757575;">${plateInfo}${escapeHTML(hubInfo)} • RFID Active</div>
-                </td>
-                <td><span class="type-badge">${escapeHTML(unit.type)}</span></td>
-                <td><strong>${unit.capacity} PAX</strong></td>
-                <td>${statusPill}</td>
-                <td>${bufferInfo}</td>
-                <td>
-                    <button type="button" class="btn-inspect-schedule" data-unit-id="${escapeHTML(unit.id)}" style="background: none; border: none; color: #D32F2F; font-weight: 600; font-size: 12px; cursor: pointer; padding: 0; font-family: inherit;">Inspect Schedule &rarr;</button>
-                </td>
-            `;
+            // 4. CAPACITY
+            var tdCap = document.createElement("td");
+            var capStrong = document.createElement("strong");
+            capStrong.className = "tabular-nums";
+            capStrong.textContent = unit.capacity + " PAX";
+            tdCap.appendChild(capStrong);
 
+            // 5. STATUS
+            var tdStat = document.createElement("td");
+            tdStat.appendChild(buildUnitStatusPill(unit));
+
+            // 6. BUFFER / TRIP
+            var tdBuf = document.createElement("td");
+            if (linkedTrip) {
+                var tripStrong = document.createElement("strong");
+                tripStrong.style.color = "#D32F2F";
+                tripStrong.className = "tabular-nums";
+                tripStrong.textContent = "Trip " + linkedTrip.displayId;
+                tdBuf.appendChild(tripStrong);
+            } else if (isMaintenanceStatus(unit.status)) {
+                var maintSpan = document.createElement("span");
+                maintSpan.style.cssText = "color: #B45309; font-weight: 500;";
+                maintSpan.textContent = "Under Scheduled PMS";
+                tdBuf.appendChild(maintSpan);
+            } else {
+                var readySpan = document.createElement("span");
+                readySpan.style.color = "#64748B";
+                readySpan.textContent = "Ready at " + hubInfo;
+                tdBuf.appendChild(readySpan);
+            }
+
+            // 7. ACTIONS
+            var tdAct = document.createElement("td");
+            var actWrap = document.createElement("div");
+            actWrap.style.cssText = "display: flex; align-items: center; gap: 10px;";
+
+            var inspectBtn = document.createElement("button");
+            inspectBtn.type = "button";
+            inspectBtn.className = "btn-inspect-schedule";
+            inspectBtn.setAttribute("data-unit-id", unit.id);
+            inspectBtn.style.cssText = "background: none; border: none; color: #D32F2F; font-weight: 600; font-size: 12px; cursor: pointer; padding: 0; font-family: inherit; min-height: 32px;";
+            inspectBtn.textContent = "Inspect Schedule \u2192";
+            inspectBtn.addEventListener("click", function () {
+                openVehicleScheduleModal(unit.id);
+            });
+
+            var toggleCondBtn = document.createElement("button");
+            toggleCondBtn.type = "button";
+            var isMaint = isMaintenanceStatus(unit.status);
+            toggleCondBtn.style.cssText = "background: none; border: 1px solid #CBD5E1; color: #475569; font-weight: 600; font-size: 11px; border-radius: 4px; cursor: pointer; padding: 3px 8px; font-family: inherit;";
+            toggleCondBtn.textContent = isMaint ? "Mark Ready" : "PMS Hold";
+            toggleCondBtn.addEventListener("click", async function () {
+                var nextCond = isMaint ? "operational" : "maintenance";
+                var nextAvail = isMaint ? "available" : "unavailable";
+                var nextIgn = isMaint ? "idle" : "off";
+                try {
+                    await window.RoverDB.updateVehicle(unit.id, {
+                        condition_status: nextCond,
+                        availability_status: nextAvail,
+                        ignition_status: nextIgn
+                    });
+                    await loadFleetData();
+                    var labelDisp = window.RoverFormat ? window.RoverFormat.formatLabel(isMaint ? "available" : "maintenance") : nextAvail;
+                    notify("Vehicle " + unit.plate + " updated to " + labelDisp + ".", "success");
+                } catch (err) {
+                    notify(window.RoverDB.sanitizeError(err, "Unable to update vehicle status."), "error");
+                }
+            });
+
+            actWrap.appendChild(inspectBtn);
+            actWrap.appendChild(toggleCondBtn);
+            tdAct.appendChild(actWrap);
+
+            tr.appendChild(tdId);
+            tr.appendChild(tdModel);
+            tr.appendChild(tdType);
+            tr.appendChild(tdCap);
+            tr.appendChild(tdStat);
+            tr.appendChild(tdBuf);
+            tr.appendChild(tdAct);
             tbody.appendChild(tr);
         });
-
-        // Bind in-page schedule inspection buttons
-        const inspectBtns = tbody.querySelectorAll(".btn-inspect-schedule");
-        inspectBtns.forEach(btn => {
-            btn.addEventListener("click", () => {
-                const unitId = btn.getAttribute("data-unit-id");
-                openVehicleScheduleModal(unitId);
-            });
-        });
     }
 
-    // 3. Search & Filter Handlers
-    if (searchInput) {
-        searchInput.addEventListener("input", renderFleetTable);
+    async function loadFleetData() {
+        try {
+            var res = await Promise.all([
+                window.RoverDB.getVehicles(),
+                window.RoverDB.getReservations()
+            ]);
+            fleetCache = res[0];
+            reservationsCache = res[1];
+            renderFleetTable();
+        } catch (err) {
+            notify(window.RoverDB.sanitizeError(err, "Unable to load live fleet registry."), "error");
+        }
     }
 
-    const filterBtns = [
+    if (searchInput) searchInput.addEventListener("input", renderFleetTable);
+
+    var filterBtns = [
         { id: "filterFleetAll", filter: "all" },
         { id: "filterFleetAvailable", filter: "available" },
         { id: "filterFleetInUse", filter: "in-use" },
@@ -160,12 +336,12 @@ document.addEventListener("DOMContentLoaded", () => {
         { id: "filterFleetExec", filter: "exec" }
     ];
 
-    filterBtns.forEach(item => {
-        const btn = document.getElementById(item.id);
+    filterBtns.forEach(function (item) {
+        var btn = document.getElementById(item.id);
         if (btn) {
-            btn.addEventListener("click", () => {
-                filterBtns.forEach(b => {
-                    const el = document.getElementById(b.id);
+            btn.addEventListener("click", function () {
+                filterBtns.forEach(function (b) {
+                    var el = document.getElementById(b.id);
                     if (el) el.classList.remove("active");
                 });
                 btn.classList.add("active");
@@ -175,224 +351,227 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // 4. CSV Export
     if (exportBtn) {
-        exportBtn.addEventListener("click", () => {
-            const db = ROVER_DB.get();
-            const fleet = db.fleet || [];
-            let csv = "UNIT ID,MODEL,TYPE,CAPACITY,STATUS,CURRENT TRIP / BUFFER\n";
-            fleet.forEach(u => {
-                csv += `"${u.id}","${u.model}","${u.type}","${u.capacity} PAX","${u.status}","${u.currentTrip || u.scheduleBuffer || 'Ready'}"\n`;
+        exportBtn.addEventListener("click", function () {
+            var csv = "UNIT ID,PLATE,MODEL,CLASSIFICATION,CAPACITY,HUB,STATUS,ODOMETER (KM),DAILY RATE PHP\n";
+            fleetCache.forEach(function (u) {
+                csv += "\"" + u.displayId + "\",\"" + u.plate + "\",\"" + u.model + "\",\"" + u.type + "\",\"" + u.capacity + " PAX\",\"" + u.gpsHub + "\",\"" + u.status + "\",\"" + u.odometerKm + "\",\"" + u.dailyRatePhp + "\"\n";
             });
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.setAttribute("href", url);
-            a.setAttribute("download", `rover_fleet_manifest_${Date.now()}.csv`);
+            var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = "rover_fleet_manifest_" + Date.now() + ".csv";
             a.click();
+            notify("Fleet asset manifest exported to CSV.", "success");
         });
     }
 
-    // 5. Add Vehicle Modal Logic (#addVehicleModal)
-    const addVehicleModal = document.getElementById("addVehicleModal");
-    const openAddVehicleModalBtn = document.getElementById("openAddVehicleModalBtn");
-    const closeAddVehicleModalTopBtn = document.getElementById("closeAddVehicleModalTopBtn");
-    const closeAddVehicleModalBtn = document.getElementById("closeAddVehicleModalBtn");
-    const saveNewVehicleBtn = document.getElementById("saveNewVehicleBtn");
-    const addVehicleForm = document.getElementById("addVehicleForm");
-    const newVehicleModel = document.getElementById("newVehicleModel");
-    const newVehicleCapacity = document.getElementById("newVehicleCapacity");
-    const newVehiclePlate = document.getElementById("newVehiclePlate");
-    const newVehicleHub = document.getElementById("newVehicleHub");
-    const newVehicleStatus = document.getElementById("newVehicleStatus");
-    const newVehicleRFID = document.getElementById("newVehicleRFID");
+    // Add Vehicle Modal (#addVehicleModal)
+    var addVehicleModal = document.getElementById("addVehicleModal");
+    var openAddVehicleModalBtn = document.getElementById("openAddVehicleModalBtn");
+    var closeAddVehicleModalTopBtn = document.getElementById("closeAddVehicleModalTopBtn");
+    var closeAddVehicleModalBtn = document.getElementById("closeAddVehicleModalBtn");
+    var saveNewVehicleBtn = document.getElementById("saveNewVehicleBtn");
+    var addVehicleForm = document.getElementById("addVehicleForm");
+    var newVehicleModel = document.getElementById("newVehicleModel");
+    var newVehicleCapacity = document.getElementById("newVehicleCapacity");
+    var newVehiclePlate = document.getElementById("newVehiclePlate");
+    var newVehicleHub = document.getElementById("newVehicleHub");
+    var newVehicleStatus = document.getElementById("newVehicleStatus");
 
-    function openAddModal() {
-        if (!addVehicleModal) return;
-        addVehicleModal.style.display = "flex";
-    }
-
-    function closeAddModal() {
-        if (!addVehicleModal) return;
-        addVehicleModal.style.display = "none";
-    }
+    function openAddModal() { if (addVehicleModal) addVehicleModal.style.display = "flex"; }
+    function closeAddModal() { if (addVehicleModal) addVehicleModal.style.display = "none"; }
 
     if (openAddVehicleModalBtn) {
-        openAddVehicleModalBtn.addEventListener("click", (e) => {
+        openAddVehicleModalBtn.addEventListener("click", function (e) {
             e.preventDefault();
             openAddModal();
         });
     }
-
-    if (closeAddVehicleModalTopBtn) {
-        closeAddVehicleModalTopBtn.addEventListener("click", closeAddModal);
-    }
-
-    if (closeAddVehicleModalBtn) {
-        closeAddVehicleModalBtn.addEventListener("click", closeAddModal);
-    }
-
+    if (closeAddVehicleModalTopBtn) closeAddVehicleModalTopBtn.addEventListener("click", closeAddModal);
+    if (closeAddVehicleModalBtn) closeAddVehicleModalBtn.addEventListener("click", closeAddModal);
     if (addVehicleModal) {
-        addVehicleModal.addEventListener("click", (e) => {
+        addVehicleModal.addEventListener("click", function (e) {
             if (e.target === addVehicleModal) closeAddModal();
         });
     }
-
     if (newVehicleModel && newVehicleCapacity) {
-        newVehicleModel.addEventListener("change", function() {
-            const selectedOpt = this.options[this.selectedIndex];
-            const cap = selectedOpt.getAttribute("data-capacity") || "14";
+        newVehicleModel.addEventListener("change", function () {
+            var selectedOpt = this.options[this.selectedIndex];
+            var cap = selectedOpt ? (selectedOpt.getAttribute("data-capacity") || "14") : "14";
             newVehicleCapacity.value = cap;
         });
     }
 
     if (saveNewVehicleBtn) {
-        saveNewVehicleBtn.addEventListener("click", (e) => {
+        saveNewVehicleBtn.addEventListener("click", async function (e) {
             e.preventDefault();
+            var modelVal = newVehicleModel ? newVehicleModel.value : "";
+            var plateVal = newVehiclePlate ? newVehiclePlate.value.trim().toUpperCase() : "";
+            var rawHub = newVehicleHub ? newVehicleHub.value : "Manila Port Area";
+            var hubZone = rawHub.toLowerCase().includes("clark") ? "Clark Logistics Hub" : "Manila Port Area";
+            var statusRaw = newVehicleStatus ? newVehicleStatus.value : "Available";
+            var isMaint = statusRaw === "Maintenance";
 
-            const modelOpt = newVehicleModel ? newVehicleModel.options[newVehicleModel.selectedIndex] : null;
-            const modelVal = newVehicleModel ? newVehicleModel.value : "";
-            const capVal = newVehicleCapacity ? parseInt(newVehicleCapacity.value, 10) : 14;
-            let plateVal = newVehiclePlate ? newVehiclePlate.value.trim().toUpperCase() : "";
-            const hubVal = newVehicleHub ? newVehicleHub.value : "Metro Manila Central Hub";
-            const statusVal = newVehicleStatus ? newVehicleStatus.value : "Available";
-            const rfidVal = newVehicleRFID ? newVehicleRFID.value.trim() : "Autosweep & Easytrip Installed";
+            saveNewVehicleBtn.disabled = true;
+            var origText = saveNewVehicleBtn.textContent;
+            saveNewVehicleBtn.textContent = "Registering...";
 
-            // Philippine LTO plate validation (e.g. ABC-1234 or ABC-123)
-            const plateRegex = /^[A-Z]{3}-\d{3,4}$/;
-            if (!plateVal || !plateRegex.test(plateVal)) {
-                alert("Validation Error: Please enter a valid Philippine LTO plate number (e.g., NVA-1234 or ABC-123).");
-                if (newVehiclePlate) newVehiclePlate.focus();
-                return;
+            try {
+                var created = await window.RoverDB.createVehicle({
+                    model: modelVal,
+                    plate_number: plateVal,
+                    gps_hub: rawHub || hubZone,
+                    condition_status: isMaint ? "maintenance" : "operational",
+                    availability_status: isMaint ? "unavailable" : "available",
+                    ignition_status: isMaint ? "off" : "idle",
+                    odometer_km: 12000
+                });
+                await loadFleetData();
+                closeAddModal();
+                if (addVehicleForm) addVehicleForm.reset();
+                if (newVehicleCapacity) newVehicleCapacity.value = "14";
+                notify("Asset " + created.displayId + " (" + created.plate + ") registered to Supabase Fleet Registry.", "success");
+            } catch (err) {
+                notify(window.RoverDB.sanitizeError(err, "Unable to register fleet vehicle."), "error");
+            } finally {
+                saveNewVehicleBtn.disabled = false;
+                saveNewVehicleBtn.textContent = origText;
             }
-
-            if (!modelVal || isNaN(capVal) || capVal <= 0) {
-                alert("Validation Error: Please ensure all required vehicle specification fields are filled.");
-                return;
-            }
-
-            const prefix = modelOpt ? (modelOpt.getAttribute("data-prefix") || "RV-HIA") : "RV-HIA";
-            const typeVal = modelOpt ? (modelOpt.getAttribute("data-type") || "Passenger Van") : "Passenger Van";
-
-            const db = ROVER_DB.get();
-            if (!db.fleet) db.fleet = [];
-
-            // Generate unique unit ID
-            let unitId = "";
-            let attempts = 0;
-            do {
-                const randomNum = Math.floor(100 + Math.random() * 900);
-                unitId = `${prefix}-${randomNum}`;
-                attempts++;
-            } while (db.fleet.some(u => u.id === unitId) && attempts < 50);
-
-            const newUnit = {
-                id: unitId,
-                model: modelVal,
-                type: typeVal,
-                capacity: capVal,
-                plate: plateVal,
-                hub: hubVal,
-                status: statusVal,
-                scheduleBuffer: statusVal === "Available" ? "100% Clear" : "Under Service",
-                rfid: rfidVal
-            };
-
-            db.fleet.unshift(newUnit);
-            ROVER_DB.save(db);
-
-            renderFleetTable();
-            closeAddModal();
-            if (addVehicleForm) addVehicleForm.reset();
-            if (newVehicleCapacity) newVehicleCapacity.value = "14";
-
-            alert(`Asset ${unitId} (${plateVal}) registered successfully to active fleet.`);
         });
     }
 
-    // 6. In-Page Vehicle Schedule Modal Logic (#vehicleScheduleModal)
-    const vehicleScheduleModal = document.getElementById("vehicleScheduleModal");
-    const closeVehicleScheduleModalBtn = document.getElementById("closeVehicleScheduleModalBtn");
-    const closeVehicleScheduleModalFooterBtn = document.getElementById("closeVehicleScheduleModalFooterBtn");
+    // Vehicle Schedule Modal (#vehicleScheduleModal)
+    var vehicleScheduleModal = document.getElementById("vehicleScheduleModal");
+    var closeVehicleScheduleModalBtn = document.getElementById("closeVehicleScheduleModalBtn");
+    var closeVehicleScheduleModalFooterBtn = document.getElementById("closeVehicleScheduleModalFooterBtn");
 
     function openVehicleScheduleModal(unitId) {
         if (!vehicleScheduleModal) return;
+        var unit = fleetCache.find(function (u) { return u.id === unitId; });
+        if (!unit) return;
 
-        const db = ROVER_DB.get();
-        const fleet = db.fleet || [];
-        const reservations = db.reservations || [];
+        var titleEl = document.getElementById("scheduleModalUnitTitle");
+        var modelEl = document.getElementById("scheduleModalModel");
+        var plateEl = document.getElementById("scheduleModalPlate");
+        var capEl = document.getElementById("scheduleModalCap");
+        var hubEl = document.getElementById("scheduleModalHub");
+        var statusPillEl = document.getElementById("scheduleModalStatusPill");
+        var tripFeed = document.getElementById("scheduleModalTripFeed");
 
-        const unit = fleet.find(u => u.id === unitId) || {
-            id: unitId,
-            model: "Commercial Van",
-            plate: "Unassigned",
-            hub: "Manila Hub",
-            capacity: 14,
-            status: "Available"
-        };
-
-        const titleEl = document.getElementById("scheduleModalUnitTitle");
-        const modelEl = document.getElementById("scheduleModalModel");
-        const plateEl = document.getElementById("scheduleModalPlate");
-        const capEl = document.getElementById("scheduleModalCap");
-        const hubEl = document.getElementById("scheduleModalHub");
-        const statusPillEl = document.getElementById("scheduleModalStatusPill");
-        const tripFeed = document.getElementById("scheduleModalTripFeed");
-
-        if (titleEl) titleEl.textContent = unit.id;
+        if (titleEl) titleEl.textContent = unit.displayId;
         if (modelEl) modelEl.textContent = unit.model;
-        if (plateEl) plateEl.textContent = unit.plate || "Unassigned";
-        if (capEl) capEl.textContent = `${unit.capacity || 14} Pax`;
-        if (hubEl) hubEl.textContent = unit.hub || "Metro Manila Central Hub";
+        if (plateEl) plateEl.textContent = unit.plate;
+        if (capEl) capEl.textContent = unit.capacity + " Pax";
+        if (hubEl) hubEl.textContent = unit.gpsHub;
 
         if (statusPillEl) {
-            statusPillEl.className = unit.status === "Available" ? "pill-status pill-available" :
-                (unit.status === "Maintenance" ? "pill-status pill-maintenance" : "pill-status pill-in-use");
-            statusPillEl.textContent = `● ${unit.status}`;
+            if (isAvailableStatus(unit.status)) statusPillEl.className = "pill-status pill-available";
+            else if (isMaintenanceStatus(unit.status)) statusPillEl.className = "pill-status pill-maintenance";
+            else statusPillEl.className = "pill-status pill-in-use";
+            statusPillEl.textContent = "\u25CF " + unit.status;
         }
 
-        // Query assigned reservations for this unit
-        const matchingTrips = reservations.filter(r => {
-            const hasAssigned = r.assignedVehicle && (r.assignedVehicle === unitId || r.assignedVehicle.includes(unitId));
-            const hasTextAssigned = r.vehicleAssigned && (r.vehicleAssigned.includes(unitId) || (unit.plate && r.vehicleAssigned.includes(unit.plate)));
-            const hasCurrentTrip = unit.currentTrip && (r.id === unit.currentTrip || (r.id && r.id.replace(/^#/, "") === unit.currentTrip.replace(/^#/, "")));
-            const hasAllocList = r.assignedVehicles && r.assignedVehicles.some(a => a.unitId === unitId || (unit.plate && a.plate === unit.plate));
-            return hasAssigned || hasTextAssigned || hasCurrentTrip || hasAllocList;
+        var matchingTrips = reservationsCache.filter(function (r) {
+            if (r.statusCode === "cancelled") return false;
+            var hasSlot = Array.isArray(r.allocations) && r.allocations.some(function (a) {
+                return a.vehicleId === unitId && a.unitStatusCode !== "cancelled";
+            });
+            return hasSlot || r.vehicle_id === unitId;
         });
 
         if (tripFeed) {
-            tripFeed.innerHTML = "";
+            clearElement(tripFeed);
             if (matchingTrips.length === 0) {
-                tripFeed.innerHTML = `
-                    <div style="background: #FFFFFF; border: 1px dashed #CBD5E1; border-radius: 8px; padding: 32px 20px; text-align: center; color: #64748B;">
-                        <div style="font-size: 28px; margin-bottom: 8px;">🚐</div>
-                        <div style="font-size: 14px; font-weight: 700; color: #111827;">No active trips scheduled.</div>
-                        <div style="font-size: 12px; margin-top: 4px; color: #64748B;">Vehicle is idle and available at hub for immediate corridor deployment.</div>
-                    </div>
-                `;
+                var emptyBox = document.createElement("div");
+                emptyBox.style.cssText = "background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 32px 20px; text-align: center; color: #64748B;";
+                var iconDiv = document.createElement("div");
+                iconDiv.style.cssText = "margin-bottom: 8px; display: flex; justify-content: center; color: #64748B;";
+                var svgNs = "http://www.w3.org/2000/svg";
+                var vanSvg = document.createElementNS(svgNs, "svg");
+                vanSvg.setAttribute("width", "26");
+                vanSvg.setAttribute("height", "26");
+                vanSvg.setAttribute("viewBox", "0 0 24 24");
+                vanSvg.setAttribute("fill", "none");
+                vanSvg.setAttribute("stroke", "currentColor");
+                vanSvg.setAttribute("stroke-width", "1.75");
+                var r1 = document.createElementNS(svgNs, "rect");
+                r1.setAttribute("x", "1");
+                r1.setAttribute("y", "3");
+                r1.setAttribute("width", "15");
+                r1.setAttribute("height", "13");
+                var p1 = document.createElementNS(svgNs, "polygon");
+                p1.setAttribute("points", "16 8 20 8 23 11 23 16 16 16 16 8");
+                var c1 = document.createElementNS(svgNs, "circle");
+                c1.setAttribute("cx", "5.5");
+                c1.setAttribute("cy", "18.5");
+                c1.setAttribute("r", "2.5");
+                var c2 = document.createElementNS(svgNs, "circle");
+                c2.setAttribute("cx", "18.5");
+                c2.setAttribute("cy", "18.5");
+                c2.setAttribute("r", "2.5");
+                vanSvg.appendChild(r1);
+                vanSvg.appendChild(p1);
+                vanSvg.appendChild(c1);
+                vanSvg.appendChild(c2);
+                iconDiv.appendChild(vanSvg);
+                var hDiv = document.createElement("div");
+                hDiv.style.cssText = "font-size: 14px; font-weight: 700; color: #1E293B;";
+                hDiv.textContent = "No active trips scheduled.";
+                var subDiv = document.createElement("div");
+                subDiv.style.cssText = "font-size: 12px; margin-top: 4px; color: #64748B;";
+                subDiv.textContent = "Vehicle is idle and available at hub for immediate deployment.";
+                emptyBox.appendChild(iconDiv);
+                emptyBox.appendChild(hDiv);
+                emptyBox.appendChild(subDiv);
+                tripFeed.appendChild(emptyBox);
             } else {
-                matchingTrips.forEach(trip => {
-                    const cleanTripId = (trip.id || "").replace(/^#/, "");
-                    const card = document.createElement("div");
+                matchingTrips.forEach(function (trip) {
+                    var card = document.createElement("div");
                     card.style.cssText = "background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center;";
-                    card.innerHTML = `
-                        <div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <span style="font-weight: 700; color: #D32F2F; font-size: 13px;">#${escapeHTML(cleanTripId)}</span>
-                                <span style="font-size: 11px; font-weight: 600; color: #111827;">${escapeHTML(trip.client || "Corporate Client")}</span>
-                                <span style="background: #E8F5E9; color: #2E7D32; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;">${escapeHTML(trip.status || "Assigned")}</span>
-                            </div>
-                            <div style="font-size: 13px; font-weight: 600; color: #111827; margin-top: 4px;">
-                                ${escapeHTML(trip.route || trip.corridor || "Metro Manila Corporate Corridor")}
-                            </div>
-                            <div style="font-size: 11px; color: #64748B; margin-top: 2px;">
-                                Window: <strong>${escapeHTML(trip.schedule || trip.pickupWindow || "Live Service Window")}</strong> &bull; Driver: <strong>${escapeHTML(trip.driverAssigned || trip.assignedDriver || "Rostered Duty Pilot")}</strong>
-                            </div>
-                        </div>
-                        <div>
-                            <span style="font-size: 11px; color: #15803D; font-weight: 600; background: #DCFCE7; padding: 4px 8px; border-radius: 4px;">Corridor Cleared</span>
-                        </div>
-                    `;
+
+                    var leftDiv = document.createElement("div");
+                    var topRow = document.createElement("div");
+                    topRow.style.cssText = "display: flex; align-items: center; gap: 8px;";
+
+                    var idSpan = document.createElement("span");
+                    idSpan.style.cssText = "font-weight: 700; color: #D32F2F; font-size: 13px;";
+                    idSpan.className = "tabular-nums";
+                    idSpan.textContent = trip.displayId;
+
+                    var clientSpan = document.createElement("span");
+                    clientSpan.style.cssText = "font-size: 11px; font-weight: 600; color: #1E293B;";
+                    clientSpan.textContent = trip.client;
+
+                    var statSpan = document.createElement("span");
+                    statSpan.style.cssText = "background: #E8F5E9; color: #15803D; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;";
+                    statSpan.textContent = window.RoverFormat ? window.RoverFormat.formatLabel(trip.statusCode || trip.status) : trip.status;
+
+                    topRow.appendChild(idSpan);
+                    topRow.appendChild(clientSpan);
+                    topRow.appendChild(statSpan);
+
+                    var routeDiv = document.createElement("div");
+                    routeDiv.style.cssText = "font-size: 13px; font-weight: 600; color: #1E293B; margin-top: 4px;";
+                    routeDiv.textContent = trip.route;
+
+                    var metaDiv = document.createElement("div");
+                    metaDiv.style.cssText = "font-size: 11px; color: #64748B; margin-top: 2px;";
+                    metaDiv.textContent = "Window: " + trip.schedule + " \u2022 Driver: " + (trip.driverName || "Unassigned");
+
+                    leftDiv.appendChild(topRow);
+                    leftDiv.appendChild(routeDiv);
+                    leftDiv.appendChild(metaDiv);
+
+                    var rightDiv = document.createElement("div");
+                    var badgeSpan = document.createElement("span");
+                    badgeSpan.style.cssText = "font-size: 11px; color: #15803D; font-weight: 600; background: #DCFCE7; padding: 4px 8px; border-radius: 4px;";
+                    badgeSpan.textContent = "Corridor Logged";
+                    rightDiv.appendChild(badgeSpan);
+
+                    card.appendChild(leftDiv);
+                    card.appendChild(rightDiv);
                     tripFeed.appendChild(card);
                 });
             }
@@ -402,24 +581,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function closeScheduleModal() {
-        if (!vehicleScheduleModal) return;
-        vehicleScheduleModal.style.display = "none";
+        if (vehicleScheduleModal) vehicleScheduleModal.style.display = "none";
     }
 
-    if (closeVehicleScheduleModalBtn) {
-        closeVehicleScheduleModalBtn.addEventListener("click", closeScheduleModal);
-    }
-
-    if (closeVehicleScheduleModalFooterBtn) {
-        closeVehicleScheduleModalFooterBtn.addEventListener("click", closeScheduleModal);
-    }
-
+    if (closeVehicleScheduleModalBtn) closeVehicleScheduleModalBtn.addEventListener("click", closeScheduleModal);
+    if (closeVehicleScheduleModalFooterBtn) closeVehicleScheduleModalFooterBtn.addEventListener("click", closeScheduleModal);
     if (vehicleScheduleModal) {
-        vehicleScheduleModal.addEventListener("click", (e) => {
+        vehicleScheduleModal.addEventListener("click", function (e) {
             if (e.target === vehicleScheduleModal) closeScheduleModal();
         });
     }
 
-    // Initial render
-    renderFleetTable();
+    await loadFleetData();
 });

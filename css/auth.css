@@ -143,16 +143,17 @@
 }
 
 .form-container h2 {
-    font-size: 2rem;
+    font-size: 1.5rem;
     font-weight: 700;
+    line-height: 1.25;
     margin-bottom: 0.5rem;
-    color: #212121;
+    color: #1E293B;
 }
 
 .form-subtext {
-    color: #757575;
+    color: #64748B;
     margin-bottom: 2rem;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
 .input-group {
@@ -165,17 +166,23 @@
     left: 1rem;
     top: 50%;
     transform: translateY(-50%);
-    color: #9E9E9E;
-    font-size: 1.2rem;
+    color: #64748B;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
 }
 
 .input-group input {
     width: 100%;
-    padding: 1rem 1rem 1rem 3rem;
-    border: 1px solid var(--color-border-input, #E0E0E0);
-    border-radius: 8px;
+    height: var(--control-height-lg, 44px);
+    padding: 0 12px 0 2.75rem;
+    border: 1px solid var(--color-border-input, #CBD5E1);
+    border-radius: var(--control-radius, 6px);
     font-family: inherit;
-    font-size: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    color: #1E293B;
     outline: none;
     box-sizing: border-box;
     transition: border-color 0.2s;
@@ -187,13 +194,14 @@
 
 .right-panel .btn-primary {
     width: 100%;
-    padding: 1rem;
+    height: var(--control-height-lg, 44px);
+    padding: 0 14px;
     background-color: var(--color-primary, #D32F2F);
     color: #FFFFFF;
-    border: none;
-    border-radius: 8px;
+    border: 1px solid var(--color-primary, #D32F2F);
+    border-radius: var(--control-radius, 6px);
     font-weight: 600;
-    font-size: 1rem;
+    font-size: 0.875rem;
     cursor: pointer;
     margin-bottom: 1rem;
     transition: background-color 0.2s;
@@ -236,17 +244,19 @@
 
 .secondary-auth {
     display: flex;
-    gap: 1rem;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 2rem;
 }
 
 .btn-tertiary {
     flex: 1;
-    padding: 0.75rem;
-    background-color: #F5F5F5;
-    color: #424242;
-    border: 1px solid #E0E0E0;
-    border-radius: 8px;
+    height: var(--control-height, 38px);
+    padding: 0 14px;
+    background-color: #FFFFFF;
+    color: #1E293B;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
     font-weight: 600;
     font-size: 0.875rem;
     cursor: pointer;
@@ -254,7 +264,8 @@
 }
 
 .btn-tertiary:hover {
-    background-color: #EEEEEE;
+    background-color: #F8FAFC;
+    border-color: #94A3B8;
 }
 
 .request-access-box {

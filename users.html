@@ -3,30 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | User Management</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/admin-portal.css">
 </head>
-<body>
+<body class="auth-pending">
     <div class="admin-layout">
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
                 <h2>ROVER</h2>
-                <div class="subtext">ADMIN PORTAL &bull; FLEET SYSTEMS</div>
+                <div id="sidebarSubtext" class="subtext">ADMIN PORTAL &bull; FLEET SYSTEMS</div>
             </div>
-            <nav class="sidebar-nav">
-                <a href="admin.html" class="nav-item">Dashboard</a>
+            <nav class="sidebar-nav" id="sidebarNav">
                 <a href="admin.html" class="nav-item">KYC Verification</a>
                 <a href="admin-service-orders.html" class="nav-item">Dispatch Confirmation</a>
+                <a href="billing-review.html" class="nav-item">Billing Review</a>
+                <a href="manager.html" class="nav-item">Fleet Telemetry</a>
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
                 <a href="users.html" class="nav-item active">User Management</a>
-                <a href="users.html" class="nav-item">Driver Directory</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="javascript:void(0)" class="nav-item">Expense Reports</a>
+                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-015">Financial Reports <span class="nav-soon-pill">PB-015</span></a>
             </nav>
             <div class="sidebar-footer">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -51,7 +49,7 @@
             <!-- Top Navigation -->
             <header class="top-nav">
                 <div class="search-bar">
-                    <input type="text" placeholder="Search accounts, fleets, or drivers..." style="width: 380px; padding: 8px 14px; border: 1px solid #E0E0E0; border-radius: 6px; font-size: 13px; outline: none; background: #FFFFFF; font-family: inherit;">
+                    <input type="text" placeholder="Search accounts, fleets, or drivers..." style="width: 360px;">
                 </div>
                 <div class="top-nav-right" style="display: flex; align-items: center; gap: 1.25rem;">
                     <div class="badge pill-badge" style="background: #E8F5E9; border-radius: 16px; padding: 6px 14px; font-size: 12px; font-weight: 600; color: #2E7D32; display: flex; align-items: center; gap: 6px; border: 1px solid #C8E6C9;">
@@ -75,8 +73,8 @@
                     <h1>System Access & User Management</h1>
                 </div>
                 <div class="header-actions">
-                    <button class="btn-ghost">Audit Log Archive</button>
-                    <button class="btn-primary-small">Export Audit Log</button>
+                    <button id="usersAuditLogBtn" type="button" class="btn-ghost">Audit Log Archive</button>
+                    <button id="usersExportBtn" type="button" class="btn-ghost">Export Audit Log</button>
                 </div>
             </div>
 
@@ -105,13 +103,14 @@
                     <div class="search-bar">
                         <input type="text" placeholder="Filter users by name or email...">
                     </div>
-                    <div class="toolbar-actions" style="display: flex; gap: 1rem; align-items: center;">
-                        <span style="font-size: 0.875rem; color: #757575; font-weight: 500;">Filter:</span>
-                        <button class="btn-ghost" style="padding: 0.5rem 1rem;">All Roles</button>
-                        <button class="btn-ghost" style="padding: 0.5rem 1rem;">Managers</button>
-                        <button class="btn-ghost" style="padding: 0.5rem 1rem;">Drivers</button>
-                        <button class="btn-ghost" style="padding: 0.5rem 1rem;">Admins</button>
-                        <button id="openProvisionBtn" class="btn-primary-small">+ Provision New User</button>
+                    <div class="toolbar-actions" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                        <span style="font-size: 0.875rem; color: #64748B; font-weight: 500;">Filter:</span>
+                        <button type="button" class="btn-ghost" data-filter="all">All Roles</button>
+                        <button type="button" class="btn-ghost" data-filter="manager">Managers</button>
+                        <button type="button" class="btn-ghost" data-filter="driver">Drivers</button>
+                        <button type="button" class="btn-ghost" data-filter="admin">Admins</button>
+                        <button type="button" class="btn-ghost" data-filter="client">Clients</button>
+                        <button type="button" id="openProvisionBtn" class="btn-primary-small">+ Provision New User</button>
                     </div>
                 </div>
                 <table class="data-table">
@@ -158,10 +157,10 @@
             <div class="form-group">
                 <label>Role Assignment</label>
                 <select id="newUserRole">
-                    <option value="Admin">Admin</option>
-                    <option value="Manager">Manager</option>
-                    <option value="Driver">Driver</option>
-                    <option value="Client">Client</option>
+                    <option value="admin">Admin</option>
+                    <option value="manager">Manager</option>
+                    <option value="driver">Driver</option>
+                    <option value="client">Client</option>
                 </select>
             </div>
 
@@ -172,6 +171,9 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
     <script src="js/admin-portal.js"></script>
 </body>
