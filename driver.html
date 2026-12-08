@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
-    <title>ROVER | Driver Operations Terminal (PB-010)</title>
+    <title>ROVER | Driver Operations Terminal</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/driver.css">
 </head>
@@ -44,7 +44,7 @@
             <!-- Top Navigation Header -->
             <header class="top-nav">
                 <div class="top-nav-left">
-                    <div class="breadcrumbs" id="driverBreadcrumb">OPERATIONS / DRIVER TERMINAL / FORM PB-010</div>
+                    <div class="breadcrumbs" id="driverBreadcrumb">OPERATIONS / DRIVER TERMINAL</div>
                     <span class="driver-duty-badge" id="driverDutyBadge">
                         <span class="duty-dot" id="driverDutyDot"></span>
                         <span id="driverDutyText">Available &bull; Telemetry Live</span>
@@ -149,14 +149,15 @@
                             <!-- Populated dynamically via js/driver.js using textContent -->
                         </tbody>
                     </table>
+                    <div id="driverTripsPaginationBar" style="display: none;"></div>
                 </section>
 
-                <!-- PB-016 Placeholder Section (Shown when "Report Damage / Incident" is selected) -->
+                <!-- Incident Reporting Placeholder Section (Shown when "Report Damage / Incident" is selected) -->
                 <section class="incident-placeholder-card" id="incidentPlaceholderSection" hidden>
                     <div class="placeholder-header">
-                        <span class="pb-badge">FORM PB-016 &bull; COMING SOON</span>
+                        <span class="pb-badge">COMING SOON</span>
                         <h2>Vehicle Damage &amp; Road Incident Reporting</h2>
-                        <p>This module is reserved for Product Backlog Item PB-016. Drivers will be able to log pre-trip defects, expressway incidents, and photo evidence directly tied to their assigned commercial unit.</p>
+                        <p>This module is scheduled for an upcoming release. Drivers will be able to log pre-trip defects, expressway incidents, and photo evidence directly tied to their assigned commercial unit.</p>
                     </div>
                     <div class="placeholder-meta-grid">
                         <div class="placeholder-info-box">
@@ -173,14 +174,14 @@
                         </div>
                     </div>
                     <div class="placeholder-actions">
-                        <button type="button" class="btn-primary-crimson" id="returnToAssignedTripsBtn">Return to Assigned Trips</button>
+                        <button type="button" class="btn btn-primary btn-primary-crimson" id="returnToAssignedTripsBtn">Return to Assigned Trips</button>
                     </div>
                 </section>
             </div>
         </main>
     </div>
 
-    <!-- In-Page Trip Manifest & Status Update Modal (PB-010) -->
+    <!-- In-Page Trip Manifest & Status Update Modal -->
     <div id="driverTripUpdateModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTripTitle">
         <div class="modal-shell pb010-modal-shell">
             <!-- Modal Header (#2C1E1E) -->
@@ -201,7 +202,6 @@
                     </div>
                 </div>
                 <div class="modal-header-right">
-                    <span class="form-badge-pb010">FORM PB-010</span>
                     <button type="button" class="modal-close-btn" id="closeDriverTripModalBtn" aria-label="Close modal">&times;</button>
                 </div>
             </div>
@@ -312,8 +312,8 @@
                     Ready to log next operational milestone.
                 </div>
                 <div class="footer-action-buttons">
-                    <button type="button" class="btn-secondary-outline" id="cancelDriverTripModalBtn">Cancel</button>
-                    <button type="button" class="btn-primary-crimson" id="confirmTripStatusBtn">Confirm &amp; Log Status Update</button>
+                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="cancelDriverTripModalBtn">Cancel</button>
+                    <button type="button" class="btn btn-primary btn-primary-crimson" id="confirmTripStatusBtn">Confirm &amp; Log Status Update</button>
                 </div>
             </div>
         </div>

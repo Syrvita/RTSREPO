@@ -30,7 +30,7 @@
                 <p style="font-size: 0.875rem; color: #757575; margin: 0;">Submit your corporate details for compliance verification and onboarding.</p>
             </div>
             <div style="text-align: right; background: #FAFAFA; padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid #E0E0E0;">
-                <div style="font-size: 0.75rem; font-weight: 700; color: #424242; margin-bottom: 0.25rem;">FORM CODE PB-001 (Rev. 2025)</div>
+                <div style="font-size: 0.75rem; font-weight: 700; color: #424242; margin-bottom: 0.25rem;">CORPORATE ONBOARDING (Rev. 2025)</div>
                 <div style="font-size: 0.75rem; color: #166534; font-weight: 600; display: flex; align-items: center; gap: 0.375rem; justify-content: flex-end;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     SEC Compliance Ready
@@ -100,8 +100,8 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #EEEEEE;">
-                <button type="button" id="btnCancel" class="btn-ghost">Cancel</button>
-                <button type="button" id="btnNextStep" class="btn-primary-small">NEXT STEP &rarr;</button>
+                <button type="button" id="btnCancel" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="btnNextStep" class="btn btn-primary">NEXT STEP &rarr;</button>
             </div>
         </div>
 
@@ -169,8 +169,8 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #EEEEEE;">
-                <button type="button" id="btnPrevStep" class="btn-ghost">&larr; Back</button>
-                <button type="button" id="btnSubmitReg" class="btn-primary-small" style="background: #D32F2F;">SUBMIT REGISTRATION &rarr;</button>
+                <button type="button" id="btnPrevStep" class="btn btn-secondary">&larr; Back</button>
+                <button type="button" id="btnSubmitReg" class="btn btn-primary">SUBMIT REGISTRATION &rarr;</button>
             </div>
         </div>
 
@@ -179,11 +179,11 @@
             <div style="width: 56px; height: 56px; border-radius: 50%; background: #DCFCE7; color: #16A34A; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem;">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
             </div>
-            <div style="background: #E8F5E9; color: #2E7D32; display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 1.5rem;">
-                PB-001 (REV. 2025) &bull; SUBMISSION COMPLETE
+            <div id="regSuccessStatusPill" style="background: #E8F5E9; color: #2E7D32; display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 1.5rem;">
+                PENDING ADMIN APPROVAL
             </div>
-            <h2 style="font-size: 1.75rem; color: #212121; margin-bottom: 0.5rem;">Corporate Application Under Review</h2>
-            <p style="font-size: 0.875rem; color: #757575; margin-bottom: 2rem;">Your registration details and compliance documents have been securely transmitted to our underwriting team.</p>
+            <h2 style="font-size: 1.75rem; color: #212121; margin-bottom: 0.5rem;">Pending Admin Approval</h2>
+            <p id="regSuccessMessage" style="font-size: 0.875rem; color: #757575; margin-bottom: 2rem;">Your corporate KYC submission is now awaiting ROVER Administrator verification before portal access is unlocked.</p>
             
             <div class=" form-ref-box" style="background: #FAFAFA; border: 1px solid #EEEEEE; border-radius: 8px; padding: 1.5rem; max-width: 400px; margin: 0 auto 2.5rem auto;">
                 <div style="font-size: 0.75rem; font-weight: 700; color: #64748B; margin-bottom: 0.5rem;">APPLICATION REFERENCE</div>
@@ -193,7 +193,7 @@
                 </div>
             </div>
 
-            <button type="button" id="btnReturnLogin" class="btn-primary-small">Return to Login &rarr;</button>
+            <button type="button" id="btnReturnLogin" class="btn btn-primary">Return to Login &rarr;</button>
         </div>
     </main>
 

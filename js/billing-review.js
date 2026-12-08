@@ -1,6 +1,6 @@
 /**
  * ROVER FLEET SYSTEMS - ADMIN BILLING REVIEW & CLIENT RELEASE GATE (js/billing-review.js)
- * PB-013: Admin Billing Governance Gate between Multi-Unit Manager Billing (PB-012) & Client Settlement (PB-014)
+ * Admin Billing Governance Gate between Multi-Unit Manager Billing & Client Settlement
  * Zero-Trust Supabase Auth + Live Invoices & Notifications
  */
 
@@ -43,6 +43,7 @@
         var queueCache = { invoices: [], reservations: [] };
         var currentFilter = "all";
         var currentSearch = "";
+        var billingReviewPage = 1;
         var activeModalInvoiceId = null;
         var isModalReadOnly = false;
 
@@ -135,7 +136,7 @@
                             slotLabel: alloc.slotLabel,
                             model: alloc.vehicleModel,
                             plate: alloc.vehiclePlate || "Unassigned",
-                            driverName: alloc.driverName || "Unassigned Pilot",
+                            driverName: alloc.driverName || "Unassigned Driver",
                             odoDelta: dKm,
                             charterCost: round2(Number(alloc.dailyRatePhp || 5500) * billableDays)
                         });
@@ -148,7 +149,7 @@
                         slotLabel: "Unit 1 of 1",
                         model: model,
                         plate: plate,
-                        driverName: (reservation && reservation.driverName) || "Rostered Pilot",
+                        driverName: (reservation && reservation.driverName) || "Rostered Driver",
                         odoDelta: odoDelta,
                         charterCost: inv.baseRate
                     });
@@ -209,10 +210,22 @@
                 return true;
             });
 
+            var pagEl = document.getElementById("adminBillingPaginationBar");
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filtered, billingReviewPage, 10)
+                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+            billingReviewPage = pageState.currentPage;
+            if (pagEl && window.RoverPagination) {
+                window.RoverPagination.renderBar(pagEl, pageState, function (nextPage) {
+                    billingReviewPage = nextPage;
+                    renderAuditTable(rows);
+                });
+            }
+
             if (filtered.length === 0) {
                 var tr = document.createElement("tr");
                 var td = document.createElement("td");
-                td.colSpan = 8;
+                td.colSpan = 6;
                 td.className = "empty-table-cell";
                 td.textContent = "No billing reports match the active audit filter.";
                 tr.appendChild(td);
@@ -220,46 +233,38 @@
                 return;
             }
 
-            filtered.forEach(function (row) {
+            pageState.pageItems.forEach(function (row) {
                 var tr = document.createElement("tr");
                 var inv = row.invoice;
                 var tel = row.telemetry;
 
+                // 1. Invoice & Booking
                 var tdInv = document.createElement("td");
                 var invSpan = document.createElement("div");
                 invSpan.className = "cell-invoice-id";
-                invSpan.textContent = inv.invoiceId;
-                var vatSub = document.createElement("div");
-                vatSub.className = "cell-sub-text";
-                vatSub.textContent = "12% PH VAT";
+                invSpan.textContent = inv.invoiceId + " \u2022 " + inv.reservationId;
+                var subMeta = document.createElement("div");
+                subMeta.className = "cell-subtext";
+                subMeta.textContent = "By " + inv.generatedBy + " \u2022 " + formatTimestampShort(inv.generatedAt);
                 tdInv.appendChild(invSpan);
-                tdInv.appendChild(vatSub);
+                tdInv.appendChild(subMeta);
                 tr.appendChild(tdInv);
 
-                var tdBook = document.createElement("td");
-                var bookSpan = document.createElement("div");
-                bookSpan.className = "cell-booking-id";
-                bookSpan.textContent = inv.reservationId;
-                var odoSub = document.createElement("div");
-                odoSub.className = "cell-sub-text mono-value";
-                odoSub.textContent = tel.odoDelta + " km (" + tel.unitCount + (tel.unitCount === 1 ? " unit)" : " units)");
-                tdBook.appendChild(bookSpan);
-                tdBook.appendChild(odoSub);
-                tr.appendChild(tdBook);
-
+                // 2. Corporate Client
                 var tdClient = document.createElement("td");
                 var clientMain = document.createElement("div");
                 clientMain.className = "cell-strong";
                 clientMain.textContent = inv.clientName;
+                var clientSub = document.createElement("div");
+                clientSub.className = "cell-subtext";
+                clientSub.textContent = row.category === "confirmed"
+                    ? "Released to Client"
+                    : ((inv.reservation && inv.reservation.clientContact) ? ("Attn: " + inv.reservation.clientContact) : "Corporate Account");
                 tdClient.appendChild(clientMain);
-                if (row.category === "confirmed") {
-                    var paySub = document.createElement("div");
-                    paySub.className = "cell-sub-text";
-                    paySub.textContent = "Released to Client";
-                    tdClient.appendChild(paySub);
-                }
+                tdClient.appendChild(clientSub);
                 tr.appendChild(tdClient);
 
+                // 3. Vehicle & Corridor
                 var tdUnit = document.createElement("td");
                 var unitMain = document.createElement("div");
                 unitMain.className = "cell-strong";
@@ -269,48 +274,42 @@
                 pBadge.textContent = tel.plate;
                 unitMain.appendChild(pBadge);
                 var routeSub = document.createElement("div");
-                routeSub.className = "cell-sub-text";
-                routeSub.textContent = inv.route;
+                routeSub.className = "cell-subtext";
+                routeSub.textContent = inv.route + " \u2022 " + tel.odoDelta + " km (" + tel.unitCount + (tel.unitCount === 1 ? " unit)" : " units)");
                 tdUnit.appendChild(unitMain);
                 tdUnit.appendChild(routeSub);
                 tr.appendChild(tdUnit);
 
+                // 4. Net Payable (PHP)
                 var tdNet = document.createElement("td");
                 var netMain = document.createElement("div");
                 netMain.className = "mono-value cell-strong";
                 netMain.textContent = formatPHP(inv.netTotal);
-                tdNet.appendChild(netMain);
+                var netSub = document.createElement("div");
+                netSub.className = "cell-subtext";
                 if (inv.discountAmount > 0) {
-                    var discSub = document.createElement("div");
-                    discSub.className = "cell-sub-text";
-                    discSub.textContent = "Disc: -" + formatPHP(inv.discountAmount);
-                    tdNet.appendChild(discSub);
+                    netSub.textContent = "Discount: -" + formatPHP(inv.discountAmount) + (inv.discountType === "percentage" ? (" (" + inv.discountValue + "%)") : "");
+                } else {
+                    netSub.textContent = "12% PH VAT";
                 }
+                tdNet.appendChild(netMain);
+                tdNet.appendChild(netSub);
                 tr.appendChild(tdNet);
 
-                var tdSub = document.createElement("td");
-                var subBy = document.createElement("div");
-                subBy.className = "cell-strong";
-                subBy.textContent = inv.generatedBy;
-                var subAt = document.createElement("div");
-                subAt.className = "cell-sub-text";
-                subAt.textContent = formatTimestampShort(inv.generatedAt);
-                tdSub.appendChild(subBy);
-                tdSub.appendChild(subAt);
-                tr.appendChild(tdSub);
-
+                // 5. Audit Status
                 var tdStatus = document.createElement("td");
                 tdStatus.appendChild(buildAuditStatusPill(row.category, row.statusLabel));
                 tr.appendChild(tdStatus);
 
+                // 6. Actions
                 var tdAct = document.createElement("td");
                 var actBtn = document.createElement("button");
                 actBtn.type = "button";
                 if (row.category === "pending") {
-                    actBtn.className = "btn-table-crimson";
+                    actBtn.className = "btn btn-table-action btn-sm";
                     actBtn.textContent = "Review & Audit";
                 } else {
-                    actBtn.className = "btn-table-outline";
+                    actBtn.className = "btn btn-secondary btn-sm";
                     actBtn.textContent = "View Audit Record";
                 }
                 actBtn.addEventListener("click", function () { openBillingAuditModal(inv.id); });
@@ -341,7 +340,7 @@
 
                 var mid = document.createElement("div");
                 mid.style.cssText = "color:#475569;font-size:0.75rem;";
-                mid.textContent = "Pilot: " + u.driverName + " • Odo Delta: " + u.odoDelta + " km";
+                mid.textContent = "Driver: " + u.driverName + " \u2022 Odo Delta: " + u.odoDelta + " km";
 
                 var right = document.createElement("div");
                 right.style.cssText = "font-weight:700;color:#1E293B;";
@@ -388,7 +387,7 @@
 
             var completionLabel = tel.completionTimestamp
                 ? ("Completed " + formatTimestampShort(tel.completionTimestamp))
-                : "Completed (PB-010)";
+                : "Completed";
             var odoRangeLabel = (tel.unitCount === 1 && tel.odoStart !== null && tel.odoEnd !== null)
                 ? (" \u2022 Odo " + tel.odoStart.toLocaleString() + "\u2192" + tel.odoEnd.toLocaleString() + " km (" + tel.odoDelta + " km)")
                 : (" \u2022 Total Delta " + tel.odoDelta + " km (" + tel.unitCount + (tel.unitCount === 1 ? " unit)" : " units)"));
@@ -410,13 +409,22 @@
             setText("auditLineTolls", formatPHP(inv.tollFees));
             setText("auditLineOvertime", formatPHP(inv.overtimeSurcharge));
             setText("auditLineGross", formatPHP(inv.grossSubtotal));
+            var hasDisc = inv.discountAmount > 0 || inv.discountValue > 0;
+            var discLabelText = hasDisc
+                ? ("Corporate Discount (" + (inv.discountType === "percentage" ? ("Percentage: " + inv.discountValue + "%") : ("Fixed Amount: " + formatPHP(inv.discountValue))) + ")")
+                : "Corporate / Contractual Discount";
+            setText("auditLineDiscountLabel", discLabelText);
             setText("auditLineDiscount", "-" + formatPHP(inv.discountAmount));
 
             var discReasonEl = document.getElementById("auditLineDiscountReason");
+            var discNotesText = inv.discountNotes || inv.discountReason || "";
             if (discReasonEl) {
-                if (inv.discountAmount > 0 && inv.discountReason) {
+                if (hasDisc && discNotesText) {
                     discReasonEl.hidden = false;
-                    discReasonEl.textContent = "Discount Reason: " + inv.discountReason;
+                    discReasonEl.textContent = "Discount Remarks: " + discNotesText;
+                } else if (hasDisc) {
+                    discReasonEl.hidden = false;
+                    discReasonEl.textContent = "Discount Remarks: No justification note provided.";
                 } else {
                     discReasonEl.hidden = true;
                     discReasonEl.textContent = "";
@@ -528,7 +536,7 @@
                 var dispCode = window.RoverDB.shortCode(updated.id, "INV");
                 closeBillingAuditModal();
                 await loadAuditQueue();
-                showToast("Invoice " + dispCode + " returned to Manager PB-012 queue for revision.", true);
+                showToast("Invoice " + dispCode + " returned to Manager billing queue for revision.", true);
             } catch (err) {
                 if (alertBox) {
                     alertBox.hidden = false;
@@ -544,6 +552,7 @@
                 document.querySelectorAll("#auditFilterTabs .filter-btn").forEach(function (b) { b.classList.remove("active"); });
                 btn.classList.add("active");
                 currentFilter = btn.getAttribute("data-filter") || "all";
+                billingReviewPage = 1;
                 renderAll();
             });
         });
@@ -552,6 +561,7 @@
         if (searchInput) {
             searchInput.addEventListener("input", function (e) {
                 currentSearch = e.target.value || "";
+                billingReviewPage = 1;
                 renderAll();
             });
         }
@@ -560,7 +570,7 @@
         if (syncBtn) {
             syncBtn.addEventListener("click", async function () {
                 await loadAuditQueue();
-                showToast("Admin billing audit queue synced with Manager PB-012 submissions.", false);
+                showToast("Admin billing audit queue synced with Manager submissions.", false);
             });
         }
 
@@ -593,7 +603,7 @@
                 var url = URL.createObjectURL(blob);
                 var link = document.createElement("a");
                 link.href = url;
-                link.download = "rover_pb013_billing_audit_" + Date.now() + ".csv";
+                link.download = "rover_billing_audit_" + Date.now() + ".csv";
                 link.click();
             });
         }

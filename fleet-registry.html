@@ -22,7 +22,7 @@
                 <a href="fleet-registry.html" class="nav-item active">Fleet Registry</a>
                 <a href="invoicing.html" class="nav-item">Billing &amp; Invoicing</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-016">Maintenance Logs <span class="nav-soon-pill">PB-016</span></a>
+                <a href="#" class="nav-item nav-item-upcoming">Maintenance Logs</a>
             </nav>
             <div class="sidebar-footer">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -131,37 +131,37 @@
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>UNIT ID</th>
-                                <th>VEHICLE MODEL</th>
-                                <th>CLASSIFICATION</th>
-                                <th>CAPACITY</th>
-                                <th>STATUS</th>
-                                <th>ALLOCATION BUFFER / TRIP</th>
-                                <th>ACTIONS</th>
+                                <th>Vehicle &amp; Plate</th>
+                                <th>Classification</th>
+                                <th>Capacity</th>
+                                <th>Status</th>
+                                <th>Allocation Buffer / Trip</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="fleetTableBody">
                             <!-- Populated dynamically via js/fleet-registry.js -->
                         </tbody>
                     </table>
+                    <div id="fleetPaginationBar" style="display: none;"></div>
                 </div>
             </div>
         </main>
     </div>
 
     <!-- MODAL 1: REGISTER NEW ASSET (#addVehicleModal) -->
-    <div id="addVehicleModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="modal-window" style="background: #FFFFFF; width: 620px; max-width: 95vw; max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border: 1px solid #ECEFF1;">
+    <div id="addVehicleModal" class="modal-backdrop rover-modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window rover-modal-window" style="background: #FFFFFF; width: 620px; max-width: min(92vw, 620px); max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
             <!-- Header -->
-            <div style="padding: 20px 24px; border-bottom: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: flex-start; background: #FFFFFF;">
+            <div class="rover-modal-header" style="padding: 18px 24px; display: flex; justify-content: space-between; align-items: flex-start; background: #2C1E1E; color: #FFFFFF;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #111827;">Register New Fleet Asset</h2>
-                        <span style="background: #E3F2FD; color: #1976D2; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">FLEET INTAKE</span>
+                        <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #FFFFFF;">Register New Fleet Asset</h2>
+                        <span style="background: rgba(255, 255, 255, 0.12); color: #F8FAFC; border: 1px solid rgba(255, 255, 255, 0.22); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">FLEET INTAKE</span>
                     </div>
-                    <p style="margin: 4px 0 0; font-size: 12px; color: #6B7280;">Enroll a Philippine commercial van into the active operational roster.</p>
+                    <p style="margin: 4px 0 0; font-size: 12px; color: #CBD5E1;">Enroll a Philippine commercial van into the active operational roster.</p>
                 </div>
-                <button type="button" id="closeAddVehicleModalTopBtn" style="background: none; border: none; font-size: 24px; color: #9E9E9E; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
+                <button type="button" id="closeAddVehicleModalTopBtn" style="background: none; border: none; font-size: 24px; color: #FFFFFF; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
             </div>
 
             <!-- Form Body -->
@@ -218,31 +218,28 @@
             </form>
 
             <!-- Footer -->
-            <div style="padding: 16px 24px; background: #FFFFFF; border-top: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 11px; color: #6B7280;">Registered asset is immediately indexed in the live Supabase fleet registry.</span>
-                <div style="display: flex; gap: 10px;">
-                    <button type="button" id="closeAddVehicleModalBtn" class="btn btn-secondary">Cancel</button>
-                    <button type="button" id="saveNewVehicleBtn" class="btn btn-primary">
-                        Save Asset to Registry &rarr;
-                    </button>
-                </div>
+            <div class="rover-modal-footer" style="padding: 16px 24px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
+                <button type="button" id="closeAddVehicleModalBtn" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="saveNewVehicleBtn" class="btn btn-primary">
+                    Save Asset to Registry &rarr;
+                </button>
             </div>
         </div>
     </div>
 
     <!-- MODAL 2: IN-PAGE VEHICLE SCHEDULE MODAL (#vehicleScheduleModal) -->
-    <div id="vehicleScheduleModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="modal-window" style="background: #FFFFFF; width: 750px; max-width: 95vw; max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.3); border: 1px solid #ECEFF1;">
+    <div id="vehicleScheduleModal" class="modal-backdrop rover-modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="modal-window rover-modal-window" style="background: #FFFFFF; width: 750px; max-width: min(92vw, 750px); max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
             <!-- Header -->
-            <div style="padding: 20px 24px; border-bottom: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: flex-start; background: #FFFFFF;">
+            <div class="rover-modal-header" style="padding: 18px 24px; display: flex; justify-content: space-between; align-items: flex-start; background: #2C1E1E; color: #FFFFFF;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #111827;">Active Schedule &amp; Corridor Roster: <span id="scheduleModalUnitTitle" style="color: #D32F2F;">RV-VAN-104</span></h2>
-                        <span style="background: #E8F5E9; color: #2E7D32; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1px solid #C8E6C9; letter-spacing: 0.5px;">SCHEDULE AUDIT</span>
+                        <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #FFFFFF;">Active Schedule &amp; Corridor Roster: <span id="scheduleModalUnitTitle" style="color: #FCA5A5;">RV-VAN-104</span></h2>
+                        <span style="background: rgba(255, 255, 255, 0.12); color: #F8FAFC; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.22); letter-spacing: 0.5px;">SCHEDULE AUDIT</span>
                     </div>
-                    <p style="margin: 4px 0 0; font-size: 12px; color: #6B7280;">Live dispatch timeline and assigned trip corridors for this vehicle.</p>
+                    <p style="margin: 4px 0 0; font-size: 12px; color: #CBD5E1;">Live dispatch timeline and assigned trip corridors for this vehicle.</p>
                 </div>
-                <button type="button" id="closeVehicleScheduleModalBtn" style="background: none; border: none; font-size: 24px; color: #9E9E9E; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
+                <button type="button" id="closeVehicleScheduleModalBtn" style="background: none; border: none; font-size: 24px; color: #FFFFFF; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
             </div>
 
             <!-- Body -->
@@ -270,8 +267,7 @@
             </div>
 
             <!-- Footer -->
-            <div style="padding: 14px 24px; background: #FFFFFF; border-top: 1px solid #ECEFF1; display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 11px; color: #6B7280;">Live schedule synchronization with ROVER Enterprise database.</span>
+            <div class="rover-modal-footer" style="padding: 14px 24px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; align-items: center;">
                 <button type="button" id="closeVehicleScheduleModalFooterBtn" class="btn btn-secondary">Close Schedule</button>
             </div>
         </div>

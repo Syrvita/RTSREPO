@@ -112,7 +112,7 @@
 }
 
 .admin-portal-view .data-table th {
-    font-size: 0.75rem;
+    font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -121,7 +121,7 @@
 }
 
 .admin-portal-view .data-table td {
-    font-size: 0.875rem;
+    font-size: 15px;
     font-weight: 400;
     color: #1E293B;
     line-height: 1.45;
@@ -147,6 +147,8 @@
 .admin-portal-view .dossier-panel {
     width: 380px;
     flex-shrink: 0;
+    min-width: 0;
+    box-sizing: border-box;
     background-color: #FFFFFF;
     border: 1px solid var(--color-border, #E2E8F0);
     border-radius: 8px;
@@ -194,32 +196,64 @@
 .admin-portal-view .mock-pdf {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 1rem;
-    border: 1px solid #E0E0E0;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #E2E8F0;
     border-radius: 8px;
     margin-bottom: 0.75rem;
-    background-color: #FAFAFA;
+    background-color: #F8FAFC;
+    overflow: hidden;
+    box-sizing: border-box;
+    max-width: 100%;
+    width: 100%;
 }
 
 .admin-portal-view .mock-pdf .icon {
-    font-size: 1.5rem;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    color: #64748B;
 }
 
 .admin-portal-view .pdf-details {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .admin-portal-view .pdf-name {
+    display: block;
     font-size: 0.875rem;
     font-weight: 600;
-    color: #212121;
+    color: #1E293B;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-portal-view .pdf-filename {
+    display: block;
+    font-size: 0.8125rem;
+    color: #475569;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
 }
 
 .admin-portal-view .pdf-size {
+    display: block;
     font-size: 0.75rem;
-    color: #9E9E9E;
+    color: #64748B;
+    margin-top: 2px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .admin-portal-view .dossier-actions {
@@ -231,14 +265,14 @@
 
 .admin-portal-view .btn-ghost-reject {
     flex: 1;
-    height: var(--control-height, 38px);
+    height: var(--control-height, 40px);
     padding: 0 14px;
     background: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    color: #1E293B;
+    border: 1px solid #FCA5A5;
+    color: #B91C1C;
     border-radius: var(--control-radius, 6px);
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     line-height: 1.25;
     cursor: pointer;
     transition: all 0.2s;
@@ -246,30 +280,30 @@
 }
 
 .admin-portal-view .btn-ghost-reject:hover {
-    background-color: #F8FAFC;
-    color: #D32F2F;
-    border-color: #D32F2F;
+    background-color: #FEF2F2;
+    color: #991B1B;
+    border-color: #DC2626;
 }
 
 .admin-portal-view .btn-primary-approve {
     flex: 1;
-    height: var(--control-height, 38px);
-    padding: 0 14px;
-    background-color: #D32F2F;
+    height: var(--control-height, 40px);
+    padding: 0 16px;
+    background-color: #15803D;
     color: #FFFFFF;
-    border: 1px solid #D32F2F;
+    border: 1px solid #15803D;
     border-radius: var(--control-radius, 6px);
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     line-height: 1.25;
     cursor: pointer;
-    transition: background-color 0.2s;
+    transition: background-color 0.2s, border-color 0.2s;
     font-family: inherit;
 }
 
 .admin-portal-view .btn-primary-approve:hover {
-    background-color: #B71C1C;
-    border-color: #B71C1C;
+    background-color: #166534;
+    border-color: #166534;
 }
 
 /* Bottom Banner */

@@ -1,6 +1,6 @@
 /**
  * ROVER Enterprise Fleet Systems
- * PB-018: Booking Demand Forecasting Engine
+ * Booking Demand Forecasting Engine
  * High-DPI Canvas Rendering & Live Supabase Reservation Telemetry Baseline
  */
 
@@ -22,22 +22,13 @@ document.addEventListener("DOMContentLoaded", async function () {
                 { href: "fleet-registry.html", label: "Fleet Registry" },
                 { href: "invoicing.html", label: "Billing & Invoicing" },
                 { href: "forecasting.html", label: "Demand Forecasting", active: true },
-                { href: "#", label: "Maintenance Logs", upcoming: "PB-016" }
+                { href: "#", label: "Maintenance Logs", upcoming: true }
             ];
             managerLinks.forEach(function (item) {
                 var a = document.createElement("a");
                 a.href = item.href;
                 a.className = "nav-item" + (item.active ? " active" : "") + (item.upcoming ? " nav-item-upcoming" : "");
-                if (item.upcoming) {
-                    a.setAttribute("data-upcoming-pb", item.upcoming);
-                    a.appendChild(document.createTextNode(item.label + " "));
-                    var pill = document.createElement("span");
-                    pill.className = "nav-soon-pill";
-                    pill.textContent = item.upcoming;
-                    a.appendChild(pill);
-                } else {
-                    a.textContent = item.label;
-                }
+                a.textContent = item.label;
                 nav.appendChild(a);
             });
         }
@@ -453,14 +444,40 @@ document.addEventListener("DOMContentLoaded", async function () {
         });
     }
 
+    var forecastPage = 1;
+    function applyProjectionsPagination(term) {
+        if (!projectionsTableBody) return;
+        var rows = Array.prototype.slice.call(projectionsTableBody.querySelectorAll("tr"));
+        var q = String(term || "").toLowerCase().trim();
+        var matching = rows.filter(function (row) {
+            var match = !q || (row.textContent || "").toLowerCase().includes(q);
+            row.style.display = "none";
+            return match;
+        });
+        var pagEl = document.getElementById("projectionsPaginationBar");
+        var pageState = window.RoverPagination
+            ? window.RoverPagination.paginate(matching, forecastPage, 10)
+            : { pageItems: matching, currentPage: 1, totalPages: 1, totalItems: matching.length, startIdx: 0, endIdx: matching.length };
+        forecastPage = pageState.currentPage;
+        pageState.pageItems.forEach(function (row) {
+            row.style.display = "";
+        });
+        if (pagEl && window.RoverPagination) {
+            window.RoverPagination.renderBar(pagEl, pageState, function (nextPage) {
+                forecastPage = nextPage;
+                applyProjectionsPagination(filterTableInput ? filterTableInput.value : "");
+            });
+        }
+    }
+
+    if (projectionsTableBody) {
+        applyProjectionsPagination("");
+    }
+
     if (filterTableInput && projectionsTableBody) {
         filterTableInput.addEventListener("input", function (e) {
-            var term = (e.target.value || "").toLowerCase();
-            var rows = projectionsTableBody.querySelectorAll("tr");
-            rows.forEach(function (row) {
-                var text = (row.textContent || "").toLowerCase();
-                row.style.display = text.includes(term) ? "" : "none";
-            });
+            forecastPage = 1;
+            applyProjectionsPagination(e.target.value || "");
         });
     }
 
@@ -476,7 +493,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             var url = URL.createObjectURL(blob);
             var link = document.createElement("a");
             link.href = url;
-            link.download = "PB-018_demand_forecast_" + Date.now() + ".csv";
+            link.download = "rover_demand_forecast_" + Date.now() + ".csv";
             link.click();
         });
     }

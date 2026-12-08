@@ -1,7 +1,7 @@
 /**
  * ROVER FLEET SYSTEMS - ADMIN PORTAL CONTROLLER (js/admin-portal.js)
  * Scoped Multi-Page Architecture (MPA)
- * Handles KYC Onboarding (admin.html / PB-002) & User Management / RBAC (users.html / PB-004)
+ * Handles KYC Onboarding (admin.html) & User Management / RBAC (users.html)
  */
 
 document.addEventListener("DOMContentLoaded", async function () {
@@ -30,8 +30,61 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     function fileNameFromPath(path) {
-        var parts = String(path || "").split("/");
+        if (window.RoverFormat && typeof window.RoverFormat.cleanFileName === "function") {
+            return window.RoverFormat.cleanFileName(path);
+        }
+        var parts = String(path || "").split("?")[0].split("/");
         return parts[parts.length - 1] || "document";
+    }
+
+    function buildDocumentCard(titleText, rawPath, accessText) {
+        var cleanName = fileNameFromPath(rawPath);
+        var card = document.createElement("div");
+        card.className = "rover-doc-card";
+        card.title = cleanName;
+
+        var icon = document.createElement("span");
+        icon.className = "rover-doc-icon";
+        icon.setAttribute("aria-hidden", "true");
+        var svgNs = "http://www.w3.org/2000/svg";
+        var docSvg = document.createElementNS(svgNs, "svg");
+        docSvg.setAttribute("width", "16");
+        docSvg.setAttribute("height", "16");
+        docSvg.setAttribute("viewBox", "0 0 24 24");
+        docSvg.setAttribute("fill", "none");
+        docSvg.setAttribute("stroke", "currentColor");
+        docSvg.setAttribute("stroke-width", "2");
+        var p1 = document.createElementNS(svgNs, "path");
+        p1.setAttribute("d", "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z");
+        var pl1 = document.createElementNS(svgNs, "polyline");
+        pl1.setAttribute("points", "14 2 14 8 20 8");
+        docSvg.appendChild(p1);
+        docSvg.appendChild(pl1);
+        icon.appendChild(docSvg);
+
+        var details = document.createElement("div");
+        details.className = "rover-doc-details";
+
+        var titleEl = document.createElement("span");
+        titleEl.className = "rover-doc-title";
+        titleEl.textContent = titleText || cleanName;
+        titleEl.title = titleEl.textContent;
+
+        var fileEl = document.createElement("span");
+        fileEl.className = "rover-doc-filename";
+        fileEl.textContent = cleanName;
+        fileEl.title = cleanName;
+
+        var accessEl = document.createElement("span");
+        accessEl.className = "rover-doc-access";
+        accessEl.textContent = accessText || "\u2022 Signed Access";
+
+        details.appendChild(titleEl);
+        details.appendChild(fileEl);
+        details.appendChild(accessEl);
+        card.appendChild(icon);
+        card.appendChild(details);
+        return card;
     }
 
     function isImagePath(path) {
@@ -39,7 +92,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     // =========================================================================
-    // 2. KYC ONBOARDING & LEGAL DOSSIER AUDIT CONTROLLER (admin.html - PB-002)
+    // 2. KYC ONBOARDING & LEGAL DOSSIER AUDIT CONTROLLER (admin.html)
     // =========================================================================
     var kycTableBody = document.getElementById("kycSubmissionsTableBody") ||
         document.querySelector(".admin-portal-view .data-table tbody");
@@ -50,6 +103,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         var selectedUserId = null;
         var activeDossier = null;
         var activeSubmissionIdx = 0;
+        var kycPage = 1;
 
         var filterInput = document.querySelector(".admin-portal-view .table-toolbar input");
         var kycPagination = document.getElementById("kycTablePagination");
@@ -63,6 +117,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         var panelContact = document.getElementById("dossierPanelContact");
         var panelAttachList = document.getElementById("dossierAttachmentsList");
         var approveAccountBtn = document.getElementById("approveAccountBtn");
+        var dossierApprovedBadge = document.getElementById("dossierApprovedBadge");
         var rejectAccountBtn = document.getElementById("rejectAccountBtn");
 
         function buildStatusBadge(status) {
@@ -207,18 +262,28 @@ document.addEventListener("DOMContentLoaded", async function () {
                         docSvg.appendChild(pl1);
                         icon.appendChild(docSvg);
 
+                        var cleanName = fileNameFromPath(sub.storage_path);
+                        card.title = cleanName;
+
                         var detailsDiv = document.createElement("div");
                         detailsDiv.className = "pdf-details";
 
                         var nameEl = document.createElement("span");
                         nameEl.className = "pdf-name";
-                        nameEl.textContent = sub.document_type ? window.RoverFormat.formatLabel(sub.document_type) : fileNameFromPath(sub.storage_path);
+                        nameEl.textContent = sub.document_type ? window.RoverFormat.formatLabel(sub.document_type) : cleanName;
+                        nameEl.title = nameEl.textContent;
+
+                        var fileEl = document.createElement("span");
+                        fileEl.className = "pdf-filename";
+                        fileEl.textContent = cleanName;
+                        fileEl.title = cleanName;
 
                         var sizeEl = document.createElement("span");
                         sizeEl.className = "pdf-size";
-                        sizeEl.textContent = fileNameFromPath(sub.storage_path) + " \u2022 Signed Access";
+                        sizeEl.textContent = "\u2022 Signed Access";
 
                         detailsDiv.appendChild(nameEl);
+                        detailsDiv.appendChild(fileEl);
                         detailsDiv.appendChild(sizeEl);
                         card.appendChild(icon);
                         card.appendChild(detailsDiv);
@@ -229,13 +294,14 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             if (approveAccountBtn) {
                 if (dossier.accountStatus === "active") {
-                    approveAccountBtn.textContent = "Approved";
-                    approveAccountBtn.style.backgroundColor = "#15803D";
-                    approveAccountBtn.disabled = false;
+                    approveAccountBtn.style.display = "none";
+                    if (dossierApprovedBadge) dossierApprovedBadge.style.display = "inline-flex";
                 } else {
+                    approveAccountBtn.style.display = "inline-flex";
                     approveAccountBtn.textContent = "Approve Account";
                     approveAccountBtn.style.backgroundColor = "";
                     approveAccountBtn.disabled = false;
+                    if (dossierApprovedBadge) dossierApprovedBadge.style.display = "none";
                 }
             }
         }
@@ -258,10 +324,22 @@ document.addEventListener("DOMContentLoaded", async function () {
                     d.accountStatus.toLowerCase().includes(q);
             });
 
+            var kycPagEl = document.getElementById("kycPaginationBar");
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filtered, kycPage, 10)
+                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+            kycPage = pageState.currentPage;
+            if (kycPagEl && window.RoverPagination) {
+                window.RoverPagination.renderBar(kycPagEl, pageState, function (nextPage) {
+                    kycPage = nextPage;
+                    renderKycTable();
+                });
+            }
+
             if (kycPagination) {
                 kycPagination.textContent = filtered.length === 0
                     ? "Showing 0 KYC submissions"
-                    : "Showing 1 to " + filtered.length + " of " + dossiers.length + " corporate KYC dossiers";
+                    : "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " corporate KYC dossiers";
             }
 
             clearEl(kycTableBody);
@@ -275,6 +353,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 emptyTd.textContent = "No corporate KYC applications match the filter.";
                 emptyTr.appendChild(emptyTd);
                 kycTableBody.appendChild(emptyTr);
+                if (dossierApprovedBadge) dossierApprovedBadge.style.display = "none";
                 renderSideDossier(null);
                 return;
             }
@@ -283,7 +362,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 selectedUserId = filtered[0].userId;
             }
 
-            filtered.forEach(function (d) {
+            pageState.pageItems.forEach(function (d) {
                 var tr = document.createElement("tr");
                 tr.setAttribute("data-entity-id", d.userId);
                 tr.style.cursor = "pointer";
@@ -331,11 +410,8 @@ document.addEventListener("DOMContentLoaded", async function () {
 
                 var auditBtn = document.createElement("button");
                 auditBtn.type = "button";
-                auditBtn.className = "btn-audit-dossier";
+                auditBtn.className = "btn btn-sm " + (d.accountStatus === "pending" ? "btn-table-action" : "btn-secondary") + " btn-audit-dossier";
                 auditBtn.setAttribute("data-id", d.userId);
-                auditBtn.style.cssText = d.accountStatus === "pending"
-                    ? "padding: 4px 10px; background: #D32F2F; color: white; border: none; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;"
-                    : "padding: 4px 10px; background: #ECEFF1; color: #37474F; border: 1px solid #CFD8DC; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer;";
                 auditBtn.textContent = d.accountStatus === "pending" ? "Audit Dossier \u2192" : "View Dossier";
                 auditBtn.addEventListener("click", function (e) {
                     e.stopPropagation();
@@ -392,14 +468,16 @@ document.addEventListener("DOMContentLoaded", async function () {
                     canvas.appendChild(img);
                 } else {
                     var box = document.createElement("div");
-                    box.style.cssText = "border: 2px solid #0D47A1; padding: 18px; background: #FFFFFF; border-radius: 6px; color: #1E293B;";
+                    box.style.cssText = "border: 2px solid #0D47A1; padding: 18px; background: #FFFFFF; border-radius: 6px; color: #1E293B; overflow: hidden; box-sizing: border-box; max-width: 100%;";
                     var h = document.createElement("div");
                     h.style.cssText = "font-size: 14px; font-weight: 800; color: #0D47A1; margin-bottom: 8px;";
                     h.textContent = submission.document_type || "Submitted Statutory PDF Dossier";
 
                     var meta1 = document.createElement("div");
+                    meta1.className = "rover-doc-filename";
                     meta1.style.cssText = "font-size: 12px; margin-bottom: 4px;";
                     meta1.textContent = "Filename: " + fileName;
+                    meta1.title = fileName;
 
                     var meta2 = document.createElement("div");
                     meta2.style.cssText = "font-size: 12px; margin-bottom: 4px;";
@@ -510,7 +588,12 @@ document.addEventListener("DOMContentLoaded", async function () {
             }
         }
 
-        if (filterInput) filterInput.addEventListener("input", renderKycTable);
+        if (filterInput) {
+            filterInput.addEventListener("input", function () {
+                kycPage = 1;
+                renderKycTable();
+            });
+        }
 
         if (approveAccountBtn) {
             approveAccountBtn.addEventListener("click", function (e) {
@@ -547,6 +630,12 @@ document.addEventListener("DOMContentLoaded", async function () {
                 var choice = forcedDecision || (decSelect ? decSelect.value : "Approved");
                 var reviewStatus = choice === "Rejected" ? "rejected" : (choice === "Conditional" ? "pending" : "approved");
                 var notes = notesInput ? notesInput.value.trim() : "";
+
+                if (reviewStatus === "rejected" && !notes) {
+                    notify("Please enter a specific rejection reason in Compliance Audit Notes before rejecting the dossier.", "error");
+                    if (notesInput) notesInput.focus();
+                    return;
+                }
 
                 if (authorizeBtn) authorizeBtn.disabled = true;
                 if (rejectBtn) rejectBtn.disabled = true;
@@ -609,13 +698,14 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     // =========================================================================
-    // 3. SYSTEM ACCESS & USER PROVISIONING (users.html - PB-004)
+    // 3. SYSTEM ACCESS & USER PROVISIONING (users.html)
     // =========================================================================
     var userTableBody = document.getElementById("userTableBody");
     if (userTableBody) {
         var profilesCache = [];
         var editingUserId = null;
         var roleFilter = "all";
+        var usersPage = 1;
 
         var searchUserInput = document.querySelector(".admin-portal-view .table-toolbar input");
         var metricTotal = document.getElementById("totalUsersMetric");
@@ -665,6 +755,24 @@ document.addEventListener("DOMContentLoaded", async function () {
                 return matchesRole && matchesSearch;
             });
 
+            var usersPagEl = document.getElementById("usersPaginationBar");
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filtered, usersPage, 10)
+                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+            usersPage = pageState.currentPage;
+            if (usersPagEl && window.RoverPagination) {
+                window.RoverPagination.renderBar(usersPagEl, pageState, function (nextPage) {
+                    usersPage = nextPage;
+                    renderUserTable();
+                });
+            }
+
+            if (paginationEl) {
+                paginationEl.textContent = filtered.length === 0
+                    ? "Showing 0 user accounts"
+                    : "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " user accounts (Personnel Cap Enforced)";
+            }
+
             clearEl(userTableBody);
             if (filtered.length === 0) {
                 var emptyTr = document.createElement("tr");
@@ -679,7 +787,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 return;
             }
 
-            filtered.forEach(function (u) {
+            pageState.pageItems.forEach(function (u) {
                 var tr = document.createElement("tr");
 
                 var roleColor = "#475569";
@@ -696,9 +804,8 @@ document.addEventListener("DOMContentLoaded", async function () {
                 nameStrong.textContent = u.full_name || "ROVER User";
                 tdName.appendChild(nameStrong);
                 if (u.company_name) {
-                    tdName.appendChild(document.createElement("br"));
-                    var compSub = document.createElement("span");
-                    compSub.style.cssText = "font-size: 11px; color: #64748B;";
+                    var compSub = document.createElement("div");
+                    compSub.className = "cell-subtext";
                     compSub.textContent = u.company_name;
                     tdName.appendChild(compSub);
                 }
@@ -706,9 +813,8 @@ document.addEventListener("DOMContentLoaded", async function () {
                 var tdEmail = document.createElement("td");
                 tdEmail.textContent = u.email || "";
                 if (u.contact_number) {
-                    tdEmail.appendChild(document.createElement("br"));
-                    var phoneSub = document.createElement("span");
-                    phoneSub.style.cssText = "font-size: 11px; color: #64748B;";
+                    var phoneSub = document.createElement("div");
+                    phoneSub.className = "cell-subtext";
                     phoneSub.textContent = u.contact_number;
                     tdEmail.appendChild(phoneSub);
                 }
@@ -725,7 +831,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 var dot = document.createElement("span");
                 dot.style.cssText = "width: 8px; height: 8px; background: " + (isSuspended ? "#D32F2F" : "#15803D") + "; border-radius: 50%; display: inline-block;";
                 statSpan.appendChild(dot);
-                statSpan.appendChild(document.createTextNode(" " + formatRoleTitle(u.account_status)));
+                statSpan.appendChild(document.createTextNode(formatRoleTitle(u.account_status)));
                 tdStat.appendChild(statSpan);
 
                 var tdAct = document.createElement("td");
@@ -753,7 +859,8 @@ document.addEventListener("DOMContentLoaded", async function () {
                         await window.RoverDB.sendPasswordReset(u.email);
                         notify("Password reset email dispatched to " + u.email + ".", "success");
                     } catch (err) {
-                        notify(window.RoverDB.sanitizeError(err, "Failed to dispatch password reset."), "error");
+                        var resetMsg = window.RoverDB.sanitizeError(err, "Failed to dispatch password reset.");
+                        notify(resetMsg, err && err.isRateLimit ? "info" : "error");
                     }
                 });
 
@@ -902,7 +1009,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                             role: newRole
                         });
                     } else {
-                        await window.RoverDB.provisionUser({
+                        await window.RoverDB.createUserByAdmin({
                             full_name: newName,
                             email: newEmail,
                             password: newPass,
@@ -914,10 +1021,12 @@ document.addEventListener("DOMContentLoaded", async function () {
                     await loadProfiles();
                     notify("Account " + newEmail + " saved successfully.", "success");
                 } catch (err) {
+                    var createErrMsg = window.RoverDB.sanitizeError(err, "Unable to save user account.");
                     if (modalError) {
-                        modalError.textContent = window.RoverDB.sanitizeError(err, "Unable to save user account.");
+                        modalError.textContent = createErrMsg;
                         modalError.style.display = "block";
                     }
+                    notify(createErrMsg, "error");
                 } finally {
                     saveBtn.disabled = false;
                     saveBtn.textContent = origText;
@@ -940,11 +1049,17 @@ document.addEventListener("DOMContentLoaded", async function () {
 
                 filterBtns.forEach(function (b) { b.style.backgroundColor = ""; });
                 btn.style.backgroundColor = "#EEEEEE";
+                usersPage = 1;
                 renderUserTable();
             });
         });
 
-        if (searchUserInput) searchUserInput.addEventListener("input", renderUserTable);
+        if (searchUserInput) {
+            searchUserInput.addEventListener("input", function () {
+                usersPage = 1;
+                renderUserTable();
+            });
+        }
 
         var usersAuditLogBtn = document.getElementById("usersAuditLogBtn");
         if (usersAuditLogBtn) {
@@ -971,5 +1086,477 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
 
         await loadProfiles();
+    }
+
+    // =========================================================================
+    // 4. ADMIN PAYMENT VERIFICATION & PRINTABLE OFFICIAL RECEIPTS
+    // =========================================================================
+    var adminPaymentsPanel = document.getElementById("adminPaymentsPanel");
+    var adminKycPanel = document.getElementById("adminKycPanel");
+    var adminPaymentsTableBody = document.getElementById("adminPaymentsTableBody");
+
+    if (adminPaymentsPanel && adminPaymentsTableBody) {
+        var paymentsQueueCache = {
+            payments: [],
+            kpis: {
+                pendingCount: 0,
+                verifiedCount: 0,
+                failedCount: 0,
+                totalCollectedPhp: 0
+            }
+        };
+        var adminPaymentsPage = 1;
+        var activeReviewPayment = null;
+
+        var navKycBtn = document.getElementById("adminNavKyc");
+        var navPaymentsBtn = document.getElementById("adminNavPayments");
+        var paySearchInput = document.getElementById("adminPaymentsSearchInput");
+        var payStatusFilter = document.getElementById("adminPaymentsStatusFilter");
+        var payPaginationBar = document.getElementById("adminPaymentsPaginationBar");
+
+        var kpiPayPending = document.getElementById("kpiAdminPayPending");
+        var kpiPayVerified = document.getElementById("kpiAdminPayVerified");
+        var kpiPayFailed = document.getElementById("kpiAdminPayFailed");
+        var kpiPayCollected = document.getElementById("kpiAdminPayCollected");
+
+        function formatPhp(v) {
+            return window.RoverFormat ? window.RoverFormat.formatCurrencyPhp(v) : ("\u20B1" + Number(v || 0).toFixed(2));
+        }
+
+        function buildAdminPaymentPill(statusCode) {
+            var code = String(statusCode || "submitted").toLowerCase();
+            var pill = document.createElement("span");
+            pill.className = "rover-pill";
+            if (code === "verified") pill.classList.add("rover-pill-green");
+            else if (code === "failed") pill.classList.add("rover-pill-crimson");
+            else pill.classList.add("rover-pill-amber");
+            pill.textContent = window.RoverFormat ? window.RoverFormat.formatLabel(code) : code;
+            return pill;
+        }
+
+        function switchAdminTab(tabName) {
+            var isPayments = tabName === "payments";
+            if (adminKycPanel) adminKycPanel.style.display = isPayments ? "none" : "block";
+            adminPaymentsPanel.style.display = isPayments ? "block" : "none";
+            if (navKycBtn) navKycBtn.classList.toggle("active", !isPayments);
+            if (navPaymentsBtn) navPaymentsBtn.classList.toggle("active", isPayments);
+            if (window.history && typeof window.history.replaceState === "function") {
+                window.history.replaceState(null, "", isPayments ? "admin.html?tab=payments" : "admin.html");
+            }
+            if (isPayments) {
+                loadAdminPaymentsQueue();
+            }
+        }
+
+        if (navKycBtn) {
+            navKycBtn.addEventListener("click", function (e) {
+                e.preventDefault();
+                switchAdminTab("kyc");
+            });
+        }
+        if (navPaymentsBtn) {
+            navPaymentsBtn.addEventListener("click", function (e) {
+                e.preventDefault();
+                switchAdminTab("payments");
+            });
+        }
+
+        function renderAdminPaymentsTable() {
+            var kpis = paymentsQueueCache.kpis || {};
+            if (kpiPayPending) kpiPayPending.textContent = String(kpis.pendingCount || 0);
+            if (kpiPayVerified) kpiPayVerified.textContent = String(kpis.verifiedCount || 0);
+            if (kpiPayFailed) kpiPayFailed.textContent = String(kpis.failedCount || 0);
+            if (kpiPayCollected) kpiPayCollected.textContent = formatPhp(kpis.totalCollectedPhp || 0);
+
+            var q = paySearchInput ? paySearchInput.value.trim().toLowerCase() : "";
+            var stFilter = payStatusFilter ? payStatusFilter.value : "all";
+
+            var allPayments = Array.isArray(paymentsQueueCache.payments) ? paymentsQueueCache.payments : [];
+            var filtered = allPayments.filter(function (p) {
+                if (stFilter !== "all" && p.verificationStatusCode !== stFilter) return false;
+                if (!q) return true;
+                var hay = [
+                    p.invoiceDisplayId,
+                    p.bookingDisplayId,
+                    p.clientCompany,
+                    p.clientName,
+                    p.paymentMethodLabel,
+                    p.referenceNumber,
+                    p.verificationStatusLabel
+                ].join(" ").toLowerCase();
+                return hay.indexOf(q) !== -1;
+            });
+
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filtered, adminPaymentsPage, 10)
+                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+            adminPaymentsPage = pageState.currentPage;
+            if (payPaginationBar && window.RoverPagination) {
+                window.RoverPagination.renderBar(payPaginationBar, pageState, function (nextPage) {
+                    adminPaymentsPage = nextPage;
+                    renderAdminPaymentsTable();
+                });
+            }
+
+            clearEl(adminPaymentsTableBody);
+            if (filtered.length === 0) {
+                var emptyTr = document.createElement("tr");
+                var emptyTd = document.createElement("td");
+                emptyTd.colSpan = 6;
+                emptyTd.style.cssText = "padding: 2rem; text-align: center; color: #475569;";
+                emptyTd.textContent = "No payment submissions match the selected verification filter.";
+                emptyTr.appendChild(emptyTd);
+                adminPaymentsTableBody.appendChild(emptyTr);
+                return;
+            }
+
+            pageState.pageItems.forEach(function (pay) {
+                var tr = document.createElement("tr");
+
+                // 1. Invoice & Date
+                var tdInv = document.createElement("td");
+                var invMain = document.createElement("strong");
+                invMain.className = "tabular-nums";
+                invMain.style.color = "#0F172A";
+                invMain.textContent = pay.invoiceDisplayId + " \u2022 " + pay.bookingDisplayId;
+                var dtSub = document.createElement("div");
+                dtSub.className = "cell-subtext";
+                dtSub.textContent = window.RoverDB.formatSingleDateTime(pay.submittedAt);
+                tdInv.appendChild(invMain);
+                tdInv.appendChild(dtSub);
+
+                // 2. Corporate Client
+                var tdClient = document.createElement("td");
+                var cMain = document.createElement("div");
+                cMain.style.cssText = "font-weight: 600; color: #0F172A;";
+                cMain.textContent = pay.clientCompany;
+                var cSub = document.createElement("div");
+                cSub.className = "cell-subtext";
+                cSub.textContent = (pay.clientName && pay.clientName !== pay.clientCompany) ? pay.clientName : "Corporate Account";
+                tdClient.appendChild(cMain);
+                tdClient.appendChild(cSub);
+
+                // 3. Payment & Reference
+                var tdMethod = document.createElement("td");
+                var mMain = document.createElement("div");
+                mMain.style.cssText = "font-weight: 600; color: #0F172A;";
+                mMain.textContent = pay.paymentMethodLabel;
+                var mSub = document.createElement("div");
+                mSub.className = "tabular-nums cell-subtext";
+                mSub.textContent = pay.referenceNumber ? ("Ref: " + pay.referenceNumber) : "Cash Settlement";
+                tdMethod.appendChild(mMain);
+                tdMethod.appendChild(mSub);
+
+                // 4. Amount (PHP)
+                var tdAmt = document.createElement("td");
+                var amtMain = document.createElement("div");
+                amtMain.className = "tabular-nums";
+                amtMain.style.cssText = "font-weight: 700; color: #0F172A;";
+                amtMain.textContent = formatPhp(pay.amountPhp);
+                tdAmt.appendChild(amtMain);
+                if (pay.invoice && Math.abs(Number(pay.amountPhp) - Number(pay.invoice.netTotal)) > 0.009) {
+                    var diffSub = document.createElement("div");
+                    diffSub.className = "cell-subtext";
+                    diffSub.style.cssText = "color: #B45309; font-weight: 600;";
+                    diffSub.textContent = "Invoice: " + formatPhp(pay.invoice.netTotal);
+                    tdAmt.appendChild(diffSub);
+                }
+
+                // 5. Status
+                var tdStat = document.createElement("td");
+                tdStat.appendChild(buildAdminPaymentPill(pay.verificationStatusCode));
+
+                // 6. Actions
+                var tdAct = document.createElement("td");
+                var actWrap = document.createElement("div");
+                actWrap.className = "table-actions-cell";
+                actWrap.style.flexWrap = "wrap";
+
+                var revBtn = document.createElement("button");
+                revBtn.type = "button";
+                revBtn.className = "btn btn-table-action btn-sm";
+                revBtn.textContent = "Review Payment";
+                revBtn.addEventListener("click", function () {
+                    openAdminPaymentReviewModal(pay);
+                });
+                actWrap.appendChild(revBtn);
+
+                if (pay.verificationStatusCode === "verified" && pay.invoice) {
+                    var orBtn = document.createElement("button");
+                    orBtn.type = "button";
+                    orBtn.className = "btn btn-secondary btn-sm";
+                    orBtn.textContent = "Official Receipt";
+                    orBtn.addEventListener("click", function () {
+                        if (window.RoverUIHelpers && typeof window.RoverUIHelpers.openOfficialReceiptModal === "function") {
+                            window.RoverUIHelpers.openOfficialReceiptModal(pay.invoice, pay);
+                        }
+                    });
+                    actWrap.appendChild(orBtn);
+                }
+
+                tdAct.appendChild(actWrap);
+
+                tr.appendChild(tdInv);
+                tr.appendChild(tdClient);
+                tr.appendChild(tdMethod);
+                tr.appendChild(tdAmt);
+                tr.appendChild(tdStat);
+                tr.appendChild(tdAct);
+                adminPaymentsTableBody.appendChild(tr);
+            });
+        }
+
+        async function loadAdminPaymentsQueue() {
+            try {
+                paymentsQueueCache = await window.RoverDB.getAdminPaymentsQueue();
+                renderAdminPaymentsTable();
+            } catch (err) {
+                notify(window.RoverDB.sanitizeError(err, "Unable to load payment verification queue."), "error");
+            }
+        }
+
+        if (paySearchInput) {
+            paySearchInput.addEventListener("input", function () {
+                adminPaymentsPage = 1;
+                renderAdminPaymentsTable();
+            });
+        }
+        if (payStatusFilter) {
+            payStatusFilter.addEventListener("change", function () {
+                adminPaymentsPage = 1;
+                renderAdminPaymentsTable();
+            });
+        }
+
+        var refreshAdminPaymentsBtn = document.getElementById("refreshAdminPaymentsBtn");
+        if (refreshAdminPaymentsBtn) {
+            refreshAdminPaymentsBtn.addEventListener("click", async function () {
+                await loadAdminPaymentsQueue();
+                notify("Payment verification queue refreshed.", "info");
+            });
+        }
+
+        var exportAdminPaymentsBtn = document.getElementById("exportAdminPaymentsBtn");
+        if (exportAdminPaymentsBtn) {
+            exportAdminPaymentsBtn.addEventListener("click", function () {
+                var list = paymentsQueueCache.payments || [];
+                var csv = "PAYMENT DATE,INVOICE ID,BOOKING REF,CORPORATE CLIENT,METHOD,REFERENCE,AMOUNT PHP,STATUS\n";
+                list.forEach(function (p) {
+                    csv += "\"" + (p.submittedAt || "") + "\",\"" + p.invoiceDisplayId + "\",\"" + p.bookingDisplayId + "\",\"" + p.clientCompany + "\",\"" + p.paymentMethodLabel + "\",\"" + p.referenceNumber + "\",\"" + Number(p.amountPhp || 0).toFixed(2) + "\",\"" + p.verificationStatusLabel + "\"\n";
+                });
+                var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = "rover_payments_" + Date.now() + ".csv";
+                a.click();
+                notify("Payment verification ledger exported to CSV.", "success");
+            });
+        }
+
+        // Admin Payment Review Modal Controls
+        var payReviewModal = document.getElementById("adminPaymentReviewModal");
+        var closePayReviewBtn = document.getElementById("closeAdminPaymentReviewBtn");
+        var cancelPayReviewBtn = document.getElementById("cancelAdminPaymentReviewBtn");
+        var failPayBtn = document.getElementById("failAdminPaymentBtn");
+        var verifyPayBtn = document.getElementById("verifyAdminPaymentBtn");
+        var openReceiptBtn = document.getElementById("openAdminPaymentReceiptBtn");
+        var remarksInputEl = document.getElementById("adminPaymentRemarksInput");
+        var reviewErrorEl = document.getElementById("adminPaymentReviewError");
+
+        function closeAdminPaymentReviewModal() {
+            if (payReviewModal) payReviewModal.style.display = "none";
+            activeReviewPayment = null;
+        }
+
+        if (closePayReviewBtn) closePayReviewBtn.addEventListener("click", closeAdminPaymentReviewModal);
+        if (cancelPayReviewBtn) cancelPayReviewBtn.addEventListener("click", closeAdminPaymentReviewModal);
+        if (payReviewModal) {
+            payReviewModal.addEventListener("click", function (e) {
+                if (e.target === payReviewModal) closeAdminPaymentReviewModal();
+            });
+        }
+
+        if (openReceiptBtn) {
+            openReceiptBtn.addEventListener("click", function () {
+                if (!activeReviewPayment || !activeReviewPayment.invoice) return;
+                if (window.RoverUIHelpers && typeof window.RoverUIHelpers.openOfficialReceiptModal === "function") {
+                    window.RoverUIHelpers.openOfficialReceiptModal(activeReviewPayment.invoice, activeReviewPayment);
+                }
+            });
+        }
+
+        async function openAdminPaymentReviewModal(pay) {
+            if (!payReviewModal || !pay) return;
+            activeReviewPayment = pay;
+
+            var titleEl = document.getElementById("adminPaymentReviewTitle");
+            var subEl = document.getElementById("adminPaymentReviewSub");
+            var mismatchEl = document.getElementById("adminPaymentMismatchBanner");
+            var metaGrid = document.getElementById("adminPaymentMetaGrid");
+            var proofViewer = document.getElementById("adminPaymentProofViewer");
+
+            if (titleEl) titleEl.textContent = "Review Payment: " + pay.invoiceDisplayId;
+            if (subEl) subEl.textContent = pay.clientCompany + " \u2022 Booking " + pay.bookingDisplayId + " \u2022 Status: " + pay.verificationStatusLabel;
+
+            var invNet = pay.invoice ? Number(pay.invoice.netTotal || 0) : Number(pay.amountPhp || 0);
+            var subAmt = Number(pay.amountPhp || 0);
+            var hasMismatch = pay.invoice && Math.abs(subAmt - invNet) > 0.009;
+
+            if (mismatchEl) {
+                if (hasMismatch) {
+                    mismatchEl.textContent = "Amount Mismatch Detected: Invoice Net Total is " + formatPhp(invNet) + ", while Submitted Amount is " + formatPhp(subAmt) + ".";
+                    mismatchEl.style.display = "block";
+                } else {
+                    mismatchEl.textContent = "";
+                    mismatchEl.style.display = "none";
+                }
+            }
+
+            if (metaGrid) {
+                clearEl(metaGrid);
+                var addCell = function (lbl, val, highlightWarn) {
+                    var box = document.createElement("div");
+                    var l = document.createElement("div");
+                    l.className = "modal-label";
+                    l.textContent = lbl;
+                    var v = document.createElement("div");
+                    v.style.cssText = "font-size: 0.9375rem; font-weight: 600; color: " + (highlightWarn ? "#B45309" : "#0F172A") + ";";
+                    v.textContent = val || "\u2014";
+                    box.appendChild(l);
+                    box.appendChild(v);
+                    metaGrid.appendChild(box);
+                };
+                addCell("Invoice ID", pay.invoiceDisplayId, false);
+                addCell("Booking Reference", pay.bookingDisplayId + (pay.reservation ? (" \u2022 " + pay.reservation.route) : ""), false);
+                addCell("Corporate Client", pay.clientCompany + (pay.clientName && pay.clientName !== pay.clientCompany ? (" (" + pay.clientName + ")") : ""), false);
+                addCell("Invoice Net Total vs. Submitted", formatPhp(invNet) + " vs. " + formatPhp(subAmt), hasMismatch);
+                addCell("Payment Method", pay.paymentMethodLabel, false);
+                addCell("Reference / Check / OR No.", pay.referenceNumber || "Cash Settlement", false);
+                addCell("Submitted Timestamp", window.RoverDB.formatSingleDateTime(pay.submittedAt), false);
+                addCell("Verification Status", pay.verificationStatusLabel, false);
+            }
+
+            if (remarksInputEl) remarksInputEl.value = pay.verificationNotes || "";
+            if (reviewErrorEl) {
+                reviewErrorEl.textContent = "";
+                reviewErrorEl.style.display = "none";
+            }
+
+            if (openReceiptBtn) {
+                openReceiptBtn.style.display = (pay.verificationStatusCode === "verified" && pay.invoice) ? "inline-flex" : "none";
+            }
+
+            if (proofViewer) {
+                clearEl(proofViewer);
+                if (!pay.proofPath) {
+                    var cashNotice = document.createElement("div");
+                    cashNotice.style.cssText = "padding: 2rem 1rem; color: #475569; font-weight: 500;";
+                    cashNotice.textContent = "No file uploaded \u2014 Cash settlement";
+                    proofViewer.appendChild(cashNotice);
+                } else {
+                    var loadDiv = document.createElement("div");
+                    loadDiv.style.cssText = "padding: 2rem 1rem; color: #475569;";
+                    loadDiv.textContent = "Generating 5-minute signed URL for payment proof...";
+                    proofViewer.appendChild(loadDiv);
+
+                    try {
+                        var signedUrl = await window.RoverDB.getPaymentProofSignedUrl(pay.proofPath);
+                        clearEl(proofViewer);
+                        var docCard = buildDocumentCard(
+                            isImagePath(pay.proofPath) ? "Payment Proof Image" : "PDF Payment Proof",
+                            pay.proofPath,
+                            "\u2022 Signed Access"
+                        );
+                        docCard.style.marginBottom = "12px";
+                        proofViewer.appendChild(docCard);
+                        if (isImagePath(pay.proofPath)) {
+                            var img = document.createElement("img");
+                            img.src = signedUrl;
+                            img.alt = "Payment proof attachment";
+                            img.style.cssText = "max-width: 100%; max-height: 340px; border: 1px solid #CBD5E1; border-radius: 6px; display: block; margin: 0 auto 12px auto;";
+                            proofViewer.appendChild(img);
+                        }
+                        var dlLink = document.createElement("a");
+                        dlLink.href = signedUrl;
+                        dlLink.target = "_blank";
+                        dlLink.rel = "noopener noreferrer";
+                        dlLink.className = "btn btn-secondary btn-sm";
+                        dlLink.textContent = /\.pdf$/i.test(pay.proofPath) ? "Open / Download Signed PDF Proof" : "Open Full-Size Image Proof";
+                        proofViewer.appendChild(dlLink);
+                    } catch (err) {
+                        clearEl(proofViewer);
+                        var errText = document.createElement("div");
+                        errText.style.cssText = "padding: 1.5rem 1rem; color: #991B1B;";
+                        errText.textContent = window.RoverDB.sanitizeError(err, "Unable to generate signed URL for payment proof.");
+                        proofViewer.appendChild(errText);
+                    }
+                }
+            }
+
+            payReviewModal.style.display = "flex";
+        }
+
+        async function handleAdminPaymentDecision(decision) {
+            if (!activeReviewPayment) return;
+            var remarks = remarksInputEl ? remarksInputEl.value.trim() : "";
+            if (decision === "failed" && !remarks) {
+                if (reviewErrorEl) {
+                    reviewErrorEl.textContent = "Verification Remarks are mandatory when marking a payment as Failed.";
+                    reviewErrorEl.style.display = "block";
+                }
+                if (remarksInputEl) remarksInputEl.focus();
+                return;
+            }
+            if (reviewErrorEl) reviewErrorEl.style.display = "none";
+
+            if (failPayBtn) failPayBtn.disabled = true;
+            if (verifyPayBtn) verifyPayBtn.disabled = true;
+
+            try {
+                var targetInvDisp = activeReviewPayment.invoiceDisplayId;
+                var targetInvObj = activeReviewPayment.invoice;
+                await window.RoverDB.reviewClientPayment({
+                    paymentId: activeReviewPayment.id,
+                    decision: decision,
+                    remarks: remarks
+                });
+                closeAdminPaymentReviewModal();
+                await loadAdminPaymentsQueue();
+                if (decision === "verified") {
+                    notify("Payment for " + targetInvDisp + " verified and Official Receipt OR-" + targetInvDisp + " issued.", "success");
+                    var updatedPay = (paymentsQueueCache.payments || []).find(function (p) { return p.invoiceDisplayId === targetInvDisp && p.verificationStatusCode === "verified"; });
+                    if (updatedPay && (updatedPay.invoice || targetInvObj) && window.RoverUIHelpers) {
+                        window.RoverUIHelpers.openOfficialReceiptModal(updatedPay.invoice || targetInvObj, updatedPay);
+                    }
+                } else {
+                    notify("Payment for " + targetInvDisp + " marked as Failed and client notified.", "info");
+                }
+            } catch (err) {
+                if (reviewErrorEl) {
+                    reviewErrorEl.textContent = window.RoverDB.sanitizeError(err, "Unable to save verification decision.");
+                    reviewErrorEl.style.display = "block";
+                }
+            } finally {
+                if (failPayBtn) failPayBtn.disabled = false;
+                if (verifyPayBtn) verifyPayBtn.disabled = false;
+            }
+        }
+
+        if (failPayBtn) {
+            failPayBtn.addEventListener("click", function () {
+                handleAdminPaymentDecision("failed");
+            });
+        }
+        if (verifyPayBtn) {
+            verifyPayBtn.addEventListener("click", function () {
+                handleAdminPaymentDecision("verified");
+            });
+        }
+
+        var urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("tab") === "payments" || window.location.hash === "#payments") {
+            switchAdminTab("payments");
+        }
     }
 });

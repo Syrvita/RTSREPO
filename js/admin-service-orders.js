@@ -15,6 +15,7 @@
     let activeFilter = 'all';
     let activeSearch = '';
     let activeHub = 'all';
+    let currentPage = 1;
     let currentGatePassReservationId = null;
     let adminManualRows = [];
 
@@ -26,22 +27,9 @@
     }
 
     function showToast(message, isError) {
-        let container = document.getElementById('roverToastContainer');
-        if (!container) {
-            container = el('div', '');
-            container.id = 'roverToastContainer';
-            container.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;';
-            document.body.appendChild(container);
+        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === 'function') {
+            window.ROVER_UI.showToast(message, isError ? 'error' : 'success');
         }
-        const toast = el('div', '');
-        toast.style.cssText =
-            'padding:12px 18px;border-radius:6px;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(15,23,42,0.18);max-width:420px;color:#FFFFFF;background:' +
-            (isError ? '#D32F2F' : '#1E293B') + ';';
-        toast.textContent = message;
-        container.appendChild(toast);
-        setTimeout(() => {
-            if (toast.parentNode) toast.parentNode.removeChild(toast);
-        }, 4200);
     }
 
     function formatBadgeClass(statusCode, confirmedAt) {
@@ -158,48 +146,49 @@
 
     function renderTable() {
         const tbody = document.getElementById('adminDispatchTableBody');
+        const paginationBar = document.getElementById('adminDispatchPaginationBar');
         if (!tbody) return;
         tbody.textContent = '';
 
-        const rows = getFilteredRows();
-        if (!rows.length) {
+        const filtered = getFilteredRows();
+        const pageState = window.RoverPagination.paginate(filtered, currentPage, window.RoverPagination.PAGE_SIZE);
+        currentPage = pageState.currentPage;
+
+        if (!pageState.pageItems.length) {
             const tr = el('tr');
             const td = el('td', '', 'No dispatch orders match the selected filter criteria.');
             td.colSpan = 6;
-            td.style.cssText = 'text-align:center;padding:2rem;color:#64748B;font-size:0.875rem;';
+            td.style.cssText = 'text-align:center;padding:2rem;color:#475569;';
             tr.appendChild(td);
             tbody.appendChild(tr);
+            window.RoverPagination.renderBar(paginationBar, pageState, null);
             return;
         }
 
-        rows.forEach((r) => {
+        pageState.pageItems.forEach((r) => {
             const tr = el('tr');
             const gpRef = getGatePassRef(r);
 
             const tdRef = el('td');
             const refEl = el('div', '', r.displayId);
-            refEl.style.cssText = 'font-weight:700;color:#1E293B;font-size:0.875rem;';
-            const gateEl = el('div', '', gpRef ? 'Gate Pass: ' + gpRef : 'Gate Pass Pending');
-            gateEl.style.cssText = 'font-size:0.75rem;color:#64748B;margin-top:2px;';
+            refEl.style.cssText = 'font-weight:700;color:#1E293B;';
+            const gateEl = el('div', 'cell-sub-text', gpRef ? 'Gate Pass: ' + gpRef : 'Gate Pass Pending');
             tdRef.appendChild(refEl);
             tdRef.appendChild(gateEl);
 
             const tdClient = el('td');
             const orgEl = el('div', '', r.client);
-            orgEl.style.cssText = 'font-weight:600;color:#1E293B;font-size:0.875rem;';
-            const routeEl = el('div', '', r.route);
-            routeEl.style.cssText = 'font-size:0.8125rem;color:#475569;margin-top:2px;';
-            const winEl = el('div', '', formatWindowDisplay(r.startTime, r.endTime));
-            winEl.style.cssText = 'font-size:0.75rem;color:#64748B;margin-top:2px;';
+            orgEl.style.cssText = 'font-weight:600;color:#1E293B;';
+            const routeEl = el('div', 'cell-sub-text', r.route);
+            const winEl = el('div', 'cell-sub-text', formatWindowDisplay(r.startTime, r.endTime));
             tdClient.appendChild(orgEl);
             tdClient.appendChild(routeEl);
             tdClient.appendChild(winEl);
 
             const tdReq = el('td');
             const sumEl = el('div', '', r.unitSummary);
-            sumEl.style.cssText = 'font-weight:600;color:#1E293B;font-size:0.8125rem;';
-            const progEl = el('div', '', r.assignmentProgressText || '0 / 1 Units Assigned');
-            progEl.style.cssText = 'font-size:0.75rem;color:#64748B;margin-top:2px;';
+            sumEl.style.cssText = 'font-weight:600;color:#1E293B;';
+            const progEl = el('div', 'cell-sub-text', (r.assignmentProgressText || '0 / 1 Units Assigned').trim());
             tdReq.appendChild(sumEl);
             tdReq.appendChild(progEl);
 
@@ -212,13 +201,12 @@
                 stack.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
                 activeSlots.slice(0, 3).forEach((s) => {
                     const plateStr = s.vehiclePlate !== 'Unassigned' ? s.vehiclePlate : 'No Unit';
-                    const line = el('div', '', 'Unit ' + s.slotNumber + ': ' + plateStr + ' — ' + (s.driverName || 'No Pilot'));
-                    line.style.cssText = 'font-size:0.75rem;color:#334155;';
+                    const line = el('div', 'cell-subtext', ('Unit ' + s.slotNumber + ': ' + plateStr + ' \u2014 ' + (s.driverName || 'Unassigned Driver')).trim());
+                    line.style.color = '#1E293B';
                     stack.appendChild(line);
                 });
                 if (activeSlots.length > 3) {
-                    const extra = el('div', '', '+' + (activeSlots.length - 3) + ' more unit(s)');
-                    extra.style.cssText = 'font-size:0.75rem;color:#64748B;';
+                    const extra = el('div', 'cell-sub-text', '+' + (activeSlots.length - 3) + ' more unit(s)');
                     stack.appendChild(extra);
                 }
                 tdAlloc.appendChild(stack);
@@ -239,7 +227,8 @@
                 const btnLabel = gpRef
                     ? 'Gate Pass Details'
                     : (r.statusCode === 'driver_assigned' ? 'Issue Gate Pass' : 'Review Staging');
-                const btnGate = el('button', (r.statusCode === 'driver_assigned' && !gpRef) ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm', btnLabel);
+                const cls = gpRef ? 'btn btn-secondary btn-sm' : 'btn btn-table-action btn-sm';
+                const btnGate = el('button', cls, btnLabel);
                 btnGate.type = 'button';
                 btnGate.addEventListener('click', () => openGatePassModal(r.id));
                 btns.appendChild(btnGate);
@@ -260,6 +249,11 @@
             tr.appendChild(tdActions);
             tbody.appendChild(tr);
         });
+
+        window.RoverPagination.renderBar(paginationBar, pageState, (nextPage) => {
+            currentPage = nextPage;
+            renderTable();
+        });
     }
 
     function openGatePassModal(reservationId) {
@@ -269,7 +263,7 @@
         const gpRef = getGatePassRef(r);
 
         document.getElementById('gatePassBookingId').textContent = r.displayId;
-        document.getElementById('gatePassClientRoute').textContent = r.client + ' — ' + r.route;
+        document.getElementById('gatePassClientRoute').textContent = r.client + ' \u2014 ' + r.route;
         document.getElementById('gatePassScheduleWindow').textContent = formatWindowDisplay(r.startTime, r.endTime);
         document.getElementById('gatePassUnitsSummary').textContent = r.unitSummary;
         document.getElementById('gatePassProgressLabel').textContent = r.assignmentProgressText;
@@ -281,21 +275,40 @@
         const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
         const allSlotsReady = activeSlots.length > 0 && activeSlots.every((s) => Boolean(s.vehicleId && s.driverId));
 
-        activeSlots.forEach((slot) => {
-            const card = el('div', 'allocation-slot-card');
-            card.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;';
+        const totalUnits = activeSlots.length;
+        activeSlots.forEach((slot, idx) => {
+            const card = el('div', 'allocation-slot-card gate-pass-unit-card');
 
-            const left = el('div', '');
-            const heading = el('div', '', slot.slotLabel + ' — ' + (slot.vehicleModel || slot.requestedModel));
-            heading.style.cssText = 'font-size:0.875rem;font-weight:600;color:#1E293B;';
-            const sub = el('div', '', 'Plate: ' + slot.vehiclePlate + ' • Pilot: ' + (slot.driverName || 'Unassigned') + (slot.driverLicense ? ' (' + slot.driverLicense + ')' : ''));
-            sub.style.cssText = 'font-size:0.8125rem;color:#475569;margin-top:2px;';
+            const left = el('div', 'gate-pass-unit-left');
+            const unitLabel = slot.slotLabel || ('Unit ' + (slot.slotNumber || (idx + 1)) + ' of ' + totalUnits);
+            const heading = el('div', 'gate-pass-unit-title', unitLabel + ' \u2014 ' + (slot.vehicleModel || slot.requestedModel));
+            const plateText = slot.vehiclePlate || 'Unassigned';
+            const driverText = (slot.driverName || 'Unassigned') + (slot.driverLicense ? ' (' + slot.driverLicense + ')' : '');
+            const sub = el('div', 'gate-pass-unit-meta', 'Plate: ' + plateText + ' \u2022 Driver: ' + driverText);
             left.appendChild(heading);
             left.appendChild(sub);
 
-            const readyBadge = el('span', slot.vehicleId && slot.driverId ? 'badge badge-success' : 'badge badge-danger', slot.vehicleId && slot.driverId ? 'Ready for Gate Clearance' : 'Incomplete Slot');
+            const right = el('div', 'gate-pass-unit-right');
+            const code = String(slot.unitStatusCode || '').toLowerCase();
+            const isActiveRunStatus = ['en_route', 'in_transit', 'arrived_at_pickup', 'passenger_onboard', 'completed', 'cancelled'].includes(code);
+            const isReady = Boolean(slot.vehicleId && slot.driverId);
+            let statusText;
+            let badgeCls;
+            if (isActiveRunStatus) {
+                statusText = window.RoverFormat.formatLabel(code);
+                badgeCls = formatBadgeClass(code, r.confirmed_at);
+            } else if (isReady) {
+                statusText = 'Ready for Gate Clearance';
+                badgeCls = 'badge badge-success';
+            } else {
+                statusText = window.RoverFormat.formatLabel(code || 'pending_vehicle');
+                badgeCls = 'badge badge-danger';
+            }
+            const readyBadge = el('span', badgeCls, statusText);
+            right.appendChild(readyBadge);
+
             card.appendChild(left);
-            card.appendChild(readyBadge);
+            card.appendChild(right);
             list.appendChild(card);
         });
 
@@ -305,22 +318,22 @@
 
         if (gpRef) {
             banner.style.display = 'block';
-            banner.style.cssText = 'display:block;padding:0.75rem 1rem;border-radius:6px;font-size:0.8125rem;font-weight:500;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;';
+            banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;';
             banner.textContent = 'Gate Pass ' + gpRef + ' is already confirmed and authorized for departure.';
             confirmBtn.disabled = true;
             confirmBtn.textContent = 'Already Confirmed';
             rejectBtn.disabled = false;
         } else if (!allSlotsReady) {
             banner.style.display = 'block';
-            banner.style.cssText = 'display:block;padding:0.75rem 1rem;border-radius:6px;font-size:0.8125rem;font-weight:500;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;';
-            banner.textContent = 'Gate Pass clearance blocked: Operations Manager must stage both a fleet unit and a licensed pilot for every requested vehicle slot.';
+            banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;';
+            banner.textContent = 'Gate Pass clearance blocked: Operations Manager must stage both a fleet unit and a licensed driver for every requested vehicle slot.';
             confirmBtn.disabled = true;
             confirmBtn.textContent = 'Confirm Dispatch & Issue Gate Pass';
             rejectBtn.disabled = false;
         } else {
             banner.style.display = 'block';
-            banner.style.cssText = 'display:block;padding:0.75rem 1rem;border-radius:6px;font-size:0.8125rem;font-weight:500;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;';
-            banner.textContent = 'All ' + activeSlots.length + ' fleet unit(s) and licensed pilots are conflict-checked and cleared for Gate Pass issuance.';
+            banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;';
+            banner.textContent = 'All ' + activeSlots.length + ' fleet unit(s) and licensed drivers are conflict-checked and cleared for Gate Pass issuance.';
             confirmBtn.disabled = false;
             confirmBtn.textContent = 'Confirm Dispatch & Issue Gate Pass';
             rejectBtn.disabled = false;
@@ -377,7 +390,7 @@
     }
 
     // =========================================================================
-    // EXECUTIVE MANUAL MULTI-UNIT DISPATCH
+    // EXECUTIVE MANUAL MULTI-UNIT DISPATCH (DYNAMIC AVAILABILITY SHADING)
     // =========================================================================
     function populateAdminClientSelect() {
         const sel = document.getElementById('adminManualClientSelect');
@@ -392,43 +405,88 @@
         });
     }
 
+    function getAdminManualWindowIso() {
+        const startRaw = document.getElementById('adminManualStartInput')?.value;
+        const endRaw = document.getElementById('adminManualEndInput')?.value;
+        if (!startRaw || !endRaw) return { startIso: null, endIso: null };
+        const s = new Date(startRaw);
+        const e = new Date(endRaw);
+        if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) {
+            return { startIso: null, endIso: null };
+        }
+        return { startIso: s.toISOString(), endIso: e.toISOString() };
+    }
+
     function renderAdminManualRows() {
         const container = document.getElementById('adminManualVehicleRows');
         if (!container) return;
         container.textContent = '';
 
+        const win = getAdminManualWindowIso();
+
         adminManualRows.forEach((row, index) => {
-            const line = el('div', 'vehicle-line-row');
-            line.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:0.5rem;align-items:center;';
+            const line = el('div', 'unit-pair-row');
+
+            const otherVehMap = new Map();
+            const otherDrvMap = new Map();
+            adminManualRows.forEach((other, oIdx) => {
+                if (oIdx === index) return;
+                if (other.vehicleId) otherVehMap.set(other.vehicleId, String(oIdx + 1));
+                if (other.driverId) otherDrvMap.set(other.driverId, String(oIdx + 1));
+            });
 
             const vSel = el('select');
-            const vBlank = el('option', '', '-- Select Fleet Unit --');
-            vBlank.value = '';
-            vSel.appendChild(vBlank);
-            allVehicles.forEach((v) => {
-                if (v.condition_status === 'maintenance' || v.condition_status === 'damaged') return;
-                const opt = el('option', '', v.plate + ' — ' + v.model + ' (' + v.capacity + ' Seats)');
-                opt.value = v.id;
-                if (row.vehicleId === v.id) opt.selected = true;
-                vSel.appendChild(opt);
+            const vEntries = allVehicles.map((v) => {
+                const evalRes = window.RoverAvailability.evaluateVehicleAvailability({
+                    vehicle: v,
+                    reservations: allReservations,
+                    startIso: win.startIso,
+                    endIso: win.endIso,
+                    excludeAllocationId: null,
+                    currentSlotVehicleId: null,
+                    selectedOtherSlotsMap: otherVehMap
+                });
+                return {
+                    value: v.id,
+                    label: v.plate + ' \u2014 ' + v.model + ' (' + v.capacity + ' Seats)',
+                    available: evalRes.available,
+                    isCurrent: evalRes.isCurrent,
+                    reason: evalRes.reason
+                };
             });
+            window.RoverAvailability.populateGroupedSelect(vSel, vEntries, '-- Select Fleet Unit --', row.vehicleId);
+            if (!vSel.value && row.vehicleId) adminManualRows[index].vehicleId = '';
+
             vSel.addEventListener('change', () => {
                 adminManualRows[index].vehicleId = vSel.value;
+                renderAdminManualRows();
             });
 
             const dSel = el('select');
-            const dBlank = el('option', '', '-- Select Licensed Pilot --');
-            dBlank.value = '';
-            dSel.appendChild(dBlank);
-            allDrivers.forEach((d) => {
-                if (d.duty_status === 'off_duty') return;
-                const opt = el('option', '', d.name + ' (' + window.RoverFormat.formatLabel(d.duty_status) + ')');
-                opt.value = d.id;
-                if (row.driverId === d.id) opt.selected = true;
-                dSel.appendChild(opt);
+            const dEntries = allDrivers.map((d) => {
+                const evalRes = window.RoverAvailability.evaluateDriverAvailability({
+                    driver: d,
+                    reservations: allReservations,
+                    startIso: win.startIso,
+                    endIso: win.endIso,
+                    excludeAllocationId: null,
+                    currentSlotDriverId: null,
+                    selectedOtherSlotsMap: otherDrvMap
+                });
+                return {
+                    value: d.id,
+                    label: d.name + ' (' + window.RoverFormat.formatLabel(d.duty_status) + ')',
+                    available: evalRes.available,
+                    isCurrent: evalRes.isCurrent,
+                    reason: evalRes.reason
+                };
             });
+            window.RoverAvailability.populateGroupedSelect(dSel, dEntries, '-- Select Licensed Driver --', row.driverId);
+            if (!dSel.value && row.driverId) adminManualRows[index].driverId = '';
+
             dSel.addEventListener('change', () => {
                 adminManualRows[index].driverId = dSel.value;
+                renderAdminManualRows();
             });
 
             const rem = el('button', 'btn btn-danger-outline btn-sm', 'Remove');
@@ -493,14 +551,14 @@
             return showErr('Return window must be after the departure window.');
         }
         if (adminManualRows.some((r) => !r.vehicleId || !r.driverId)) {
-            return showErr('Select both a vehicle and a pilot for every unit row.');
+            return showErr('Select both an available vehicle and driver for every unit row.');
         }
 
         const vSet = new Set();
         const dSet = new Set();
         for (const r of adminManualRows) {
             if (vSet.has(r.vehicleId)) return showErr('Select a distinct vehicle per unit row.');
-            if (dSet.has(r.driverId)) return showErr('Select a distinct pilot per unit row.');
+            if (dSet.has(r.driverId)) return showErr('Select a distinct driver per unit row.');
             vSet.add(r.vehicleId);
             dSet.add(r.driverId);
         }
@@ -520,7 +578,7 @@
                     conflicts.push('Row ' + (idx + 1) + ' Vehicle: ' + window.RoverFormat.formatLabel(vc.primary.conflict_type || 'direct_overlap'));
                 }
                 if (dc.hasConflict && dc.primary) {
-                    conflicts.push('Row ' + (idx + 1) + ' Pilot: ' + window.RoverFormat.formatLabel(dc.primary.conflict_type || 'rest_period_violation'));
+                    conflicts.push('Row ' + (idx + 1) + ' Driver: ' + window.RoverFormat.formatLabel(dc.primary.conflict_type || 'rest_period_violation'));
                 }
             }));
 
@@ -566,33 +624,47 @@
         document.getElementById('tripModalClientName').textContent = r.client;
         document.getElementById('tripModalClientContact').textContent = r.clientContact || 'Corporate Representative';
         document.getElementById('tripModalRoute').textContent = r.route;
-        document.getElementById('tripModalCheckpoints').textContent = 'Primary Hub Corridor: ' + (r.origin || '--') + ' to ' + (r.destination || '--');
+        document.getElementById('tripModalCheckpoints').textContent = 'Primary Corridor: ' + (r.origin || '--') + ' to ' + (r.destination || '--');
         document.getElementById('tripModalPax').textContent = String(r.estimatedPax || 14) + ' Capacity Seats';
-        document.getElementById('tripModalVehiclePref').textContent = '(' + r.unitSummary + ')';
+        document.getElementById('tripModalVehiclePref').textContent = ' (' + r.unitSummary + ')';
         document.getElementById('tripModalSchedule').textContent = formatWindowDisplay(r.startTime, r.endTime);
         document.getElementById('tripModalDuration').textContent = 'Gate Clearance Status: ' + (gpRef ? 'Confirmed' : window.RoverFormat.formatLabel(r.statusCode));
 
         document.getElementById('tripModalVehicleModel').textContent = r.vehicleModel || 'Awaiting Unit Assignment';
         document.getElementById('tripModalVehiclePlate').textContent = r.vehiclePlate && r.vehiclePlate !== 'Unassigned'
-            ? ('Plate: ' + r.vehiclePlate + ' • ' + ((r.vehicle && r.vehicle.gpsHub) || 'Manila Port Area'))
+            ? ('Plate: ' + r.vehiclePlate + ' \u2022 ' + ((r.vehicle && r.vehicle.gpsHub) || 'Manila Port Area'))
             : 'Unassigned';
-        document.getElementById('tripModalDriverName').textContent = r.driverName || 'Awaiting Pilot Assignment';
+        document.getElementById('tripModalDriverName').textContent = r.driverName || 'Awaiting Driver Assignment';
         document.getElementById('tripModalDriverLic').textContent = r.driverLicense ? ('License: ' + r.driverLicense) : 'Pending Roster';
-        document.getElementById('tripModalDriverDuty').textContent = r.driverId ? 'Rest Period & Shift Audit Cleared' : 'Pilot roster pending';
+        document.getElementById('tripModalDriverDuty').textContent = r.driverId ? 'Rest Period & Shift Audit Cleared' : 'Driver roster pending';
 
         const list = document.getElementById('tripModalAllocationsList');
         list.textContent = '';
         (r.allocations || []).forEach((slot) => {
             const card = el('div', '');
-            card.style.cssText = 'padding:0.5rem 0.625rem;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;color:#334155;';
-            card.appendChild(el('div', '', slot.slotLabel + ': ' + (slot.vehiclePlate !== 'Unassigned' ? slot.vehiclePlate : 'Unassigned') + ' (' + slot.vehicleModel + ')')).style.fontWeight = '600';
-            card.appendChild(el('div', '', 'Pilot: ' + (slot.driverName || 'Unassigned') + ' • Status: ' + window.RoverFormat.formatLabel(slot.unitStatusCode)));
+            card.style.cssText = 'padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;';
+            const left = el('div', '');
+            left.appendChild(el('div', '', slot.slotLabel + ': ' + (slot.vehiclePlate !== 'Unassigned' ? slot.vehiclePlate : 'Unassigned') + ' (' + slot.vehicleModel + ')')).style.cssText = 'font-weight:600;color:#1E293B;';
+            left.appendChild(el('div', 'subtext', 'Driver: ' + (slot.driverName || 'Unassigned')));
+            card.appendChild(left);
+            card.appendChild(el('span', formatBadgeClass(slot.unitStatusCode), window.RoverFormat.formatLabel(slot.unitStatusCode)));
             list.appendChild(card);
         });
 
         document.getElementById('tripModalStagedBy').textContent = 'Staged by: Operations Dispatch';
         document.getElementById('tripModalGatePass').textContent = gpRef || 'Pending Clearance';
-        document.getElementById('tripModalNotes').textContent = r.dispatchNotes || 'Standard corridor compliance protocol.';
+        document.getElementById('tripModalNotes').textContent = r.dispatchNotes || 'Standard corridor dispatch notes.';
+
+        const cancelBanner = document.getElementById('tripModalCancellationBanner');
+        if (cancelBanner) {
+            if (r.statusCode === 'cancelled') {
+                cancelBanner.textContent = 'Cancellation Reason: ' + (r.cancellationReason || 'Cancelled by corporate client.');
+                cancelBanner.style.display = 'block';
+            } else {
+                cancelBanner.textContent = '';
+                cancelBanner.style.display = 'none';
+            }
+        }
 
         document.getElementById('tripDetailsModal').style.display = 'flex';
     }
@@ -626,31 +698,31 @@
     }
 
     function bindEvents() {
-        document.querySelectorAll('.nav-item-upcoming').forEach((item) => {
-            item.addEventListener('click', (e) => {
-                e.preventDefault();
-                showToast('Financial Reports (PB-015) module is scheduled for the next release phase.');
-            });
-        });
-
         document.querySelectorAll('#adminFilterTabs .filter-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('#adminFilterTabs .filter-btn').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 activeFilter = btn.getAttribute('data-status') || 'all';
+                currentPage = 1;
                 renderTable();
             });
         });
 
         document.getElementById('adminDispatchSearch')?.addEventListener('input', (e) => {
             activeSearch = e.target.value || '';
+            currentPage = 1;
             renderTable();
         });
         document.getElementById('adminHubFilter')?.addEventListener('change', (e) => {
             activeHub = e.target.value || 'all';
+            currentPage = 1;
             renderTable();
         });
 
+        const gatePassModal = document.getElementById('gatePassModal');
+        gatePassModal?.addEventListener('click', (e) => {
+            if (e.target === gatePassModal) gatePassModal.style.display = 'none';
+        });
         document.getElementById('closeGatePassModalBtn')?.addEventListener('click', () => { document.getElementById('gatePassModal').style.display = 'none'; });
         document.getElementById('confirmGatePassBtn')?.addEventListener('click', handleConfirmGatePass);
         document.getElementById('rejectGatePassBtn')?.addEventListener('click', handleRevokeStaging);
@@ -661,6 +733,8 @@
             adminManualRows.push({ vehicleId: '', driverId: '' });
             renderAdminManualRows();
         });
+        document.getElementById('adminManualStartInput')?.addEventListener('change', renderAdminManualRows);
+        document.getElementById('adminManualEndInput')?.addEventListener('change', renderAdminManualRows);
         document.getElementById('closeAdminManualBtn')?.addEventListener('click', () => { document.getElementById('adminManualDispatchModal').style.display = 'none'; });
         document.getElementById('cancelAdminManualBtn')?.addEventListener('click', () => { document.getElementById('adminManualDispatchModal').style.display = 'none'; });
         document.getElementById('submitAdminManualBtn')?.addEventListener('click', handleAdminManualSubmit);

@@ -31,10 +31,9 @@
                     <span class="nav-label">Active Bookings</span>
                     <span id="sidebarActiveBookingsCount" class="nav-count-pill">3</span>
                 </a>
-                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-014">
+                <a href="client.html?tab=billing" class="nav-item">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                    <span class="nav-label">Billing &amp; Invoices</span>
-                    <span class="nav-soon-pill">PB-014</span>
+                    <span class="nav-label">Billing &amp; Payments</span>
                 </a>
             </nav>
             <div class="sidebar-footer" style="display: flex; flex-direction: column; gap: 1rem; border-top: 1px solid rgba(255,255,255,0.08); padding: 18px 24px; margin-top: auto;">
@@ -264,13 +263,12 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>BOOKING ID</th>
-                            <th>VEHICLE &amp; ALLOCATION</th>
-                            <th>ASSIGNED DRIVER</th>
-                            <th>ROUTE CORRIDOR</th>
-                            <th>SCHEDULE &amp; TIME</th>
-                            <th>DISPATCH STATUS</th>
-                            <th>ACTIONS</th>
+                            <th>Booking &amp; Schedule</th>
+                            <th>Vehicle &amp; Allocation</th>
+                            <th>Assigned Driver</th>
+                            <th>Route Corridor</th>
+                            <th>Dispatch Status</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody id="activeBookingsTableBody">
@@ -279,14 +277,7 @@
                 </table>
 
                 <!-- Table Pagination -->
-                <div class="table-pagination">
-                    <span id="activePaginationInfo">Showing 1 to 3 of 3 active trips</span>
-                    <div class="pagination-btns">
-                        <button class="pagination-btn" disabled>Previous</button>
-                        <button class="pagination-btn active">1</button>
-                        <button class="pagination-btn" disabled>Next</button>
-                    </div>
-                </div>
+                <div id="activeBookingsPaginationBar" style="display: none;"></div>
             </div>
 
             <!-- Governance Footer -->

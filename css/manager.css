@@ -656,14 +656,14 @@
     font-weight: 600;
     color: #64748B;
     background: #F8FAFC;
-    font-size: 0.75rem;
+    font-size: 13px;
     letter-spacing: 0.03em;
     text-transform: uppercase;
     white-space: nowrap;
 }
 
 .manager-view .data-table td {
-    font-size: 0.875rem;
+    font-size: 15px;
     line-height: 1.45;
     color: #1E293B;
 }
@@ -679,7 +679,8 @@
 }
 
 .cell-sub-text {
-    font-size: 0.74rem;
+    font-size: 13px;
+    line-height: 1.4;
     color: #64748B;
     margin-top: 2px;
 }
@@ -749,13 +750,13 @@
 .pill-maintenance .pill-dot { background: #D32F2F; }
 
 .btn-inspect-gps {
-    height: var(--control-height-sm, 32px);
+    height: var(--control-height-sm, 34px);
     padding: 0 12px;
     color: #1E293B;
     border: 1px solid #CBD5E1;
     background: #FFFFFF;
     border-radius: var(--control-radius, 6px);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     line-height: 1.25;
     font-weight: 600;
     cursor: pointer;
@@ -764,8 +765,9 @@
 }
 
 .btn-inspect-gps:hover {
-    background: #FEF2F2;
-    border-color: #D32F2F;
+    background: #2C1E1E;
+    border-color: #2C1E1E;
+    color: #FFFFFF;
 }
 
 .empty-table-cell {

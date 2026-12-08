@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
-    <title>ROVER | Booking Demand Forecasting Engine (PB-018)</title>
+    <title>ROVER | Booking Demand Forecasting Engine</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/forecasting.css">
 </head>
@@ -20,11 +20,11 @@
                 <a href="admin.html" class="nav-item">KYC Verification</a>
                 <a href="admin-service-orders.html" class="nav-item">Dispatch Confirmation</a>
                 <a href="billing-review.html" class="nav-item">Billing Review</a>
+                <a href="admin.html?tab=payments" class="nav-item">Payment Verification</a>
                 <a href="manager.html" class="nav-item">Fleet Telemetry</a>
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
                 <a href="users.html" class="nav-item">User Management</a>
                 <a href="forecasting.html" class="nav-item active">Demand Forecasting</a>
-                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-015">Financial Reports <span class="nav-soon-pill">PB-015</span></a>
             </nav>
             <div class="sidebar-footer">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -69,7 +69,7 @@
                 <!-- Breadcrumbs & Governance Tag -->
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <div class="breadcrumbs">
-                        ANALYTICS &amp; INTELLIGENCE / DEMAND MODELING / FORM PB-018
+                        ANALYTICS &amp; INTELLIGENCE / DEMAND MODELING
                     </div>
                     <div style="background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em;">
                         ENTERPRISE SECURITY ACCESS &bull; REGISTRY: SEC-PH-2026-Q2
@@ -132,7 +132,7 @@
                                 Predictive Model Execution Halted: Insufficient Historical Baseline (Scenario Variant)
                             </div>
                             <div style="font-size: 12px; color: #78350F; line-height: 1.5;">
-                                Form PB-018 requires a full year (minimum 365 consecutive days) of confirmed booking records in D2 Reservation Database to generate statistical forecasts. Currently available: 84 confirmed records. Forecast generation disabled until threshold criteria are met.
+                                Demand forecasting requires a full year (minimum 365 consecutive days) of confirmed booking records in D2 Reservation Database to generate statistical forecasts. Currently available: 84 confirmed records. Forecast generation disabled until threshold criteria are met.
                             </div>
                         </div>
                     </div>
@@ -237,57 +237,65 @@
                     </div>
 
                     <!-- Table -->
-                    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                    <table class="data-table" style="width: 100%; border-collapse: collapse; text-align: left;">
                         <thead>
-                            <tr style="background: #FAFAFA; border-bottom: 1px solid #ECEFF1;">
-                                <th style="width: 15%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700;">FORECAST MONTH</th>
-                                <th style="width: 13%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700;">HISTORICAL BASELINE</th>
-                                <th style="width: 16%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700;">PROJECTED BOOKINGS</th>
-                                <th style="width: 14%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700;">EST. VEHICLE DEMAND</th>
-                                <th style="width: 14%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700;">EST. DRIVER SHIFTS</th>
-                                <th style="width: 16%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700;">CAPACITY STATUS</th>
-                                <th style="width: 12%; font-size: 11px; text-transform: uppercase; color: #64748B; letter-spacing: 0.5px; padding: 14px 16px; font-weight: 700; text-align: right;">ACTION</th>
+                            <tr>
+                                <th>Forecast Month</th>
+                                <th>Historical Baseline</th>
+                                <th>Projected Bookings</th>
+                                <th>Resource Demand</th>
+                                <th>Capacity Status</th>
+                                <th style="text-align: right;">Action</th>
                             </tr>
                         </thead>
                         <tbody id="projectionsTableBody" style="transition: opacity 0.2s ease;">
                             <tr style="border-bottom: 1px solid #F1F5F9;">
                                 <td style="font-weight: 700; color: #1E293B;">Nov 2026</td>
                                 <td style="color: #64748B;">118 Bookings</td>
-                                <td><span style="font-weight: 700; color: #1E293B;">142 Bookings</span> <span style="font-size: 11px; color: #2E7D32; font-weight: 600;">(+20.3%)</span></td>
-                                <td style="color: #334155; font-weight: 500;">24 Units / Day</td>
-                                <td style="color: #334155; font-weight: 500;">12 Drivers on Shift</td>
+                                <td><span style="font-weight: 700; color: #1E293B;">142 Bookings</span> <span class="cell-subtext" style="color: #2E7D32; font-weight: 600;">(+20.3%)</span></td>
+                                <td>
+                                    <div style="color: #334155; font-weight: 600;">24 Units / Day</div>
+                                    <div class="cell-subtext">12 Drivers on Shift</div>
+                                </td>
                                 <td><span style="display: inline-block; white-space: nowrap; background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; line-height: 1.2;">Optimal Capacity</span></td>
-                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #1976D2; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
+                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #1976D2; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
                             </tr>
                             <tr style="border-bottom: 1px solid #F1F5F9; background: #FFF9F9;">
                                 <td style="font-weight: 700; color: #B71C1C;">Dec 2026 (SURGE)</td>
                                 <td style="color: #64748B;">145 Bookings</td>
-                                <td><span style="font-weight: 800; color: #B71C1C;">184 Bookings</span> <span style="font-size: 11px; color: #B71C1C; font-weight: 700;">(+26.9%)</span></td>
-                                <td style="color: #B71C1C; font-weight: 700;">29 Units / Day</td>
-                                <td style="color: #B71C1C; font-weight: 700;">15 Drivers on Shift</td>
+                                <td><span style="font-weight: 800; color: #B71C1C;">184 Bookings</span> <span class="cell-subtext" style="color: #B71C1C; font-weight: 700;">(+26.9%)</span></td>
+                                <td>
+                                    <div style="color: #B71C1C; font-weight: 700;">29 Units / Day</div>
+                                    <div class="cell-subtext" style="color: #B71C1C; font-weight: 600;">15 Drivers on Shift</div>
+                                </td>
                                 <td><span style="display: inline-block; white-space: nowrap; background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; line-height: 1.2;">High Utilization Warning</span></td>
-                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #D32F2F; font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
+                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #D32F2F; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
                             </tr>
                             <tr style="border-bottom: 1px solid #F1F5F9;">
                                 <td style="font-weight: 700; color: #1E293B;">Jan 2027</td>
                                 <td style="color: #64748B;">98 Bookings</td>
-                                <td><span style="font-weight: 700; color: #1E293B;">104 Bookings</span> <span style="font-size: 11px; color: #2E7D32; font-weight: 600;">(+6.1%)</span></td>
-                                <td style="color: #334155; font-weight: 500;">18 Units / Day</td>
-                                <td style="color: #334155; font-weight: 500;">9 Drivers on Shift</td>
+                                <td><span style="font-weight: 700; color: #1E293B;">104 Bookings</span> <span class="cell-subtext" style="color: #2E7D32; font-weight: 600;">(+6.1%)</span></td>
+                                <td>
+                                    <div style="color: #334155; font-weight: 600;">18 Units / Day</div>
+                                    <div class="cell-subtext">9 Drivers on Shift</div>
+                                </td>
                                 <td><span style="display: inline-block; white-space: nowrap; background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; line-height: 1.2;">Optimal Capacity</span></td>
-                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #1976D2; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
+                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #1976D2; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
                             </tr>
                             <tr style="border-bottom: 1px solid #F1F5F9;">
                                 <td style="font-weight: 700; color: #1E293B;">Feb 2027</td>
                                 <td style="color: #64748B;">102 Bookings</td>
-                                <td><span style="font-weight: 700; color: #1E293B;">110 Bookings</span> <span style="font-size: 11px; color: #2E7D32; font-weight: 600;">(+7.8%)</span></td>
-                                <td style="color: #334155; font-weight: 500;">19 Units / Day</td>
-                                <td style="color: #334155; font-weight: 500;">10 Drivers on Shift</td>
+                                <td><span style="font-weight: 700; color: #1E293B;">110 Bookings</span> <span class="cell-subtext" style="color: #2E7D32; font-weight: 600;">(+7.8%)</span></td>
+                                <td>
+                                    <div style="color: #334155; font-weight: 600;">19 Units / Day</div>
+                                    <div class="cell-subtext">10 Drivers on Shift</div>
+                                </td>
                                 <td><span style="display: inline-block; white-space: nowrap; background: #E8F5E9; color: #2E7D32; border: 1px solid #A5D6A7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; line-height: 1.2;">Optimal Capacity</span></td>
-                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #1976D2; font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
+                                <td style="text-align: right;"><a href="admin-service-orders.html" style="color: #1976D2; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;">View Resource Plan &rarr;</a></td>
                             </tr>
                         </tbody>
                     </table>
+                    <div id="projectionsPaginationBar" style="display: none;"></div>
                 </div>
 
                 <!-- Governance Compliance Footer -->

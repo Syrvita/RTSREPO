@@ -1,6 +1,6 @@
 /* ==========================================================================
    ROVER FLEET SYSTEMS - ACTIVE BOOKINGS & LIVE TELEMETRY STYLES (css/style.css)
-   PB-005 / PB-006 / PB-017 Client Portal Module
+   Client Portal Active Bookings & Live Telemetry Module
    Scoped under .active-bookings-view
    Zero rule overrides (no !important)
    ========================================================================== */
@@ -78,12 +78,12 @@
 }
 
 .active-bookings-view .btn-ghost {
-    height: var(--control-height, 38px);
+    height: var(--control-height, 40px);
     padding: 0 14px;
     border: 1px solid #CBD5E1;
     border-radius: var(--control-radius, 6px);
     background: #FFFFFF;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     line-height: 1.25;
     font-weight: 600;
     color: #1E293B;
@@ -95,18 +95,18 @@
 }
 
 .active-bookings-view .btn-ghost:hover {
-    background: #F8FAFC;
+    background: #F1F5F9;
     border-color: #94A3B8;
 }
 
 .active-bookings-view .btn-primary {
-    height: var(--control-height, 38px);
-    padding: 0 14px;
-    background: #D32F2F;
+    height: var(--control-height, 40px);
+    padding: 0 16px;
+    background: #B91C1C;
     color: #FFFFFF;
-    border: 1px solid #D32F2F;
+    border: 1px solid #B91C1C;
     border-radius: var(--control-radius, 6px);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     line-height: 1.25;
     font-weight: 600;
     cursor: pointer;
@@ -114,11 +114,12 @@
     align-items: center;
     gap: 6px;
     text-decoration: none;
-    transition: background-color 0.2s;
+    transition: background-color 0.2s, border-color 0.2s;
 }
 
 .active-bookings-view .btn-primary:hover {
-    background: #B71C1C;
+    background: #991B1B;
+    border-color: #991B1B;
 }
 
 /* 3-Column Metrics Grid */
@@ -587,7 +588,7 @@
 .active-bookings-view .data-table th {
     background: #F8FAFC;
     padding: 12px 20px;
-    font-size: 0.75rem;
+    font-size: 13px;
     font-weight: 600;
     color: #64748B;
     letter-spacing: 0.03em;
@@ -599,7 +600,7 @@
 .active-bookings-view .data-table td {
     padding: 14px 20px;
     border-bottom: 1px solid #E2E8F0;
-    font-size: 0.875rem;
+    font-size: 15px;
     line-height: 1.45;
     color: #1E293B;
     vertical-align: middle;
@@ -640,25 +641,27 @@
 }
 
 .active-bookings-view .btn-table-action {
-    height: var(--control-height-sm, 32px);
+    height: var(--control-height-sm, 34px);
     padding: 0 12px;
     border-radius: var(--control-radius, 6px);
     border: 1px solid #CBD5E1;
     background: #FFFFFF;
-    color: #D32F2F;
+    color: #1E293B;
     text-decoration: none;
     font-weight: 600;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     line-height: 1.25;
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    transition: color 0.2s, background-color 0.2s;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 
 .active-bookings-view .btn-table-action:hover {
-    color: #B71C1C;
-    text-decoration: underline;
+    background: #2C1E1E;
+    border-color: #2C1E1E;
+    color: #FFFFFF;
+    text-decoration: none;
 }
 
 /* Pagination */

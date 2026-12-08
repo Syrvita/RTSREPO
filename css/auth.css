@@ -212,12 +212,47 @@
 }
 
 .error-message {
-    color: #C21E1E;
+    color: #991B1B;
+    background-color: #FEF2F2;
+    border: 1px solid #FECACA;
+    border-radius: 6px;
+    padding: 12px 14px;
     display: none;
-    margin-top: -0.5rem;
+    margin-top: 0;
     margin-bottom: 1rem;
     font-size: 0.875rem;
     font-weight: 500;
+    line-height: 1.45;
+}
+
+.error-message.auth-banner-rejected {
+    background-color: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+}
+
+.error-message.auth-banner-pending {
+    background-color: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    color: #1E293B;
+}
+
+.auth-banner-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: block;
+}
+
+.error-message.auth-banner-pending .auth-banner-title {
+    color: #0F172A;
+}
+
+.auth-banner-detail {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.45;
+    display: block;
 }
 
 .divider {

@@ -1,7 +1,7 @@
 /**
  * ROVER FLEET SYSTEMS - FLEET REGISTRY CONTROLLER (js/fleet-registry.js)
  * Scoped Multi-Page Architecture (MPA)
- * Asset Inventory & Fleet Tracking Controller (PB-007)
+ * Asset Inventory & Fleet Tracking Controller
  */
 
 document.addEventListener("DOMContentLoaded", async function () {
@@ -12,6 +12,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     var fleetCache = [];
     var reservationsCache = [];
     var currentFilter = "all";
+    var fleetPage = 1;
 
     function notify(msg, type) {
         if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {
@@ -37,26 +38,17 @@ document.addEventListener("DOMContentLoaded", async function () {
                 { href: "admin.html", label: "KYC Verification" },
                 { href: "admin-service-orders.html", label: "Dispatch Confirmation" },
                 { href: "billing-review.html", label: "Billing Review" },
+                { href: "admin.html?tab=payments", label: "Payment Verification" },
                 { href: "manager.html", label: "Fleet Telemetry" },
                 { href: "fleet-registry.html", label: "Fleet Registry", active: true },
                 { href: "users.html", label: "User Management" },
-                { href: "forecasting.html", label: "Demand Forecasting" },
-                { href: "#", label: "Financial Reports", upcoming: "PB-015" }
+                { href: "forecasting.html", label: "Demand Forecasting" }
             ];
             adminLinks.forEach(function (item) {
                 var a = document.createElement("a");
                 a.href = item.href;
                 a.className = "nav-item" + (item.active ? " active" : "") + (item.upcoming ? " nav-item-upcoming" : "");
-                if (item.upcoming) {
-                    a.setAttribute("data-upcoming-pb", item.upcoming);
-                    a.appendChild(document.createTextNode(item.label + " "));
-                    var pill = document.createElement("span");
-                    pill.className = "nav-soon-pill";
-                    pill.textContent = item.upcoming;
-                    a.appendChild(pill);
-                } else {
-                    a.textContent = item.label;
-                }
+                a.textContent = item.label;
                 nav.appendChild(a);
             });
         }
@@ -180,10 +172,22 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         clearElement(tbody);
 
+        var pagEl = document.getElementById("fleetPaginationBar");
+        var pageState = window.RoverPagination
+            ? window.RoverPagination.paginate(filtered, fleetPage, 10)
+            : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+        fleetPage = pageState.currentPage;
+        if (pagEl && window.RoverPagination) {
+            window.RoverPagination.renderBar(pagEl, pageState, function (nextPage) {
+                fleetPage = nextPage;
+                renderFleetTable();
+            });
+        }
+
         if (filtered.length === 0) {
             var emptyTr = document.createElement("tr");
             var emptyTd = document.createElement("td");
-            emptyTd.colSpan = 7;
+            emptyTd.colSpan = 6;
             emptyTd.style.cssText = "text-align: center; color: #64748B; padding: 2rem;";
             emptyTd.textContent = "No vehicle assets match the current filter or search criteria.";
             emptyTr.appendChild(emptyTd);
@@ -191,54 +195,51 @@ document.addEventListener("DOMContentLoaded", async function () {
             return;
         }
 
-        filtered.forEach(function (unit) {
+        pageState.pageItems.forEach(function (unit) {
             var tr = document.createElement("tr");
             var hubInfo = unit.gpsHub || "Manila Hub";
             var linkedTrip = getUnitActiveTrip(unit.id);
 
-            // 1. UNIT ID
-            var tdId = document.createElement("td");
-            var strongId = document.createElement("strong");
-            strongId.style.color = "#1565C0";
-            strongId.className = "tabular-nums";
-            strongId.textContent = unit.displayId;
-            tdId.appendChild(strongId);
-
-            // 2. VEHICLE MODEL
-            var tdModel = document.createElement("td");
+            // 1. Vehicle & Plate
+            var tdVehicle = document.createElement("td");
             var modelMain = document.createElement("div");
             modelMain.style.cssText = "font-weight: 600; color: #1E293B;";
-            modelMain.textContent = unit.model;
+            var idTag = document.createElement("span");
+            idTag.style.color = "#1565C0";
+            idTag.className = "tabular-nums";
+            idTag.textContent = unit.displayId;
+            modelMain.appendChild(idTag);
+            modelMain.appendChild(document.createTextNode(" \u2022 " + unit.model));
             var modelSub = document.createElement("div");
-            modelSub.style.cssText = "font-size: 11px; color: #64748B;";
+            modelSub.className = "cell-subtext";
             modelSub.appendChild(document.createTextNode("Plate: "));
             var plateStrong = document.createElement("strong");
             plateStrong.className = "tabular-nums";
             plateStrong.textContent = unit.plate;
             modelSub.appendChild(plateStrong);
             modelSub.appendChild(document.createTextNode(" \u2022 " + hubInfo + " \u2022 Rate " + window.ROVER_UI.formatPHP(unit.dailyRatePhp)));
-            tdModel.appendChild(modelMain);
-            tdModel.appendChild(modelSub);
+            tdVehicle.appendChild(modelMain);
+            tdVehicle.appendChild(modelSub);
 
-            // 3. CLASSIFICATION
+            // 2. Classification
             var tdType = document.createElement("td");
             var typeBadge = document.createElement("span");
             typeBadge.className = "type-badge";
             typeBadge.textContent = unit.type;
             tdType.appendChild(typeBadge);
 
-            // 4. CAPACITY
+            // 3. Capacity
             var tdCap = document.createElement("td");
             var capStrong = document.createElement("strong");
             capStrong.className = "tabular-nums";
             capStrong.textContent = unit.capacity + " PAX";
             tdCap.appendChild(capStrong);
 
-            // 5. STATUS
+            // 4. Status
             var tdStat = document.createElement("td");
             tdStat.appendChild(buildUnitStatusPill(unit));
 
-            // 6. BUFFER / TRIP
+            // 5. Buffer / Trip
             var tdBuf = document.createElement("td");
             if (linkedTrip) {
                 var tripStrong = document.createElement("strong");
@@ -258,16 +259,15 @@ document.addEventListener("DOMContentLoaded", async function () {
                 tdBuf.appendChild(readySpan);
             }
 
-            // 7. ACTIONS
+            // 6. Actions
             var tdAct = document.createElement("td");
             var actWrap = document.createElement("div");
-            actWrap.style.cssText = "display: flex; align-items: center; gap: 10px;";
+            actWrap.className = "table-actions-cell";
 
             var inspectBtn = document.createElement("button");
             inspectBtn.type = "button";
-            inspectBtn.className = "btn-inspect-schedule";
+            inspectBtn.className = "btn btn-table-action btn-sm btn-inspect-schedule";
             inspectBtn.setAttribute("data-unit-id", unit.id);
-            inspectBtn.style.cssText = "background: none; border: none; color: #D32F2F; font-weight: 600; font-size: 12px; cursor: pointer; padding: 0; font-family: inherit; min-height: 32px;";
             inspectBtn.textContent = "Inspect Schedule \u2192";
             inspectBtn.addEventListener("click", function () {
                 openVehicleScheduleModal(unit.id);
@@ -276,7 +276,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             var toggleCondBtn = document.createElement("button");
             toggleCondBtn.type = "button";
             var isMaint = isMaintenanceStatus(unit.status);
-            toggleCondBtn.style.cssText = "background: none; border: 1px solid #CBD5E1; color: #475569; font-weight: 600; font-size: 11px; border-radius: 4px; cursor: pointer; padding: 3px 8px; font-family: inherit;";
+            toggleCondBtn.className = "btn btn-secondary btn-sm";
             toggleCondBtn.textContent = isMaint ? "Mark Ready" : "PMS Hold";
             toggleCondBtn.addEventListener("click", async function () {
                 var nextCond = isMaint ? "operational" : "maintenance";
@@ -300,8 +300,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             actWrap.appendChild(toggleCondBtn);
             tdAct.appendChild(actWrap);
 
-            tr.appendChild(tdId);
-            tr.appendChild(tdModel);
+            tr.appendChild(tdVehicle);
             tr.appendChild(tdType);
             tr.appendChild(tdCap);
             tr.appendChild(tdStat);
@@ -325,7 +324,12 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
     }
 
-    if (searchInput) searchInput.addEventListener("input", renderFleetTable);
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            fleetPage = 1;
+            renderFleetTable();
+        });
+    }
 
     var filterBtns = [
         { id: "filterFleetAll", filter: "all" },
@@ -346,6 +350,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 });
                 btn.classList.add("active");
                 currentFilter = item.filter;
+                fleetPage = 1;
                 renderFleetTable();
             });
         }

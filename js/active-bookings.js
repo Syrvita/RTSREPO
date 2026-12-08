@@ -1,6 +1,6 @@
 /**
  * ROVER FLEET SYSTEMS - ACTIVE BOOKINGS CONTROLLER (js/active-bookings.js)
- * Form PB-005 / PB-006 / PB-017: Active Bookings & Live Dispatches Module
+ * Corporate Fleet Active Bookings & Live Dispatches Module
  * Scoped Multi-Page Architecture (MPA)
  */
 
@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     var reservationsCache = [];
     var currentFilter = "all";
+    var activePage = 1;
 
     var tbody = document.getElementById("activeBookingsTableBody");
     var searchInput = document.getElementById("activeBookingsSearchInput");
@@ -80,7 +81,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         var tripData = reservationsCache
             .filter(function (r) {
                 if (!isAdmin && r.client_id !== myId) return false;
-                return ["confirmed", "pending_dispatch", "driver_assigned", "en_route", "in_transit"].indexOf(r.statusCode) !== -1;
+                return ["submitted", "needs_correction", "confirmed", "pending_dispatch", "driver_assigned", "en_route", "in_transit"].indexOf(r.statusCode) !== -1;
             })
             .map(function (r) {
                 var isInTransit = r.statusCode === "in_transit" || r.statusCode === "en_route";
@@ -98,13 +99,17 @@ document.addEventListener("DOMContentLoaded", async function () {
 
                 var driverMain = driversList.length > 0
                     ? (driversList.length > 1 ? driversList[0] + " (+" + (driversList.length - 1) + " more)" : driversList[0])
-                    : "Pending Pilot Assignment";
+                    : "Pending Driver Assignment";
                 var drvParts = driverMain.split(" ").filter(Boolean);
                 var drvInit = drvParts.length > 1 ? (drvParts[0][0] + drvParts[1][0]).toUpperCase() : "RV";
 
                 return {
                     rawId: r.id,
+                    id: r.id,
                     displayId: r.displayId,
+                    start_datetime: r.start_datetime || r.startTime,
+                    end_datetime: r.end_datetime || r.endTime,
+                    startTime: r.startTime || r.start_datetime,
                     unitSummary: r.unitSummary,
                     progressText: r.assignmentProgressText,
                     vehicleTag: platesList.length > 0 ? ("Plates: " + platesList.join(", ")) : "Pending Vehicle Staging",
@@ -178,12 +183,24 @@ document.addEventListener("DOMContentLoaded", async function () {
             return true;
         });
 
+        var activePagEl = document.getElementById("activeBookingsPaginationBar");
+        var pageState = window.RoverPagination
+            ? window.RoverPagination.paginate(filtered, activePage, 10)
+            : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+        activePage = pageState.currentPage;
+        if (activePagEl && window.RoverPagination) {
+            window.RoverPagination.renderBar(activePagEl, pageState, function (nextPage) {
+                activePage = nextPage;
+                renderActiveTable();
+            });
+        }
+
         clearElement(tbody);
 
         if (filtered.length === 0) {
             var emptyTr = document.createElement("tr");
             var emptyTd = document.createElement("td");
-            emptyTd.colSpan = 7;
+            emptyTd.colSpan = 6;
             emptyTd.style.cssText = "text-align: center; color: #64748B; padding: 2.5rem;";
             emptyTd.textContent = "No active fleet manifests match the current filter or search criteria.";
             emptyTr.appendChild(emptyTd);
@@ -192,54 +209,57 @@ document.addEventListener("DOMContentLoaded", async function () {
             return;
         }
 
-        filtered.forEach(function (item) {
+        pageState.pageItems.forEach(function (item) {
             var tr = document.createElement("tr");
             var paramId = encodeURIComponent(item.rawId);
 
-            var tdId = document.createElement("td");
+            // 1. Booking & Schedule
+            var tdBooking = document.createElement("td");
             var idLink = document.createElement("a");
             idLink.href = "reservation-details.html?from=active-bookings&id=" + paramId;
             idLink.style.cssText = "font-weight: 700; color: #D32F2F; text-decoration: none;";
             idLink.className = "tabular-nums";
             idLink.textContent = item.displayId;
-            tdId.appendChild(idLink);
+            var schedSub = document.createElement("div");
+            schedSub.className = "cell-subtext";
+            schedSub.textContent = item.schedule;
+            tdBooking.appendChild(idLink);
+            tdBooking.appendChild(schedSub);
 
+            // 2. Vehicle & Allocation
             var tdVeh = document.createElement("td");
             var vehMain = document.createElement("div");
             vehMain.style.cssText = "font-weight: 600; color: #1E293B;";
             vehMain.textContent = item.unitSummary;
             var vehSub = document.createElement("div");
-            vehSub.style.cssText = "font-size: 0.75rem; color: #64748B;";
+            vehSub.className = "cell-subtext";
             vehSub.textContent = item.vehicleTag;
             tdVeh.appendChild(vehMain);
             tdVeh.appendChild(vehSub);
 
+            // 3. Assigned Driver
             var tdDrv = document.createElement("td");
             var drvMain = document.createElement("div");
             drvMain.style.cssText = "font-weight: 600; color: #1E293B;";
             drvMain.textContent = item.driver;
             var drvSub = document.createElement("div");
-            drvSub.style.cssText = "font-size: 0.75rem; color: #64748B;";
+            drvSub.className = "cell-subtext";
             drvSub.textContent = item.driverTag;
             tdDrv.appendChild(drvMain);
             tdDrv.appendChild(drvSub);
 
+            // 4. Route Corridor
             var tdCorr = document.createElement("td");
             var corrMain = document.createElement("div");
             corrMain.style.cssText = "font-weight: 500; color: #1E293B;";
             corrMain.textContent = item.corridor;
             var corrSub = document.createElement("div");
-            corrSub.style.cssText = "font-size: 0.75rem; color: #64748B;";
+            corrSub.className = "cell-subtext";
             corrSub.textContent = item.corridorSub;
             tdCorr.appendChild(corrMain);
             tdCorr.appendChild(corrSub);
 
-            var tdSched = document.createElement("td");
-            var schedDiv = document.createElement("div");
-            schedDiv.style.cssText = "font-size: 0.8125rem; color: #1E293B; font-weight: 600;";
-            schedDiv.textContent = item.schedule;
-            tdSched.appendChild(schedDiv);
-
+            // 5. Dispatch Status
             var tdStat = document.createElement("td");
             var pill = document.createElement("span");
             if (item.category === "in-transit") {
@@ -252,25 +272,63 @@ document.addEventListener("DOMContentLoaded", async function () {
             pill.textContent = item.statusLabel;
             tdStat.appendChild(pill);
 
+            // 6. Actions (with 24-hour cutoff guard)
             var tdAct = document.createElement("td");
+            var actWrap = document.createElement("div");
+            actWrap.className = "table-actions-cell";
+            actWrap.style.flexWrap = "wrap";
+
             var actLink = document.createElement("a");
             actLink.href = "reservation-details.html?from=active-bookings&id=" + paramId;
-            actLink.className = "btn-table-action";
+            actLink.className = "btn btn-table-action btn-sm";
             actLink.textContent = item.actionType === "track" ? "Track Trip" : "View Manifest";
-            tdAct.appendChild(actLink);
+            actWrap.appendChild(actLink);
 
-            tr.appendChild(tdId);
+            var elig = window.RoverDB.evaluateCancellationEligibility(item);
+            if (elig.showButton) {
+                if (elig.allowed) {
+                    var cancelBtn = document.createElement("button");
+                    cancelBtn.type = "button";
+                    cancelBtn.className = "btn btn-danger-outline btn-sm";
+                    cancelBtn.textContent = "Cancel Booking";
+                    cancelBtn.addEventListener("click", function () {
+                        if (window.RoverUIHelpers && typeof window.RoverUIHelpers.openCancelReservationModal === "function") {
+                            window.RoverUIHelpers.openCancelReservationModal(item, loadActiveTrips);
+                        }
+                    });
+                    actWrap.appendChild(cancelBtn);
+                } else {
+                    var cutoffWrap = document.createElement("span");
+                    cutoffWrap.style.cssText = "display: inline-flex; align-items: center; gap: 6px;";
+                    var disabledCancel = document.createElement("button");
+                    disabledCancel.type = "button";
+                    disabledCancel.className = "btn btn-danger-outline btn-sm btn-cutoff-disabled";
+                    disabledCancel.disabled = true;
+                    disabledCancel.title = "Within 24h Cutoff";
+                    disabledCancel.setAttribute("aria-label", "Cancel Booking — Within 24h Cutoff");
+                    disabledCancel.textContent = "Cancel Booking";
+                    var cutoffBadge = document.createElement("span");
+                    cutoffBadge.className = "cutoff-inline-badge";
+                    cutoffBadge.textContent = "Within 24h Cutoff";
+                    cutoffWrap.appendChild(disabledCancel);
+                    cutoffWrap.appendChild(cutoffBadge);
+                    actWrap.appendChild(cutoffWrap);
+                }
+            }
+
+            tdAct.appendChild(actWrap);
+
+            tr.appendChild(tdBooking);
             tr.appendChild(tdVeh);
             tr.appendChild(tdDrv);
             tr.appendChild(tdCorr);
-            tr.appendChild(tdSched);
             tr.appendChild(tdStat);
             tr.appendChild(tdAct);
             tbody.appendChild(tr);
         });
 
         if (paginationInfo) {
-            paginationInfo.textContent = "Showing 1 to " + filtered.length + " of " + filtered.length + " active trips";
+            paginationInfo.textContent = "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " active trips";
         }
     }
 
@@ -295,13 +353,19 @@ document.addEventListener("DOMContentLoaded", async function () {
         });
         if (activeBtn) activeBtn.classList.add("active");
         currentFilter = filter;
+        activePage = 1;
         renderActiveTable();
     }
 
     if (tabAll) tabAll.addEventListener("click", function () { setActiveTab(tabAll, "all"); });
     if (tabTransit) tabTransit.addEventListener("click", function () { setActiveTab(tabTransit, "in-transit"); });
     if (tabStaged) tabStaged.addEventListener("click", function () { setActiveTab(tabStaged, "staged"); });
-    if (searchInput) searchInput.addEventListener("input", renderActiveTable);
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            activePage = 1;
+            renderActiveTable();
+        });
+    }
 
     var refreshBtn = document.getElementById("refreshTelemetryBtn");
     var refreshIcon = document.getElementById("refreshIconSvg");

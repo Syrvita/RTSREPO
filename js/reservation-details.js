@@ -1,6 +1,6 @@
 /**
  * ROVER FLEET SYSTEMS - RESERVATION DETAILS CONTROLLER (js/reservation-details.js)
- * Form PB-006: Multi-Unit Manifest Inspection & Cancellation Workflow
+ * Multi-Unit Manifest Inspection & Cancellation Workflow
  * Scoped Multi-Page Architecture (MPA)
  */
 
@@ -86,8 +86,10 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         if (manifestTicketIdTag) manifestTicketIdTag.textContent = res.displayId;
         if (breadcrumbTicketId) breadcrumbTicketId.textContent = res.displayId;
-        if (cancelModalSubtitle) cancelModalSubtitle.textContent = "FORM PB-006 \u2022 MANIFEST TICKET " + res.displayId;
+        if (cancelModalSubtitle) cancelModalSubtitle.textContent = "MANIFEST TICKET " + res.displayId;
         if (cancelSummaryTicketId) cancelSummaryTicketId.textContent = res.displayId;
+        var cancelSummaryRouteEl = document.getElementById("cancelSummaryRouteSchedule");
+        if (cancelSummaryRouteEl) cancelSummaryRouteEl.textContent = res.route + " \u2022 " + res.schedule;
 
         var pickupLocEl = document.getElementById("manifestPickupLoc");
         var destLocEl = document.getElementById("manifestDestLoc");
@@ -237,21 +239,23 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
 
         if (openCancelModalBtn) {
-            var isAdmin = sessionCtx.profile.role === "admin";
-            var canCancel = isAdmin
-                ? (code !== "cancelled" && code !== "completed" && code !== "in_transit" && code !== "en_route")
-                : (code === "submitted" || code === "needs_correction");
+            var elig = window.RoverDB.evaluateCancellationEligibility(res);
 
-            if (!canCancel) {
+            if (!elig.showButton) {
                 openCancelModalBtn.disabled = true;
-                openCancelModalBtn.textContent = code === "cancelled"
-                    ? "Reservation Cancelled"
-                    : code === "completed"
-                        ? "Trip Completed"
-                        : "Cancellation Locked";
+                openCancelModalBtn.style.display = "none";
+            } else if (elig.withinCutoff) {
+                openCancelModalBtn.disabled = true;
+                openCancelModalBtn.style.display = "inline-flex";
+                openCancelModalBtn.classList.add("btn-cutoff-disabled");
+                openCancelModalBtn.title = "Within 24h Cutoff";
+                openCancelModalBtn.textContent = "Cancel Booking (Within 24h Cutoff)";
             } else {
                 openCancelModalBtn.disabled = false;
-                openCancelModalBtn.textContent = "Cancel Reservation";
+                openCancelModalBtn.style.display = "inline-flex";
+                openCancelModalBtn.classList.remove("btn-cutoff-disabled");
+                openCancelModalBtn.title = "Cancel Booking";
+                openCancelModalBtn.textContent = "Cancel Booking";
             }
         }
 
@@ -267,13 +271,13 @@ document.addEventListener("DOMContentLoaded", async function () {
                 var strongTitle = document.createElement("strong");
                 strongTitle.textContent = "Reservation Cancelled. ";
                 bodyDiv.appendChild(strongTitle);
-                bodyDiv.appendChild(document.createTextNode("Reason: " + (res.cancellationReason || "Client Schedule Change") + ". Reserved fleet assets have been released."));
+                bodyDiv.appendChild(document.createTextNode("Cancellation Reason: " + (res.cancellationReason || "Cancelled by corporate client") + ". Reserved fleet assets have been returned to available inventory."));
             } else if (["completed", "in_transit", "en_route", "confirmed", "driver_assigned"].indexOf(code) !== -1) {
                 allocationBoxEl.style.background = "#ECFDF5";
                 allocationBoxEl.style.borderColor = "#A7F3D0";
                 bodyDiv.style.color = "#047857";
                 var strongOk = document.createElement("strong");
-                strongOk.textContent = code === "completed" ? "Trip Completed & Logged. " : "Fleet & Duty Pilot Allocation Active. ";
+                strongOk.textContent = code === "completed" ? "Trip Completed & Logged. " : "Fleet & Duty Driver Allocation Active. ";
                 bodyDiv.appendChild(strongOk);
                 bodyDiv.appendChild(document.createTextNode(res.unitSummary + " (" + res.assignmentProgressText + ")."));
             } else {
@@ -301,6 +305,13 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     function openModal() {
         if (openCancelModalBtn && openCancelModalBtn.disabled) return;
+        var errBox = document.getElementById("cancelModalErrorBox");
+        var notesEl = document.getElementById("cancelNotesTextarea");
+        if (errBox) {
+            errBox.style.display = "none";
+            errBox.textContent = "";
+        }
+        if (notesEl) notesEl.value = "";
         if (cancelModal) cancelModal.style.display = "flex";
     }
 
@@ -320,11 +331,18 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (cancelForm) {
         cancelForm.addEventListener("submit", async function (e) {
             e.preventDefault();
-            var reasonSelect = document.getElementById("cancelReasonSelect");
             var notesTextarea = document.getElementById("cancelNotesTextarea");
-            var selectedReason = reasonSelect ? reasonSelect.value : "Client Schedule Change";
+            var errBox = document.getElementById("cancelModalErrorBox");
             var enteredNotes = notesTextarea ? notesTextarea.value.trim() : "";
-            var fullReason = enteredNotes ? (selectedReason + " - " + enteredNotes) : selectedReason;
+
+            if (enteredNotes.length < 10) {
+                if (errBox) {
+                    errBox.textContent = "Please provide a cancellation reason of at least 10 characters.";
+                    errBox.style.display = "block";
+                }
+                return;
+            }
+            if (errBox) errBox.style.display = "none";
 
             if (cancelSubmitBtn) {
                 cancelSubmitBtn.disabled = true;
@@ -332,7 +350,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             }
 
             try {
-                currentReservation = await window.RoverDB.cancelReservation(currentReservation.id, fullReason);
+                currentReservation = await window.RoverDB.cancelClientReservation(currentReservation.id, enteredNotes);
                 closeModal();
                 renderManifest(currentReservation);
 
@@ -340,14 +358,19 @@ document.addEventListener("DOMContentLoaded", async function () {
                 var bannerText = document.getElementById("manifestNotificationText");
                 if (banner) {
                     if (bannerText) {
-                        bannerText.textContent = "Reservation " + currentReservation.displayId + " was cancelled. Manifest status and fleet inventory updated.";
+                        bannerText.textContent = "Booking " + currentReservation.displayId + " has been cancelled. All allocated fleet assets were returned to available status.";
                     }
                     banner.style.display = "flex";
                     window.scrollTo({ top: 0, behavior: "smooth" });
                 }
-                notify("Reservation " + currentReservation.displayId + " cancelled.", "info");
+                notify("Booking " + currentReservation.displayId + " has been cancelled.", "success");
             } catch (err) {
-                notify(window.RoverDB.sanitizeError(err, "Unable to cancel reservation."), "error");
+                var msg = window.RoverDB.sanitizeError(err, "Unable to cancel reservation.");
+                if (errBox) {
+                    errBox.textContent = msg;
+                    errBox.style.display = "block";
+                }
+                notify(msg, "error");
             } finally {
                 if (cancelSubmitBtn) {
                     cancelSubmitBtn.disabled = false;

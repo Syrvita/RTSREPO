@@ -35,11 +35,18 @@
         completed: "Completed",
         cancelled: "Cancelled",
 
-        // Billing Statuses
+        // Billing & Payment Statuses / Methods
         draft: "Draft",
         pending_admin_review: "Pending Admin Review",
         returned_for_revision: "Returned for Revision",
         confirmed_released: "Confirmed & Released",
+        unpaid: "Unpaid",
+        verified: "Verified",
+        failed: "Failed",
+        under_verification: "Under Verification",
+        cash: "Cash",
+        bank_check: "Bank Check",
+        online_deposit: "Online Deposit",
 
         // Vehicle / Driver / Account / KYC / Ignition / Role
         available: "Available",
@@ -80,7 +87,8 @@
         rfid: "RFID",
         gps: "GPS",
         sla: "SLA",
-        aml: "AML"
+        aml: "AML",
+        or: "OR"
     };
 
     function formatLabel(value) {
@@ -186,20 +194,315 @@
         });
     }
 
+    function cleanFileName(pathOrName) {
+        var base = String(pathOrName || "").split("?")[0].replace(/\\/g, "/").split("/").pop() || "";
+        var cleaned = base.replace(/^(?:INV-[A-Za-z0-9-]+|[0-9a-f]{8}-[0-9a-f-]{27})_\d{10,}_/i, "");
+        cleaned = cleaned.replace(/^\d{10,}(?:_\d+)?_/, "");
+        return cleaned || base || "document";
+    }
+
     var RoverFormat = {
         formatLabel: formatLabel,
         formatStatus: formatLabel,
         formatConflictType: formatLabel,
         formatUnitSummary: formatUnitSummary,
         formatIgnitionLabel: formatIgnitionLabel,
-        formatCurrencyPhp: formatCurrencyPhp
+        formatCurrencyPhp: formatCurrencyPhp,
+        cleanFileName: cleanFileName
     };
 
     if (typeof window !== "undefined") {
         window.RoverFormat = RoverFormat;
     }
 
-    // Deterministic Metro Manila & Luzon Corridor Zones for PB-011 SVG Map
+    // =========================================================================
+    // SHARED PAGINATION ENGINE (10 ROWS PER PAGE ACROSS ALL PORTALS)
+    // =========================================================================
+    var RoverPagination = {
+        PAGE_SIZE: 10,
+
+        paginate: function (items, page, pageSize) {
+            var list = Array.isArray(items) ? items : [];
+            var size = Math.max(1, Number(pageSize) || 10);
+            var totalItems = list.length;
+            var totalPages = Math.max(1, Math.ceil(totalItems / size));
+            var requested = parseInt(page, 10);
+            var currentPage = Number.isFinite(requested) ? Math.min(Math.max(1, requested), totalPages) : 1;
+            var offset = (currentPage - 1) * size;
+            var pageItems = list.slice(offset, offset + size);
+            var startIdx = totalItems === 0 ? 0 : offset + 1;
+            var endIdx = totalItems === 0 ? 0 : Math.min(totalItems, offset + pageItems.length);
+            return {
+                pageItems: pageItems,
+                currentPage: currentPage,
+                totalPages: totalPages,
+                totalItems: totalItems,
+                startIdx: startIdx,
+                endIdx: endIdx
+            };
+        },
+
+        getPageNumbers: function (currentPage, totalPages) {
+            var total = Math.max(1, Number(totalPages) || 1);
+            var cur = Math.min(Math.max(1, Number(currentPage) || 1), total);
+            var pages = [];
+            var i;
+            if (total <= 7) {
+                for (i = 1; i <= total; i++) pages.push(i);
+                return pages;
+            }
+            if (cur <= 4) {
+                return [1, 2, 3, 4, 5, "...", total];
+            }
+            if (cur >= total - 3) {
+                return [1, "...", total - 4, total - 3, total - 2, total - 1, total];
+            }
+            return [1, "...", cur - 1, cur, cur + 1, "...", total];
+        },
+
+        renderBar: function (containerEl, state, onPageChange) {
+            if (!containerEl || typeof document === "undefined") return;
+            containerEl.textContent = "";
+            if (!state || state.totalItems === 0) {
+                containerEl.style.display = "none";
+                return;
+            }
+            containerEl.style.display = "flex";
+            containerEl.className = "rover-pagination-bar";
+
+            var info = document.createElement("div");
+            info.className = "rover-pagination-info";
+            info.textContent = "Showing " + state.startIdx + "\u2013" + state.endIdx + " of " + state.totalItems + " records";
+            containerEl.appendChild(info);
+
+            var controls = document.createElement("div");
+            controls.className = "rover-pagination-controls";
+
+            var prevBtn = document.createElement("button");
+            prevBtn.type = "button";
+            prevBtn.className = "rover-page-btn rover-page-nav";
+            prevBtn.textContent = "Previous";
+            prevBtn.disabled = state.currentPage <= 1;
+            prevBtn.addEventListener("click", function () {
+                if (state.currentPage > 1 && typeof onPageChange === "function") {
+                    onPageChange(state.currentPage - 1);
+                }
+            });
+            controls.appendChild(prevBtn);
+
+            var pageList = this.getPageNumbers(state.currentPage, state.totalPages);
+            pageList.forEach(function (entry) {
+                if (entry === "...") {
+                    var ell = document.createElement("span");
+                    ell.className = "rover-page-ellipsis";
+                    ell.textContent = "...";
+                    controls.appendChild(ell);
+                } else {
+                    var pBtn = document.createElement("button");
+                    pBtn.type = "button";
+                    pBtn.className = "rover-page-btn" + (entry === state.currentPage ? " active" : "");
+                    pBtn.textContent = String(entry);
+                    pBtn.setAttribute("data-page", String(entry));
+                    if (entry === state.currentPage) pBtn.setAttribute("aria-current", "page");
+                    pBtn.addEventListener("click", function () {
+                        if (entry !== state.currentPage && typeof onPageChange === "function") {
+                            onPageChange(entry);
+                        }
+                    });
+                    controls.appendChild(pBtn);
+                }
+            });
+
+            var nextBtn = document.createElement("button");
+            nextBtn.type = "button";
+            nextBtn.className = "rover-page-btn rover-page-nav";
+            nextBtn.textContent = "Next";
+            nextBtn.disabled = state.currentPage >= state.totalPages;
+            nextBtn.addEventListener("click", function () {
+                if (state.currentPage < state.totalPages && typeof onPageChange === "function") {
+                    onPageChange(state.currentPage + 1);
+                }
+            });
+            controls.appendChild(nextBtn);
+
+            containerEl.appendChild(controls);
+        }
+    };
+
+    // =========================================================================
+    // SHARED DROPDOWN AVAILABILITY & CONFLICT EVALUATION ENGINE
+    // =========================================================================
+    function windowsOverlap(startA, endA, startB, endB, bufferHours) {
+        if (!startA || !endA || !startB || !endB) return false;
+        var aStart = new Date(startA).getTime();
+        var aEnd = new Date(endA).getTime();
+        var bStart = new Date(startB).getTime();
+        var bEnd = new Date(endB).getTime();
+        if (!Number.isFinite(aStart) || !Number.isFinite(aEnd) || !Number.isFinite(bStart) || !Number.isFinite(bEnd)) {
+            return false;
+        }
+        if (aEnd <= aStart || bEnd <= bStart) return false;
+        var bufMs = Math.max(0, Number(bufferHours) || 0) * 3600000;
+        return aStart < (bEnd + bufMs) && (aEnd + bufMs) > bStart;
+    }
+
+    function readOtherSlotMap(mapOrObj, key) {
+        if (!mapOrObj) return null;
+        if (typeof mapOrObj.get === "function") {
+            return mapOrObj.has(key) ? mapOrObj.get(key) : null;
+        }
+        return Object.prototype.hasOwnProperty.call(mapOrObj, key) ? mapOrObj[key] : null;
+    }
+
+    var RoverAvailability = {
+        windowsOverlap: windowsOverlap,
+
+        evaluateVehicleAvailability: function (opts) {
+            var vehicle = opts && opts.vehicle;
+            if (!vehicle) return { available: false, isCurrent: false, reason: "Unavailable" };
+
+            var currentId = opts.currentSlotVehicleId || null;
+            var otherUnit = readOtherSlotMap(opts.selectedOtherSlotsMap, vehicle.id);
+            if (otherUnit !== null && otherUnit !== undefined) {
+                return { available: false, isCurrent: false, reason: "Already Selected in Unit " + otherUnit };
+            }
+            if (currentId && vehicle.id === currentId) {
+                return { available: true, isCurrent: true, reason: "Current Assignment" };
+            }
+
+            var cond = String(vehicle.condition_status || "operational").toLowerCase();
+            if (cond !== "operational") {
+                return { available: false, isCurrent: false, reason: formatLabel(cond) };
+            }
+            var avail = String(vehicle.availability_status || "available").toLowerCase();
+            if (avail !== "available") {
+                return { available: false, isCurrent: false, reason: formatLabel(avail) };
+            }
+
+            var reservations = Array.isArray(opts.reservations) ? opts.reservations : [];
+            var excludeId = opts.excludeAllocationId || null;
+            var startIso = opts.startIso;
+            var endIso = opts.endIso;
+
+            if (startIso && endIso) {
+                for (var i = 0; i < reservations.length; i++) {
+                    var res = reservations[i];
+                    if (!res || res.statusCode === "cancelled" || res.statusCode === "completed") continue;
+                    var allocs = Array.isArray(res.allocations) ? res.allocations : [];
+                    var matchedSlot = allocs.some(function (a) {
+                        return a && a.vehicleId === vehicle.id && a.id !== excludeId &&
+                            a.unitStatusCode !== "cancelled" && a.unitStatusCode !== "completed";
+                    });
+                    var legacyMatch = allocs.length === 0 && res.vehicleId === vehicle.id && !excludeId;
+                    if ((matchedSlot || legacyMatch) && windowsOverlap(startIso, endIso, res.startTime, res.endTime, 0)) {
+                        return { available: false, isCurrent: false, reason: "Overlapping Booking " + res.displayId };
+                    }
+                }
+            }
+
+            return { available: true, isCurrent: false, reason: null };
+        },
+
+        evaluateDriverAvailability: function (opts) {
+            var driver = opts && opts.driver;
+            if (!driver) return { available: false, isCurrent: false, reason: "Unavailable" };
+
+            var currentId = opts.currentSlotDriverId || null;
+            var otherUnit = readOtherSlotMap(opts.selectedOtherSlotsMap, driver.id);
+            if (otherUnit !== null && otherUnit !== undefined) {
+                return { available: false, isCurrent: false, reason: "Already Selected in Unit " + otherUnit };
+            }
+            if (currentId && driver.id === currentId) {
+                return { available: true, isCurrent: true, reason: "Current Assignment" };
+            }
+
+            var duty = String(driver.duty_status || "available").toLowerCase();
+            if (duty !== "available") {
+                return { available: false, isCurrent: false, reason: formatLabel(duty) };
+            }
+
+            var reservations = Array.isArray(opts.reservations) ? opts.reservations : [];
+            var excludeId = opts.excludeAllocationId || null;
+            var startIso = opts.startIso;
+            var endIso = opts.endIso;
+
+            if (startIso && endIso) {
+                for (var i = 0; i < reservations.length; i++) {
+                    var res = reservations[i];
+                    if (!res || res.statusCode === "cancelled" || res.statusCode === "completed") continue;
+                    var allocs = Array.isArray(res.allocations) ? res.allocations : [];
+                    var matchedSlot = allocs.some(function (a) {
+                        return a && a.driverId === driver.id && a.id !== excludeId &&
+                            a.unitStatusCode !== "cancelled" && a.unitStatusCode !== "completed";
+                    });
+                    var legacyMatch = allocs.length === 0 && res.driverId === driver.id && !excludeId;
+                    if (matchedSlot || legacyMatch) {
+                        if (windowsOverlap(startIso, endIso, res.startTime, res.endTime, 0)) {
+                            return { available: false, isCurrent: false, reason: "Overlapping Shift " + res.displayId };
+                        }
+                        if (windowsOverlap(startIso, endIso, res.startTime, res.endTime, 8)) {
+                            return { available: false, isCurrent: false, reason: "8-Hr Rest Violation (" + res.displayId + ")" };
+                        }
+                    }
+                }
+            }
+
+            return { available: true, isCurrent: false, reason: null };
+        },
+
+        populateGroupedSelect: function (selectEl, entries, placeholderText, selectedValue) {
+            if (!selectEl || typeof document === "undefined") return;
+            selectEl.textContent = "";
+
+            var blank = document.createElement("option");
+            blank.value = "";
+            blank.textContent = placeholderText || "-- Select Option --";
+            selectEl.appendChild(blank);
+
+            var list = Array.isArray(entries) ? entries : [];
+            var availList = list.filter(function (e) { return e.available !== false; });
+            var unavailList = list.filter(function (e) { return e.available === false; });
+
+            if (availList.length > 0) {
+                var grpAvail = document.createElement("optgroup");
+                grpAvail.label = "Available";
+                availList.forEach(function (e) {
+                    var opt = document.createElement("option");
+                    opt.value = e.value;
+                    opt.textContent = e.isCurrent ? (e.label + " (Current Assignment)") : e.label;
+                    grpAvail.appendChild(opt);
+                });
+                selectEl.appendChild(grpAvail);
+            }
+
+            if (unavailList.length > 0) {
+                var grpUnavail = document.createElement("optgroup");
+                grpUnavail.label = "Unavailable";
+                unavailList.forEach(function (e) {
+                    var opt = document.createElement("option");
+                    opt.value = e.value;
+                    opt.disabled = true;
+                    opt.textContent = e.label + " \u2014 " + (e.reason || "Unavailable");
+                    grpUnavail.appendChild(opt);
+                });
+                selectEl.appendChild(grpUnavail);
+            }
+
+            if (selectedValue) {
+                var match = Array.from(selectEl.options).some(function (o) { return o.value === selectedValue && !o.disabled; });
+                selectEl.value = match ? selectedValue : "";
+            } else {
+                selectEl.value = "";
+            }
+        }
+    };
+
+    if (typeof window !== "undefined") {
+        window.RoverPagination = RoverPagination;
+        window.RoverAvailability = RoverAvailability;
+    }
+
+    // Deterministic Metro Manila & Luzon Corridor Zones for Corridor SVG Map
     var ROVER_GPS_HUB_ZONES = {
         "Clark Logistics Hub": {
             gpsHub: "Clark Logistics Hub",
@@ -318,12 +621,98 @@
     var PLATE_REGEX = /^[A-Z]{3}-[0-9]{4}$/;
     var ALLOWED_KYC_MIMES = ["application/pdf", "image/jpeg", "image/png"];
     var MAX_KYC_BYTES = 5 * 1024 * 1024;
+    var ALLOWED_PAYMENT_MIMES = ["image/jpeg", "image/png", "application/pdf"];
+    var MAX_PAYMENT_BYTES = 5 * 1024 * 1024;
+    var CANCELLABLE_CLIENT_STATUSES = [
+        "submitted",
+        "needs_correction",
+        "confirmed",
+        "pending_dispatch",
+        "driver_assigned"
+    ];
+
+    function isClientCancellableStatus(statusCode) {
+        var code = String(statusCode || "").trim().toLowerCase();
+        return CANCELLABLE_CLIENT_STATUSES.indexOf(code) !== -1;
+    }
+
+    function evaluateCancellationEligibility(booking, nowDate) {
+        var statusCode = String((booking && (booking.statusCode || booking.status)) || "").trim().toLowerCase();
+        var startIso = booking && (booking.start_datetime || booking.startTime || booking.pickup_datetime);
+
+        if (statusCode === "submitted" || statusCode === "needs_correction") {
+            return {
+                showButton: true,
+                allowed: true,
+                withinCutoff: false,
+                remainingHours: null,
+                reasonLabel: ""
+            };
+        }
+
+        if (["confirmed", "pending_dispatch", "driver_assigned"].indexOf(statusCode) !== -1) {
+            var nowMs = (nowDate instanceof Date)
+                ? nowDate.getTime()
+                : (typeof nowDate === "number" && Number.isFinite(nowDate) ? nowDate : Date.now());
+            var startMs = startIso ? new Date(startIso).getTime() : NaN;
+            var remainingHours = Number.isFinite(startMs) ? ((startMs - nowMs) / 3600000) : 0;
+
+            if (remainingHours >= 24) {
+                return {
+                    showButton: true,
+                    allowed: true,
+                    withinCutoff: false,
+                    remainingHours: remainingHours,
+                    reasonLabel: ""
+                };
+            }
+            return {
+                showButton: true,
+                allowed: false,
+                withinCutoff: true,
+                remainingHours: remainingHours,
+                reasonLabel: "Within 24h Cutoff"
+            };
+        }
+
+        return {
+            showButton: false,
+            allowed: false,
+            withinCutoff: false,
+            remainingHours: null,
+            reasonLabel: ""
+        };
+    }
+
+    function validatePaymentProofFile(file) {
+        if (!file) {
+            throw makeSafeError("Please select a payment proof file (.jpg, .png, or .pdf).");
+        }
+        var mime = String(file.type || "").toLowerCase();
+        var extOk = /\.(jpe?g|png|pdf)$/i.test(String(file.name || ""));
+        if (ALLOWED_PAYMENT_MIMES.indexOf(mime) === -1 && !extOk) {
+            throw makeSafeError("Unsupported proof format. Upload JPG, PNG, or PDF only.");
+        }
+        if (Number(file.size || 0) > MAX_PAYMENT_BYTES) {
+            throw makeSafeError("Payment proof exceeds the 5 MB maximum upload size.");
+        }
+        if (Number(file.size || 0) <= 0) {
+            throw makeSafeError("Selected payment proof file is empty.");
+        }
+        return true;
+    }
 
     function getClient() {
         if (typeof window === "undefined" || !window.supabaseClient) {
             throw new Error("Supabase client is not initialized. Verify js/supabase-config.js and network access.");
         }
         return window.supabaseClient;
+    }
+
+    function safeQuery(promiseLike) {
+        return Promise.resolve(promiseLike).catch(function () {
+            return { data: null, error: null };
+        });
     }
 
     function isUuid(val) {
@@ -355,7 +744,12 @@
         if (err.isSanitized) return err.message || defaultMsg;
 
         var code = String(err.code || err.status || "").trim();
-        var rawMsg = String(err.message || "").toLowerCase();
+        var msgStr = typeof err.message === "string" ? err.message.trim() : "";
+        var rawMsg = msgStr.toLowerCase();
+
+        if ((code === "P0001" || err.preserveServerMessage === true) && msgStr && !/\b(select|insert|update|delete)\b[\s\S]*\b(from|into|set)\b|pg_catalog/i.test(msgStr)) {
+            return msgStr;
+        }
 
         if (rawMsg.includes("invalid login credentials")) {
             return "Invalid corporate email or password.";
@@ -574,7 +968,7 @@
         return Object.assign({}, d, {
             id: d.id,
             displayId: shortCode(d.id, "DRV"),
-            name: d.full_name || "ROVER Duty Pilot",
+            name: d.full_name || "ROVER Duty Driver",
             license: d.license_number || "LTO-VERIFIED",
             licenseClass: "Professional RC 1,2,3",
             licenseExpiry: d.license_expiry || "",
@@ -795,6 +1189,17 @@
         var tollFees = Number(inv.toll_fees_php || 0);
         var overtimeSurcharge = Number(inv.overtime_surcharge_php || 0);
         var discountAmount = Number(inv.discount_php || 0);
+        var rawDiscType = String(inv.discount_type || "fixed").trim().toLowerCase();
+        var discountType = (rawDiscType === "percentage" || rawDiscType === "percent") ? "percentage" : "fixed";
+        var discountValue = (inv.discount_value !== undefined && inv.discount_value !== null && inv.discount_value !== "")
+            ? Number(inv.discount_value)
+            : discountAmount;
+        if (!Number.isFinite(discountValue) || discountValue < 0) discountValue = 0;
+        var discountNotes = String(inv.discount_notes || inv.discount_reason || "").trim();
+        var discountTypeLabel = discountType === "percentage" ? "Percentage (%)" : "Fixed Amount (PHP)";
+        var discountValueLabel = discountType === "percentage"
+            ? (Number(discountValue.toFixed(2)) + "%")
+            : formatCurrencyPhp(discountValue);
         var vatAmount = Number(inv.vat_php || 0);
         var netTotal = Number(inv.net_total_php || 0);
         var grossSubtotal = Math.round((baseRate + mileageCharge + tollFees + overtimeSurcharge) * 100) / 100;
@@ -820,8 +1225,13 @@
             tollFees: tollFees,
             overtimeSurcharge: overtimeSurcharge,
             grossSubtotal: grossSubtotal,
+            discountType: discountType,
+            discountValue: Math.round(discountValue * 100) / 100,
             discountAmount: discountAmount,
-            discountReason: inv.discount_reason || "",
+            discountNotes: discountNotes,
+            discountReason: discountNotes,
+            discountTypeLabel: discountTypeLabel,
+            discountValueLabel: discountValueLabel,
             vatAmount: vatAmount,
             netTotal: netTotal,
             billingStatusCode: String(inv.billing_status || "draft").toLowerCase(),
@@ -935,8 +1345,14 @@
         PLATE_REGEX: PLATE_REGEX,
         ALLOWED_KYC_MIMES: ALLOWED_KYC_MIMES,
         MAX_KYC_BYTES: MAX_KYC_BYTES,
+        ALLOWED_PAYMENT_MIMES: ALLOWED_PAYMENT_MIMES,
+        MAX_PAYMENT_BYTES: MAX_PAYMENT_BYTES,
+        CANCELLABLE_CLIENT_STATUSES: CANCELLABLE_CLIENT_STATUSES,
         sanitizeError: sanitizeError,
         validateKycFile: validateKycFile,
+        validatePaymentProofFile: validatePaymentProofFile,
+        isClientCancellableStatus: isClientCancellableStatus,
+        evaluateCancellationEligibility: evaluateCancellationEligibility,
         validateVehiclePayload: validateVehiclePayload,
         resolveCanonicalModel: resolveCanonicalModel,
         inferVehicleMeta: inferVehicleMeta,
@@ -952,7 +1368,7 @@
         },
 
         // =====================================================================
-        // PB-001 & PB-003: AUTHENTICATION & ZERO-TRUST RBAC
+        // AUTHENTICATION & ZERO-TRUST RBAC
         // =====================================================================
 
         signIn: async function (email, password) {
@@ -985,15 +1401,40 @@
             var profile = profRes.data;
             var status = String(profile.account_status || "").toLowerCase();
             if (status !== "active") {
-                await sb.auth.signOut().catch(function () {});
-                if (status === "pending") {
-                    throw makeSafeError("Your corporate KYC application is pending Administrator verification.");
-                }
                 if (status === "rejected") {
-                    throw makeSafeError("Your KYC registration was declined by ROVER Compliance. Contact support.");
+                    var kycRes = await safeQuery(
+                        sb.from("kyc_submissions")
+                            .select("*")
+                            .eq("user_id", user.id)
+                            .order("submitted_at", { ascending: false })
+                            .limit(1)
+                    );
+                    var latestKyc = (kycRes && Array.isArray(kycRes.data) && kycRes.data[0]) || null;
+                    var rawReason = latestKyc ? (latestKyc.review_notes || latestKyc.rejection_reason || "") : "";
+                    var cleanReason = String(rawReason || "").trim() ||
+                        "No specific reason was provided by the administrator. Please contact operations.";
+                    await safeQuery(sb.auth.signOut());
+                    var rejErr = makeSafeError("Account Registration Rejected: " + cleanReason);
+                    rejErr.authAlertType = "rejected";
+                    rejErr.authAlertTitle = "Account Registration Rejected";
+                    rejErr.authAlertDetail = cleanReason;
+                    throw rejErr;
+                }
+                await safeQuery(sb.auth.signOut());
+                if (status === "pending") {
+                    var pendDetail = "Your corporate KYC submission is currently under Administrator review. Portal login will be unlocked once approved.";
+                    var pendErr = makeSafeError("Account Pending Admin Approval: " + pendDetail);
+                    pendErr.authAlertType = "pending";
+                    pendErr.authAlertTitle = "Account Pending Admin Approval";
+                    pendErr.authAlertDetail = pendDetail;
+                    throw pendErr;
                 }
                 if (status === "suspended") {
-                    throw makeSafeError("Account suspended by System Administrator. Contact ROVER Compliance.");
+                    var suspErr = makeSafeError("Account suspended by System Administrator. Contact ROVER Compliance.");
+                    suspErr.authAlertType = "suspended";
+                    suspErr.authAlertTitle = "Account Suspended";
+                    suspErr.authAlertDetail = "Your corporate access has been suspended by a System Administrator. Please contact ROVER Operations.";
+                    throw suspErr;
                 }
                 throw makeSafeError("Account is inactive. Contact ROVER System Administrator.");
             }
@@ -1054,11 +1495,25 @@
                 throw makeSafeError(signUpRes.error, "Corporate registration could not be submitted.");
             }
 
+            if (Array.isArray(signUpRes.data.user.identities) && signUpRes.data.user.identities.length === 0) {
+                throw makeSafeError("An account with this email address already exists.");
+            }
+
             var newUserId = signUpRes.data.user.id;
             var hasSession = !!(signUpRes.data.session && signUpRes.data.session.access_token);
+            var referenceId = "REF-" + shortCode(newUserId, "APP").replace(/^APP-/, "");
 
-            if (hasSession) {
-                await sb.from("profiles").upsert({
+            if (!hasSession) {
+                return {
+                    userId: newUserId,
+                    referenceId: referenceId,
+                    kycUploadedCount: 0,
+                    requiresEmailConfirmation: true
+                };
+            }
+
+            var upsertRes = await safeQuery(
+                sb.from("profiles").upsert({
                     id: newUserId,
                     email: email,
                     full_name: fullName,
@@ -1067,7 +1522,20 @@
                     privacy_consent_at: privacyConsentAt,
                     role: "client",
                     account_status: "pending"
-                }, { onConflict: "id" }).catch(function () {});
+                }, { onConflict: "id" })
+            );
+
+            if (upsertRes && upsertRes.error) {
+                await safeQuery(
+                    sb.from("profiles")
+                        .update({
+                            full_name: fullName,
+                            company_name: companyName,
+                            contact_number: contactNumber,
+                            privacy_consent_at: privacyConsentAt
+                        })
+                        .eq("id", newUserId)
+                );
             }
 
             for (var i = 0; i < files.length; i++) {
@@ -1083,7 +1551,7 @@
                     });
 
                 if (uploadRes.error) {
-                    await sb.auth.signOut().catch(function () {});
+                    await safeQuery(sb.auth.signOut());
                     throw makeSafeError(uploadRes.error, "KYC document upload failed. Please check file permissions or sign-up confirmation settings.");
                 }
 
@@ -1095,15 +1563,17 @@
                 });
 
                 if (subRes.error) {
-                    await sb.auth.signOut().catch(function () {});
+                    await safeQuery(sb.auth.signOut());
                     throw makeSafeError(subRes.error, "Failed to record KYC submission dossier.");
                 }
             }
 
-            await sb.auth.signOut().catch(function () {});
+            await safeQuery(sb.auth.signOut());
             return {
                 userId: newUserId,
-                referenceId: "REF-" + shortCode(newUserId, "APP").replace(/^APP-/, "")
+                referenceId: referenceId,
+                kycUploadedCount: files.length,
+                requiresEmailConfirmation: false
             };
         },
 
@@ -1209,7 +1679,7 @@
         },
 
         // =====================================================================
-        // PB-002: ADMIN KYC VERIFICATION & PRIVATE SIGNED URLS
+        // ADMIN KYC VERIFICATION & PRIVATE SIGNED URLS
         // =====================================================================
 
         getKycSubmissions: async function () {
@@ -1263,9 +1733,6 @@
             if (!userId) {
                 throw makeSafeError("Target applicant user ID is required.");
             }
-            if (reviewStatus === "rejected" && !reviewNotes) {
-                reviewNotes = "Deficient or unverifiable regulatory credentials.";
-            }
 
             var accountStatus = reviewStatus === "approved"
                 ? "active"
@@ -1277,7 +1744,7 @@
                     .from("kyc_submissions")
                     .update({
                         review_status: reviewStatus,
-                        review_notes: reviewNotes,
+                        review_notes: reviewNotes || null,
                         reviewed_by: ctx && ctx.user ? ctx.user.id : null,
                         reviewed_at: nowIso
                     })
@@ -1295,7 +1762,7 @@
         },
 
         // =====================================================================
-        // PB-004: ADMIN USER PROVISIONING & RBAC MANAGEMENT
+        // ADMIN USER PROVISIONING & RBAC MANAGEMENT
         // =====================================================================
 
         getProfiles: async function () {
@@ -1332,33 +1799,31 @@
             if (cleanPatch.role === "driver") {
                 var drvCheck = await sb.from("drivers").select("id").eq("user_id", userId).maybeSingle();
                 if (!drvCheck.error && drvCheck.data && cleanPatch.full_name) {
-                    await sb
-                        .from("drivers")
-                        .update({ full_name: cleanPatch.full_name })
-                        .eq("user_id", userId)
-                        .catch(function () {});
+                    await safeQuery(
+                        sb.from("drivers")
+                            .update({ full_name: cleanPatch.full_name })
+                            .eq("user_id", userId)
+                    );
                 } else if (!drvCheck.error && !drvCheck.data) {
                     var drvId = await nextPrefixedId("drivers", "DRV-", 3, 101);
-                    await sb.from("drivers").insert({
-                        id: drvId,
-                        user_id: userId,
-                        full_name: cleanPatch.full_name || res.data.full_name || "ROVER Duty Pilot",
-                        license_number: "N01-" + String(Date.now()).slice(-8),
-                        license_expiry: "2028-12-31",
-                        rating: 4.9,
-                        duty_status: "available"
-                    }).catch(function () {});
+                    await safeQuery(
+                        sb.from("drivers").insert({
+                            id: drvId,
+                            user_id: userId,
+                            full_name: cleanPatch.full_name || res.data.full_name || "ROVER Duty Driver",
+                            license_number: "N01-" + String(Date.now()).slice(-8),
+                            license_expiry: "2028-12-31",
+                            rating: 4.9,
+                            duty_status: "available"
+                        })
+                    );
                 }
             }
             return res.data;
         },
 
-        provisionUser: async function (payload) {
+        createUserByAdmin: async function (payload) {
             var sbAdmin = getClient();
-            if (typeof window.createNonPersistingSupabaseClient !== "function") {
-                throw makeSafeError("Non-persisting provisioning client factory is unavailable.");
-            }
-            var ephemeral = window.createNonPersistingSupabaseClient();
 
             var email = String((payload && payload.email) || "").trim().toLowerCase();
             var password = String((payload && payload.password) || "");
@@ -1374,82 +1839,104 @@
                 throw makeSafeError("Temporary password must be at least 6 characters.");
             }
 
-            var authRes = await ephemeral.auth.signUp({
-                email: email,
-                password: password,
-                options: {
-                    data: {
+            var fnRes;
+            try {
+                fnRes = await sbAdmin.functions.invoke("admin-create-user", {
+                    body: {
+                        email: email,
+                        password: password,
                         full_name: fullName,
                         role: role,
                         company_name: companyName || null,
-                        contact_number: contactNumber || null,
-                        account_status: "active"
+                        contact_number: contactNumber || null
                     }
+                });
+            } catch (invokeErr) {
+                var netMsg = (invokeErr && invokeErr.message) ? String(invokeErr.message) : "Edge Function admin-create-user could not be reached.";
+                throw makeSafeError(netMsg);
+            }
+
+            if (fnRes && fnRes.error) {
+                var errObj = fnRes.error;
+                var exactMsg = "";
+                if (errObj.context && typeof errObj.context.json === "function") {
+                    try {
+                        var errBody = await errObj.context.json();
+                        if (errBody && (errBody.error || errBody.message)) {
+                            exactMsg = String(errBody.error || errBody.message);
+                        }
+                    } catch (_e) {}
                 }
-            });
-
-            if (authRes.error || !authRes.data || !authRes.data.user) {
-                throw makeSafeError(authRes.error, "Unable to provision user account.");
+                if (!exactMsg && errObj.message) {
+                    exactMsg = String(errObj.message);
+                }
+                if (/failed to send a request to the edge function|not found|404/i.test(exactMsg)) {
+                    exactMsg = "Edge Function 'admin-create-user' is not deployed or unreachable (" + exactMsg + "). Deploy supabase/functions/admin-create-user to create accounts server-side without disrupting the Admin session.";
+                }
+                throw makeSafeError(exactMsg || "Edge Function admin-create-user returned an error.");
             }
 
-            var newUserId = authRes.data.user.id;
-
-            var profRes = await sbAdmin
-                .from("profiles")
-                .upsert({
-                    id: newUserId,
-                    email: email,
-                    full_name: fullName,
-                    role: role,
-                    account_status: "active",
-                    company_name: companyName || null,
-                    contact_number: contactNumber || null
-                }, { onConflict: "id" })
-                .select()
-                .single();
-
-            if (profRes.error) {
-                throw makeSafeError(profRes.error, "Auth account created, but profile role assignment failed.");
+            if (fnRes && fnRes.data && fnRes.data.error) {
+                throw makeSafeError(String(fnRes.data.error));
             }
 
-            if (role === "driver") {
-                var existingDrv = await sbAdmin
-                    .from("drivers")
-                    .select("id")
-                    .eq("user_id", newUserId)
-                    .maybeSingle();
-                if (!existingDrv.data) {
+            var createdUser = (fnRes && fnRes.data && (fnRes.data.user || fnRes.data.profile || fnRes.data)) || {};
+            var newUserId = createdUser.id || createdUser.user_id || null;
+
+            if (newUserId && role === "driver") {
+                var existingDrv = await safeQuery(
+                    sbAdmin.from("drivers").select("id").eq("user_id", newUserId).maybeSingle()
+                );
+                if (!existingDrv.error && !existingDrv.data) {
                     var drvId = await nextPrefixedId("drivers", "DRV-", 3, 101);
-                    var drvRes = await sbAdmin.from("drivers").insert({
-                        id: drvId,
-                        user_id: newUserId,
-                        full_name: fullName,
-                        license_number: (payload && payload.license_number) || ("N01-" + String(Date.now()).slice(-8)),
-                        license_expiry: (payload && payload.license_expiry) || "2028-12-31",
-                        rating: 4.9,
-                        duty_status: "available"
-                    });
-                    if (drvRes.error) {
-                        throw makeSafeError(drvRes.error, "User provisioned, but driver roster record failed.");
-                    }
+                    await safeQuery(
+                        sbAdmin.from("drivers").insert({
+                            id: drvId,
+                            user_id: newUserId,
+                            full_name: fullName,
+                            license_number: (payload && payload.license_number) || ("N01-" + String(Date.now()).slice(-8)),
+                            license_expiry: (payload && payload.license_expiry) || "2028-12-31",
+                            rating: 4.9,
+                            duty_status: "available"
+                        })
+                    );
                 }
             }
 
-            return profRes.data;
+            return createdUser;
+        },
+
+        provisionUser: async function (payload) {
+            return await this.createUserByAdmin(payload);
         },
 
         sendPasswordReset: async function (email) {
             var sb = getClient();
             var cleanEmail = String(email || "").trim().toLowerCase();
             if (!cleanEmail) throw makeSafeError("Valid user email is required for password reset.");
-            var redirectTo = window.location.origin + "/index.html";
+            var redirectTo = (typeof window !== "undefined" && window.location && window.location.origin ? window.location.origin : "") + "/index.html";
             var res = await sb.auth.resetPasswordForEmail(cleanEmail, { redirectTo: redirectTo });
-            if (res.error) throw makeSafeError(res.error, "Could not dispatch password reset email.");
+            if (res && res.error) {
+                var code = String(res.error.code || res.error.status || "").toLowerCase();
+                var msg = String(res.error.message || "").toLowerCase();
+                if (
+                    code === "429" ||
+                    code === "over_email_send_rate_limit" ||
+                    msg.indexOf("rate limit") !== -1 ||
+                    msg.indexOf("over_email_send_rate_limit") !== -1 ||
+                    msg.indexOf("security purposes") !== -1
+                ) {
+                    var rlErr = makeSafeError("Email rate limit reached on default SMTP. Wait before retrying or configure custom SMTP in Supabase Auth settings.");
+                    rlErr.isRateLimit = true;
+                    throw rlErr;
+                }
+                throw makeSafeError(res.error, "Could not dispatch password reset email.");
+            }
             return true;
         },
 
         // =====================================================================
-        // PB-007: FLEET REGISTRY CRUD
+        // FLEET REGISTRY CRUD
         // =====================================================================
 
         getVehicles: async function () {
@@ -1547,7 +2034,7 @@
         },
 
         // =====================================================================
-        // PB-005, PB-006, PB-008, PB-009: MULTI-VEHICLE RESERVATIONS & RPCs
+        // MULTI-VEHICLE RESERVATIONS & RPCs
         // =====================================================================
 
         getDrivers: async function () {
@@ -1784,32 +2271,74 @@
             return await this.getReservationById(res.data.id);
         },
 
-        cancelReservation: async function (reservationId, reason) {
+        getScheduleAvailability: async function (startDatetime, endDatetime) {
             var sb = getClient();
+            var startDt = startDatetime ? new Date(startDatetime) : null;
+            var endDt = endDatetime ? new Date(endDatetime) : null;
+            if (!startDt || !endDt || Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
+                throw makeSafeError("Valid pickup and return date/time values are required.");
+            }
+            if (endDt.getTime() <= startDt.getTime()) {
+                throw makeSafeError("Return date and time must be later than the pickup date and time.");
+            }
+
+            var res = await sb.rpc("get_schedule_availability", {
+                p_start_datetime: startDt.toISOString(),
+                p_end_datetime: endDt.toISOString()
+            });
+            if (res.error) {
+                throw makeSafeError(res.error, "Unable to verify fleet schedule availability.");
+            }
+
+            var rawRow = Array.isArray(res.data) ? (res.data[0] || {}) : (res.data || {});
+            var rawRem = rawRow.remaining_capacity !== undefined && rawRow.remaining_capacity !== null
+                ? rawRow.remaining_capacity
+                : (rawRow.available_units !== undefined && rawRow.available_units !== null ? rawRow.available_units : 0);
+            var remainingCap = Math.max(0, Math.floor(Number(rawRem) || 0));
+            var isFull = Boolean(rawRow.is_full === true || remainingCap <= 0);
+
+            return {
+                total_capacity: rawRow.total_capacity !== undefined && rawRow.total_capacity !== null ? Number(rawRow.total_capacity) : null,
+                booked_units: rawRow.booked_units !== undefined && rawRow.booked_units !== null ? Number(rawRow.booked_units) : null,
+                remaining_capacity: isFull ? 0 : remainingCap,
+                is_full: isFull
+            };
+        },
+
+        cancelClientReservation: async function (reservationId, reason) {
+            var sb = getClient();
+            var cleanReason = String(reason || "").trim();
+            if (!reservationId) {
+                throw makeSafeError("Reservation ID is required.");
+            }
+            if (cleanReason.length < 10) {
+                throw makeSafeError("Please enter a cancellation reason of at least 10 characters.");
+            }
+            var rpcRes = await sb.rpc("cancel_client_reservation", {
+                p_reservation_id: reservationId,
+                p_reason: cleanReason
+            });
+            if (rpcRes.error) {
+                var rpcErr = rpcRes.error;
+                if (rpcErr && typeof rpcErr.message === "string" && rpcErr.message.trim() && !/\b(select|insert|update|delete)\b[\s\S]*\b(from|into|set)\b|pg_catalog/i.test(rpcErr.message)) {
+                    var exactErr = new Error(rpcErr.message.trim());
+                    exactErr.isSanitized = true;
+                    throw exactErr;
+                }
+                throw makeSafeError(rpcErr, "Unable to cancel reservation.");
+            }
+            return await this.getReservationById(reservationId);
+        },
+
+        cancelReservation: async function (reservationId, reason) {
             var cleanReason = String(reason || "").trim();
             if (!cleanReason) {
                 throw makeSafeError("A cancellation reason is required.");
             }
-            var res = await sb
-                .from("reservations")
-                .update({
-                    status: "cancelled",
-                    cancellation_reason: cleanReason
-                })
-                .eq("id", reservationId)
-                .select()
-                .single();
-            if (res.error) throw makeSafeError(res.error, "Unable to cancel reservation.");
-
-            // Best-effort cancellation of child allocations (when caller role has UPDATE)
-            await sb
-                .from("reservation_allocations")
-                .update({ unit_status: "cancelled" })
-                .eq("reservation_id", reservationId)
-                .neq("unit_status", "completed")
-                .catch(function () {});
-
-            return await this.getReservationById(res.data.id);
+            if (cleanReason.length < 10) {
+                throw makeSafeError("Please enter a cancellation reason of at least 10 characters.");
+            }
+            return await this.cancelClientReservation(reservationId, cleanReason);
         },
 
         getNotifications: async function () {
@@ -1929,7 +2458,7 @@
                     }
                     if (nextDrvId) {
                         if (seenDrivers[nextDrvId]) {
-                            throw makeSafeError("Duplicate driver selected across multiple shuttle slots. Assign a distinct pilot per unit.");
+                            throw makeSafeError("Duplicate driver selected across multiple shuttle slots. Assign a distinct driver per unit.");
                         }
                         seenDrivers[nextDrvId] = true;
                     }
@@ -2001,14 +2530,14 @@
             // Compute rolled-up parent status
             var activeSlots = mergedSlots.filter(function (m) { return m.unit_status !== "cancelled"; });
             var allHaveBoth = activeSlots.length > 0 && activeSlots.every(function (m) { return !!m.vehicle_id && !!m.driver_id; });
-            var anyHasVehicle = activeSlots.some(function (m) { return !!m.vehicle_id; });
+            var anyAssigned = activeSlots.some(function (m) { return !!m.vehicle_id || !!m.driver_id; });
 
             var parentStatus = targetRes.status;
             if (confirmGatePass && allHaveBoth) {
                 parentStatus = "driver_assigned";
             } else if (allHaveBoth) {
                 parentStatus = "driver_assigned";
-            } else if (anyHasVehicle) {
+            } else if (anyAssigned || targetRes.status === "driver_assigned" || targetRes.status === "pending_dispatch") {
                 parentStatus = "pending_dispatch";
             }
 
@@ -2024,11 +2553,11 @@
 
             // Update assigned vehicle availability_status best-effort
             await Promise.all(activeSlots.filter(function (m) { return !!m.vehicle_id; }).map(function (m) {
-                return sb
-                    .from("vehicles")
-                    .update({ availability_status: "dispatched" })
-                    .eq("id", m.vehicle_id)
-                    .catch(function () {});
+                return safeQuery(
+                    sb.from("vehicles")
+                        .update({ availability_status: "dispatched" })
+                        .eq("id", m.vehicle_id)
+                );
             }));
 
             return await this.getReservationById(reservationId);
@@ -2132,11 +2661,11 @@
             if (insAllocs.error) throw makeSafeError(insAllocs.error, "Reservation created, but unit allocations failed.");
 
             await Promise.all(rows.map(function (row) {
-                return sb
-                    .from("vehicles")
-                    .update({ availability_status: "dispatched" })
-                    .eq("id", row.vehicleId)
-                    .catch(function () {});
+                return safeQuery(
+                    sb.from("vehicles")
+                        .update({ availability_status: "dispatched" })
+                        .eq("id", row.vehicleId)
+                );
             }));
 
             return await this.getReservationById(resOut.data.id);
@@ -2174,7 +2703,7 @@
             var incomplete = activeSlots.filter(function (a) { return !a.vehicleId || !a.driverId; });
             if (incomplete.length > 0) {
                 throw makeSafeError(
-                    "Cannot issue Gate Pass: " + incomplete.length + " unit slot(s) still require vehicle or driver assignment in PB-008/PB-009."
+                    "Cannot issue Gate Pass: " + incomplete.length + " unit slot(s) still require vehicle or driver assignment."
                 );
             }
 
@@ -2217,11 +2746,11 @@
             if (res.error) throw makeSafeError(res.error, "Failed to confirm gate pass release.");
 
             await Promise.all(activeSlots.map(function (slot) {
-                return sb
-                    .from("vehicles")
-                    .update({ availability_status: "dispatched" })
-                    .eq("id", slot.vehicleId)
-                    .catch(function () {});
+                return safeQuery(
+                    sb.from("vehicles")
+                        .update({ availability_status: "dispatched" })
+                        .eq("id", slot.vehicleId)
+                );
             }));
 
             return await this.getReservationById(res.data.id);
@@ -2261,18 +2790,18 @@
             if (res.error) throw makeSafeError(res.error, "Failed to revoke dispatch staging.");
 
             await Promise.all(prevVehIds.map(function (vid) {
-                return sb
-                    .from("vehicles")
-                    .update({ availability_status: "available" })
-                    .eq("id", vid)
-                    .catch(function () {});
+                return safeQuery(
+                    sb.from("vehicles")
+                        .update({ availability_status: "available" })
+                        .eq("id", vid)
+                );
             }));
 
             return await this.getReservationById(res.data.id);
         },
 
         // =====================================================================
-        // PB-010: DRIVER TERMINAL (SCOPED TO reservation_allocations)
+        // DRIVER TERMINAL (SCOPED TO reservation_allocations)
         // =====================================================================
 
         getDriverAllocations: async function (driverId) {
@@ -2397,7 +2926,7 @@
         },
 
         // =====================================================================
-        // PB-011: GPS CORRIDOR TELEMETRY (MULTI-UNIT AWARE)
+        // GPS CORRIDOR TELEMETRY (MULTI-UNIT AWARE)
         // =====================================================================
 
         getFleetTelemetry: async function () {
@@ -2508,7 +3037,7 @@
         },
 
         // =====================================================================
-        // PB-012 & PB-013: CONSOLIDATED MULTI-UNIT INVOICING & ADMIN AUDIT
+        // CONSOLIDATED MULTI-UNIT INVOICING & ADMIN AUDIT
         // =====================================================================
 
         getBillingLedger: async function () {
@@ -2565,9 +3094,22 @@
                 nums[k] = Math.round(nums[k] * 100) / 100;
             });
 
-            var discountReason = String(params.discount_reason || "").trim();
-            if (nums.discount_php > 0 && !discountReason) {
-                throw makeSafeError("A Discount Justification Note is mandatory whenever a discount is applied.");
+            var rawDiscType = String(params.discount_type || "fixed").trim().toLowerCase();
+            var discountType = (rawDiscType === "percentage" || rawDiscType === "percent") ? "percentage" : "fixed";
+            var grossSubtotal = Math.round((nums.base_rate_php + nums.excess_mileage_php + nums.toll_fees_php + nums.overtime_surcharge_php) * 100) / 100;
+            var rawDiscVal = params.discount_value !== undefined && params.discount_value !== null
+                ? Number(params.discount_value)
+                : nums.discount_php;
+            if (!Number.isFinite(rawDiscVal) || rawDiscVal < 0) {
+                throw makeSafeError("Discount value must be a non-negative number.");
+            }
+            var discountValue = discountType === "percentage"
+                ? Math.min(100, Math.round(rawDiscVal * 100) / 100)
+                : Math.min(grossSubtotal, Math.round(rawDiscVal * 100) / 100);
+
+            var discountNotes = String(params.discount_notes !== undefined ? params.discount_notes : (params.discount_reason || "")).trim();
+            if ((discountValue > 0 || nums.discount_php > 0) && !discountNotes) {
+                throw makeSafeError("Discount Remarks are mandatory whenever a discount is applied.");
             }
 
             var targetStatus = params.billing_status === "draft" ? "draft" : "pending_admin_review";
@@ -2577,39 +3119,92 @@
                 .eq("reservation_id", reservationId)
                 .maybeSingle();
 
+            var optionalDiscountFields = {
+                discount_type: discountType,
+                discount_value: discountValue,
+                discount_notes: discountNotes || null,
+                discount_reason: discountNotes || null
+            };
+
+            function stripMissingColumn(payloadObj, errObj) {
+                var msg = String((errObj && (errObj.message || errObj.details)) || "");
+                var code = String((errObj && errObj.code) || "");
+                if (code !== "PGRST204" && code !== "42703" && !/column .* does not exist|could not find the/i.test(msg)) {
+                    return null;
+                }
+                var next = Object.assign({}, payloadObj);
+                var stripped = false;
+                ["discount_type", "discount_value", "discount_notes", "discount_reason"].forEach(function (col) {
+                    if (Object.prototype.hasOwnProperty.call(next, col) && msg.indexOf(col) !== -1) {
+                        delete next[col];
+                        stripped = true;
+                    }
+                });
+                if (!stripped) {
+                    ["discount_type", "discount_value", "discount_notes"].forEach(function (col) {
+                        if (Object.prototype.hasOwnProperty.call(next, col)) {
+                            delete next[col];
+                            stripped = true;
+                        }
+                    });
+                }
+                return stripped ? next : null;
+            }
+
             if (existing.data) {
                 var curSt = String(existing.data.billing_status || "").toLowerCase();
                 if (curSt === "pending_admin_review" || curSt === "confirmed_released") {
                     throw makeSafeError("This invoice is already submitted or released and locked from edits.");
                 }
+                var updPayload = Object.assign({}, nums, optionalDiscountFields, {
+                    billing_status: targetStatus,
+                    generated_by: ctx.user.id,
+                    generated_at: new Date().toISOString()
+                });
                 var upd = await sb
                     .from("invoices")
-                    .update(Object.assign({}, nums, {
-                        discount_reason: discountReason || null,
-                        billing_status: targetStatus,
-                        generated_by: ctx.user.id,
-                        generated_at: new Date().toISOString()
-                    }))
+                    .update(updPayload)
                     .eq("id", existing.data.id)
                     .select()
                     .single();
+                for (var uTry = 0; uTry < 3 && upd.error; uTry++) {
+                    var fallbackUpd = stripMissingColumn(updPayload, upd.error);
+                    if (!fallbackUpd) break;
+                    updPayload = fallbackUpd;
+                    upd = await sb
+                        .from("invoices")
+                        .update(updPayload)
+                        .eq("id", existing.data.id)
+                        .select()
+                        .single();
+                }
                 if (upd.error) throw makeSafeError(upd.error, "Failed to update billing record.");
                 return upd.data;
             }
 
             var invId = await nextPrefixedId("invoices", "INV-", 4, 1001);
+            var insPayload = Object.assign({}, nums, optionalDiscountFields, {
+                id: invId,
+                reservation_id: reservationId,
+                billing_status: targetStatus,
+                generated_by: ctx.user.id,
+                generated_at: new Date().toISOString()
+            });
             var ins = await sb
                 .from("invoices")
-                .insert(Object.assign({}, nums, {
-                    id: invId,
-                    reservation_id: reservationId,
-                    discount_reason: discountReason || null,
-                    billing_status: targetStatus,
-                    generated_by: ctx.user.id,
-                    generated_at: new Date().toISOString()
-                }))
+                .insert(insPayload)
                 .select()
                 .single();
+            for (var iTry = 0; iTry < 3 && ins.error; iTry++) {
+                var fallbackIns = stripMissingColumn(insPayload, ins.error);
+                if (!fallbackIns) break;
+                insPayload = fallbackIns;
+                ins = await sb
+                    .from("invoices")
+                    .insert(insPayload)
+                    .select()
+                    .single();
+            }
             if (ins.error) throw makeSafeError(ins.error, "Failed to save billing record.");
             return ins.data;
         },
@@ -2710,6 +3305,392 @@
                 .single();
             if (upd.error) throw makeSafeError(upd.error, "Failed to return invoice for revision.");
             return upd.data;
+        },
+
+        // =====================================================================
+        // CLIENT PAYMENT SUBMISSION & ADMIN VERIFICATION
+        // =====================================================================
+
+        getClientBillingAndPayments: async function () {
+            var ctx = activeSessionCache;
+            var currentUserId = ctx && ctx.user ? ctx.user.id : null;
+            var results = await Promise.all([
+                this.getReservations(),
+                fetchTableSafe("invoices", "generated_at", false),
+                fetchTableSafe("payments"),
+                fetchTableSafe("profiles", "created_at", false)
+            ]);
+            var reservations = results[0];
+            var rawInvoices = results[1];
+            var rawPayments = results[2];
+            var profMap = {};
+            results[3].forEach(function (p) { profMap[p.id] = p; });
+
+            var resById = {};
+            reservations.forEach(function (r) { resById[r.id] = r; });
+
+            var allInvoices = rawInvoices.map(function (inv) {
+                return normalizeInvoice(inv, { reservationsById: resById, profilesById: profMap });
+            });
+
+            var releasedInvoices = allInvoices.filter(function (inv) {
+                if (inv.billingStatusCode !== "confirmed_released") return false;
+                if (currentUserId && inv.clientId && inv.clientId !== currentUserId) return false;
+                return true;
+            });
+
+            var invById = {};
+            releasedInvoices.forEach(function (inv) { invById[inv.id] = inv; });
+
+            var normalizedPayments = rawPayments
+                .filter(function (p) {
+                    if (currentUserId && p.client_id && p.client_id !== currentUserId) return false;
+                    return true;
+                })
+                .map(function (p) {
+                    var inv = invById[p.invoice_id] || null;
+                    var res = resById[p.reservation_id] || (inv ? inv.reservation : null);
+                    var cProf = p.client_id ? profMap[p.client_id] : null;
+                    var vProf = p.verified_by ? profMap[p.verified_by] : null;
+                    var stCode = String(p.verification_status || "submitted").toLowerCase();
+                    var mCode = String(p.payment_method || "online_deposit").toLowerCase();
+                    return Object.assign({}, p, {
+                        id: p.id,
+                        displayId: shortCode(p.id, "PAY"),
+                        invoiceId: p.invoice_id,
+                        invoiceDisplayId: inv ? inv.displayId : shortCode(p.invoice_id, "INV"),
+                        invoice: inv,
+                        reservationId: p.reservation_id,
+                        bookingDisplayId: res ? res.displayId : shortCode(p.reservation_id, "RQ"),
+                        reservation: res,
+                        clientId: p.client_id,
+                        clientCompany: cProf ? (cProf.company_name || cProf.full_name || cProf.email) : (res ? res.client : "Corporate Client"),
+                        clientName: cProf ? (cProf.full_name || cProf.email) : (res ? res.clientContact : ""),
+                        paymentMethodCode: mCode,
+                        paymentMethodLabel: formatLabel(mCode),
+                        referenceNumber: p.reference_number || "",
+                        amountPhp: Math.round(Number(p.amount_php || 0) * 100) / 100,
+                        proofPath: p.proof_path || null,
+                        verificationStatusCode: stCode,
+                        verificationStatusLabel: formatLabel(stCode),
+                        verificationNotes: p.verification_notes || "",
+                        verifiedBy: p.verified_by || null,
+                        verifiedByName: vProf ? (vProf.full_name || vProf.email) : (p.verified_by ? "System Administrator" : ""),
+                        verifiedAt: p.verified_at || null,
+                        submittedAt: p.submitted_at || p.created_at || null
+                    });
+                })
+                .sort(function (a, b) {
+                    return new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime();
+                });
+
+            var paymentsByInvoice = {};
+            normalizedPayments.forEach(function (pay) {
+                if (!paymentsByInvoice[pay.invoiceId]) paymentsByInvoice[pay.invoiceId] = [];
+                paymentsByInvoice[pay.invoiceId].push(pay);
+            });
+
+            var rows = releasedInvoices.map(function (inv) {
+                var list = paymentsByInvoice[inv.id] || [];
+                var verifiedPay = list.find(function (p) { return p.verificationStatusCode === "verified"; }) || null;
+                var submittedPay = list.find(function (p) { return p.verificationStatusCode === "submitted"; }) || null;
+                var latestPay = list[0] || null;
+
+                var paymentStatusCode = "unpaid";
+                var activePayment = null;
+                if (verifiedPay) {
+                    paymentStatusCode = "verified";
+                    activePayment = verifiedPay;
+                } else if (submittedPay) {
+                    paymentStatusCode = "submitted";
+                    activePayment = submittedPay;
+                } else if (latestPay && latestPay.verificationStatusCode === "failed") {
+                    paymentStatusCode = "failed";
+                    activePayment = latestPay;
+                }
+
+                return {
+                    invoice: inv,
+                    reservation: inv.reservation,
+                    payments: list,
+                    activePayment: activePayment,
+                    paymentStatusCode: paymentStatusCode,
+                    paymentStatusLabel: formatLabel(paymentStatusCode)
+                };
+            });
+
+            var pendingPaymentCount = rows.filter(function (r) {
+                return r.paymentStatusCode === "unpaid" || r.paymentStatusCode === "failed";
+            }).length;
+            var underVerificationCount = normalizedPayments.filter(function (p) {
+                return p.verificationStatusCode === "submitted";
+            }).length;
+            var totalPaidPhp = normalizedPayments
+                .filter(function (p) { return p.verificationStatusCode === "verified"; })
+                .reduce(function (sum, p) { return sum + Number(p.amountPhp || 0); }, 0);
+
+            return {
+                rows: rows,
+                payments: normalizedPayments,
+                kpis: {
+                    totalReleasedCount: rows.length,
+                    pendingPaymentCount: pendingPaymentCount,
+                    underVerificationCount: underVerificationCount,
+                    totalPaidPhp: Math.round(totalPaidPhp * 100) / 100
+                }
+            };
+        },
+
+        submitClientPayment: async function (params) {
+            var sb = getClient();
+            var ctx = activeSessionCache;
+            if (!ctx || !ctx.user) throw makeSafeError("Client authentication required.");
+
+            var invoiceId = String((params && params.invoiceId) || "").trim();
+            var reservationId = String((params && params.reservationId) || "").trim();
+            var method = String((params && params.paymentMethod) || "").trim().toLowerCase();
+            var referenceNumber = String((params && params.referenceNumber) || "").trim();
+            var amountNum = Math.round(Number(params && params.amountPhp) * 100) / 100;
+            var proofFile = (params && params.proofFile) || null;
+
+            if (!invoiceId) throw makeSafeError("Target invoice ID is required.");
+            if (["cash", "bank_check", "online_deposit"].indexOf(method) === -1) {
+                throw makeSafeError("Select a valid payment method (Cash, Bank Check, or Online Deposit).");
+            }
+            if ((method === "bank_check" || method === "online_deposit") && !referenceNumber) {
+                throw makeSafeError("Reference, Check, or OR Number is required for " + formatLabel(method) + " payments.");
+            }
+            if (!Number.isFinite(amountNum) || amountNum <= 0) {
+                throw makeSafeError("Enter a valid positive payment amount in PHP.");
+            }
+            if ((method === "bank_check" || method === "online_deposit") && !proofFile) {
+                throw makeSafeError("Payment proof upload (.jpg, .png, or .pdf) is required for " + formatLabel(method) + " payments.");
+            }
+
+            if (proofFile) {
+                validatePaymentProofFile(proofFile);
+            }
+
+            var invCheck = await sb.from("invoices").select("id, reservation_id, billing_status, net_total_php").eq("id", invoiceId).single();
+            if (invCheck.error || !invCheck.data) {
+                throw makeSafeError(invCheck.error, "Invoice record could not be verified.");
+            }
+            if (String(invCheck.data.billing_status || "").toLowerCase() !== "confirmed_released") {
+                throw makeSafeError("Payments can only be submitted against Confirmed & Released invoices.");
+            }
+            if (!reservationId && invCheck.data.reservation_id) {
+                reservationId = invCheck.data.reservation_id;
+            }
+
+            var existingCheck = await safeQuery(
+                sb.from("payments")
+                    .select("id, verification_status")
+                    .eq("invoice_id", invoiceId)
+                    .in("verification_status", ["submitted", "verified"])
+            );
+            if (existingCheck && Array.isArray(existingCheck.data) && existingCheck.data.length > 0) {
+                throw makeSafeError("An active or verified payment record already exists for this invoice.");
+            }
+
+            var proofPath = null;
+            if (proofFile) {
+                var safeName = sanitizeFileName(proofFile.name);
+                proofPath = ctx.user.id + "/" + invoiceId + "_" + Date.now() + "_" + safeName;
+                var upRes = await sb.storage
+                    .from("payment-proofs")
+                    .upload(proofPath, proofFile, {
+                        contentType: proofFile.type || "application/octet-stream",
+                        upsert: false
+                    });
+                if (upRes.error) {
+                    throw makeSafeError(upRes.error, "Unable to upload payment proof file to encrypted storage.");
+                }
+            }
+
+            var insRes = await sb
+                .from("payments")
+                .insert({
+                    invoice_id: invoiceId,
+                    reservation_id: reservationId || null,
+                    client_id: ctx.user.id,
+                    payment_method: method,
+                    reference_number: referenceNumber || null,
+                    amount_php: amountNum,
+                    proof_path: proofPath,
+                    verification_status: "submitted"
+                })
+                .select()
+                .single();
+
+            if (insRes.error) {
+                throw makeSafeError(insRes.error, "Failed to submit payment record.");
+            }
+            return insRes.data;
+        },
+
+        getPaymentProofSignedUrl: async function (proofPath) {
+            var sb = getClient();
+            var cleanPath = String(proofPath || "").trim();
+            if (!cleanPath) throw makeSafeError("No proof file path is linked to this payment.");
+            var res = await sb.storage.from("payment-proofs").createSignedUrl(cleanPath, 300);
+            if (res.error || !res.data || !res.data.signedUrl) {
+                throw makeSafeError(res.error, "Unable to generate temporary signed URL for payment proof.");
+            }
+            return res.data.signedUrl;
+        },
+
+        getAdminPaymentsQueue: async function () {
+            var results = await Promise.all([
+                fetchTableSafe("payments"),
+                fetchTableSafe("invoices", "generated_at", false),
+                this.getReservations(),
+                fetchTableSafe("profiles", "created_at", false)
+            ]);
+            var rawPayments = results[0];
+            var rawInvoices = results[1];
+            var reservations = results[2];
+            var profMap = {};
+            results[3].forEach(function (p) { profMap[p.id] = p; });
+
+            var resById = {};
+            reservations.forEach(function (r) { resById[r.id] = r; });
+
+            var invById = {};
+            rawInvoices.forEach(function (rawInv) {
+                var norm = normalizeInvoice(rawInv, { reservationsById: resById, profilesById: profMap });
+                invById[norm.id] = norm;
+            });
+
+            var payments = rawPayments
+                .map(function (p) {
+                    var inv = invById[p.invoice_id] || null;
+                    var res = resById[p.reservation_id] || (inv ? inv.reservation : null);
+                    var cProf = p.client_id ? profMap[p.client_id] : (res ? res.clientProfile : null);
+                    var vProf = p.verified_by ? profMap[p.verified_by] : null;
+                    var stCode = String(p.verification_status || "submitted").toLowerCase();
+                    var mCode = String(p.payment_method || "online_deposit").toLowerCase();
+                    return Object.assign({}, p, {
+                        id: p.id,
+                        displayId: shortCode(p.id, "PAY"),
+                        invoiceId: p.invoice_id,
+                        invoiceDisplayId: inv ? inv.displayId : shortCode(p.invoice_id, "INV"),
+                        invoice: inv,
+                        reservationId: p.reservation_id,
+                        bookingDisplayId: res ? res.displayId : shortCode(p.reservation_id, "RQ"),
+                        reservation: res,
+                        clientId: p.client_id,
+                        clientCompany: cProf ? (cProf.company_name || cProf.full_name || cProf.email) : (res ? res.client : "Corporate Client"),
+                        clientName: cProf ? (cProf.full_name || cProf.email || "") : (res ? res.clientContact : ""),
+                        paymentMethodCode: mCode,
+                        paymentMethodLabel: formatLabel(mCode),
+                        referenceNumber: p.reference_number || "",
+                        amountPhp: Math.round(Number(p.amount_php || 0) * 100) / 100,
+                        proofPath: p.proof_path || null,
+                        verificationStatusCode: stCode,
+                        verificationStatusLabel: formatLabel(stCode),
+                        verificationNotes: p.verification_notes || "",
+                        verifiedBy: p.verified_by || null,
+                        verifiedByName: vProf ? (vProf.full_name || vProf.email) : (p.verified_by ? "System Administrator" : ""),
+                        verifiedAt: p.verified_at || null,
+                        submittedAt: p.submitted_at || p.created_at || null
+                    });
+                })
+                .sort(function (a, b) {
+                    return new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime();
+                });
+
+            var pendingCount = payments.filter(function (p) { return p.verificationStatusCode === "submitted"; }).length;
+            var verifiedCount = payments.filter(function (p) { return p.verificationStatusCode === "verified"; }).length;
+            var failedCount = payments.filter(function (p) { return p.verificationStatusCode === "failed"; }).length;
+            var totalCollectedPhp = payments
+                .filter(function (p) { return p.verificationStatusCode === "verified"; })
+                .reduce(function (sum, p) { return sum + Number(p.amountPhp || 0); }, 0);
+
+            return {
+                payments: payments,
+                kpis: {
+                    pendingCount: pendingCount,
+                    verifiedCount: verifiedCount,
+                    failedCount: failedCount,
+                    totalCollectedPhp: Math.round(totalCollectedPhp * 100) / 100
+                }
+            };
+        },
+
+        reviewClientPayment: async function (params) {
+            var sb = getClient();
+            var ctx = activeSessionCache;
+            if (!ctx || !ctx.user) throw makeSafeError("Admin authentication required.");
+
+            var paymentId = String((params && params.paymentId) || "").trim();
+            var decision = String((params && params.decision) || "").trim().toLowerCase();
+            var remarks = String((params && params.remarks) || "").trim();
+
+            if (!paymentId) throw makeSafeError("Payment record ID is required.");
+            if (decision !== "verified" && decision !== "failed") {
+                throw makeSafeError("Verification decision must be Verified or Failed.");
+            }
+            if (decision === "failed" && !remarks) {
+                throw makeSafeError("Verification Remarks are required when marking a payment as Failed.");
+            }
+
+            var cur = await sb.from("payments").select("*").eq("id", paymentId).single();
+            if (cur.error || !cur.data) {
+                throw makeSafeError(cur.error, "Payment record not found.");
+            }
+
+            var nowIso = new Date().toISOString();
+            var finalNotes = remarks || (decision === "verified" ? "Payment verified and Official Receipt issued." : "");
+
+            var upd = await sb
+                .from("payments")
+                .update({
+                    verification_status: decision,
+                    verification_notes: finalNotes,
+                    verified_by: ctx.user.id,
+                    verified_at: nowIso
+                })
+                .eq("id", paymentId)
+                .select()
+                .single();
+
+            if (upd.error) {
+                throw makeSafeError(upd.error, "Failed to save payment verification decision.");
+            }
+
+            if (cur.data.client_id) {
+                var dispInv = shortCode(cur.data.invoice_id, "INV");
+                var amtStr = formatCurrencyPhp(cur.data.amount_php);
+                var ntfTitle = decision === "verified" ? "Payment Verified" : "Payment Failed";
+                var ntfMsg = decision === "verified"
+                    ? ("Payment Verified for Invoice " + dispInv + " (" + amtStr + "). Official Receipt OR-" + dispInv + " is now available in Billing & Payments.")
+                    : ("Payment Failed: " + finalNotes + " (Invoice " + dispInv + ", " + amtStr + "). Please review and resubmit in Billing & Payments.");
+
+                var ntfRes = await safeQuery(
+                    sb.from("notifications").insert({
+                        user_id: cur.data.client_id,
+                        title: ntfTitle,
+                        message: ntfMsg,
+                        entity_type: "payment",
+                        entity_id: String(paymentId),
+                        is_read: false
+                    })
+                );
+                if (ntfRes && ntfRes.error) {
+                    await safeQuery(
+                        sb.from("notifications").insert({
+                            user_id: cur.data.client_id,
+                            title: ntfTitle,
+                            message: ntfMsg,
+                            entity_type: "invoice",
+                            entity_id: String(cur.data.invoice_id || paymentId),
+                            is_read: false
+                        })
+                    );
+                }
+            }
+
+            return upd.data;
         }
     };
 
@@ -2720,10 +3701,536 @@
     if (typeof module !== "undefined" && module.exports) {
         module.exports = {
             RoverFormat: RoverFormat,
+            RoverPagination: RoverPagination,
+            RoverAvailability: RoverAvailability,
             RoverDB: RoverDBObj,
             APPROVED_VEHICLE_MODELS: APPROVED_VEHICLE_MODELS,
             VEHICLE_SPECS: VEHICLE_SPECS
         };
+    }
+
+    // =========================================================================
+    // SHARED PRINTABLE OFFICIAL RECEIPT, INVOICE PREVIEW & CANCELLATION MODALS
+    // =========================================================================
+
+    function ensureDomElement(id, createFn) {
+        if (typeof document === "undefined" || !document.body) return null;
+        var existing = document.getElementById(id);
+        if (existing) return existing;
+        var created = createFn();
+        document.body.appendChild(created);
+        return created;
+    }
+
+    function makeFieldItem(labelText, valueText, isMono) {
+        var wrap = document.createElement("div");
+        var lbl = document.createElement("div");
+        lbl.className = "modal-label";
+        lbl.style.marginBottom = "3px";
+        lbl.textContent = labelText;
+        var val = document.createElement("div");
+        val.style.cssText = "font-size: 0.9375rem; font-weight: 600; color: #0F172A;" + (isMono ? " font-variant-numeric: tabular-nums;" : "");
+        val.textContent = valueText || "\u2014";
+        wrap.appendChild(lbl);
+        wrap.appendChild(val);
+        return wrap;
+    }
+
+    function makeBreakdownRow(label, amountText, isHighlight) {
+        var row = document.createElement("div");
+        row.className = "receipt-breakdown-row";
+        if (isHighlight) {
+            row.style.color = "#15803D";
+            row.style.fontWeight = "600";
+        }
+        var sp1 = document.createElement("span");
+        sp1.textContent = label;
+        var sp2 = document.createElement("strong");
+        sp2.textContent = amountText;
+        row.appendChild(sp1);
+        row.appendChild(sp2);
+        return row;
+    }
+
+    var RoverUIHelpers = {
+        openOfficialReceiptModal: function (invoice, payment) {
+            if (!invoice || !payment || typeof document === "undefined") return;
+
+            var modal = ensureDomElement("officialReceiptModal", function () {
+                var overlay = document.createElement("div");
+                overlay.id = "officialReceiptModal";
+                overlay.className = "modal-overlay rover-modal-backdrop";
+                overlay.style.cssText = "display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2200; justify-content: center; align-items: center; padding: 20px;";
+
+                var win = document.createElement("div");
+                win.className = "rover-modal-window";
+                win.style.width = "min(92vw, 720px)";
+
+                var hdr = document.createElement("div");
+                hdr.className = "rover-modal-header";
+                var hdrLeft = document.createElement("div");
+                var h2 = document.createElement("h2");
+                h2.id = "officialReceiptModalTitle";
+                h2.textContent = "Official Payment Receipt";
+                var sub = document.createElement("p");
+                sub.className = "rover-modal-subtitle";
+                sub.id = "officialReceiptModalSub";
+                sub.textContent = "Verified corporate settlement record";
+                hdrLeft.appendChild(h2);
+                hdrLeft.appendChild(sub);
+
+                var closeX = document.createElement("button");
+                closeX.type = "button";
+                closeX.className = "btn-icon-close";
+                closeX.style.color = "#FFFFFF";
+                closeX.textContent = "\u00D7";
+                closeX.addEventListener("click", function () {
+                    overlay.style.display = "none";
+                });
+                hdr.appendChild(hdrLeft);
+                hdr.appendChild(closeX);
+
+                var body = document.createElement("div");
+                body.className = "rover-modal-body";
+                body.id = "officialReceiptModalBody";
+
+                var ftr = document.createElement("div");
+                ftr.className = "rover-modal-footer";
+                var closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.className = "btn btn-secondary";
+                closeBtn.textContent = "Close";
+                closeBtn.addEventListener("click", function () {
+                    overlay.style.display = "none";
+                });
+
+                var printBtn = document.createElement("button");
+                printBtn.type = "button";
+                printBtn.className = "btn btn-primary";
+                printBtn.id = "printOfficialReceiptBtn";
+                printBtn.textContent = "Print Receipt";
+                printBtn.addEventListener("click", function () {
+                    document.body.classList.add("printing-official-receipt");
+                    var cleanup = function () {
+                        document.body.classList.remove("printing-official-receipt");
+                        window.removeEventListener("afterprint", cleanup);
+                    };
+                    window.addEventListener("afterprint", cleanup);
+                    window.print();
+                    window.setTimeout(cleanup, 1200);
+                });
+
+                ftr.appendChild(closeBtn);
+                ftr.appendChild(printBtn);
+
+                win.appendChild(hdr);
+                win.appendChild(body);
+                win.appendChild(ftr);
+                overlay.appendChild(win);
+
+                overlay.addEventListener("click", function (e) {
+                    if (e.target === overlay) overlay.style.display = "none";
+                });
+                return overlay;
+            });
+
+            var invDisp = invoice.displayId || shortCode(invoice.id, "INV");
+            var orNumber = "OR-" + invDisp;
+            var res = invoice.reservation || payment.reservation || null;
+            var bookingRef = (res && res.displayId) || invoice.reservationId || payment.bookingDisplayId || "\u2014";
+            var corridor = (res && res.route) || invoice.route || "Metro Manila Corridor";
+            var clientCompany = payment.clientCompany || invoice.clientName || (res && res.client) || "Corporate Client";
+            var verifiedDateStr = formatSingleDateTime(payment.verifiedAt || payment.submittedAt || new Date().toISOString());
+
+            var titleEl = document.getElementById("officialReceiptModalTitle");
+            var subEl = document.getElementById("officialReceiptModalSub");
+            if (titleEl) titleEl.textContent = "Official Receipt: " + orNumber;
+            if (subEl) subEl.textContent = "ROVER Transport Incorporation \u2022 Audited Settlement Voucher";
+
+            var bodyEl = document.getElementById("officialReceiptModalBody");
+            if (!bodyEl) return;
+            while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
+
+            var sheet = document.createElement("div");
+            sheet.className = "official-receipt-sheet";
+
+            var topRow = document.createElement("div");
+            topRow.className = "receipt-top-row";
+            var brandLeft = document.createElement("div");
+            var bTitle = document.createElement("div");
+            bTitle.className = "receipt-brand-title";
+            bTitle.textContent = "ROVER TRANSPORT INCORPORATION";
+            var bSub = document.createElement("div");
+            bSub.className = "receipt-brand-sub";
+            bSub.textContent = "Enterprise Fleet Operations \u2022 Official Acknowledgement Receipt";
+            var bOr = document.createElement("div");
+            bOr.style.cssText = "font-size: 0.9375rem; font-weight: 700; color: #B91C1C; margin-top: 6px; font-variant-numeric: tabular-nums;";
+            bOr.textContent = "Receipt Reference: " + orNumber;
+            brandLeft.appendChild(bTitle);
+            brandLeft.appendChild(bSub);
+            brandLeft.appendChild(bOr);
+
+            var stamp = document.createElement("div");
+            stamp.className = "receipt-verified-stamp";
+            var dot = document.createElement("span");
+            dot.className = "status-static-dot";
+            stamp.appendChild(dot);
+            stamp.appendChild(document.createTextNode("Verified Settlement"));
+
+            topRow.appendChild(brandLeft);
+            topRow.appendChild(stamp);
+            sheet.appendChild(topRow);
+
+            var metaGrid = document.createElement("div");
+            metaGrid.className = "receipt-meta-grid";
+            metaGrid.appendChild(makeFieldItem("Client Company", clientCompany, false));
+            metaGrid.appendChild(makeFieldItem("Verification Date", verifiedDateStr, true));
+            metaGrid.appendChild(makeFieldItem("Invoice Reference", invDisp, true));
+            metaGrid.appendChild(makeFieldItem("Booking Reference & Corridor", bookingRef + " \u2022 " + corridor, false));
+            metaGrid.appendChild(makeFieldItem("Payment Method", formatLabel(payment.paymentMethodCode || payment.payment_method), false));
+            metaGrid.appendChild(makeFieldItem("Reference / Check / OR No.", payment.referenceNumber || payment.reference_number || "Cash Settlement", true));
+            sheet.appendChild(metaGrid);
+
+            var breakdownList = document.createElement("div");
+            breakdownList.className = "receipt-breakdown-list";
+            breakdownList.appendChild(makeBreakdownRow("Base Fleet Charter Rate", formatCurrencyPhp(invoice.baseRate !== undefined ? invoice.baseRate : invoice.base_rate_php), false));
+            breakdownList.appendChild(makeBreakdownRow("Excess Mileage Surcharge", formatCurrencyPhp(invoice.mileageCharge !== undefined ? invoice.mileageCharge : invoice.excess_mileage_php), false));
+            breakdownList.appendChild(makeBreakdownRow("Expressway Toll Fees", formatCurrencyPhp(invoice.tollFees !== undefined ? invoice.tollFees : invoice.toll_fees_php), false));
+            breakdownList.appendChild(makeBreakdownRow("Overtime Surcharge", formatCurrencyPhp(invoice.overtimeSurcharge !== undefined ? invoice.overtimeSurcharge : invoice.overtime_surcharge_php), false));
+            var discVal = Number(invoice.discountAmount !== undefined ? invoice.discountAmount : (invoice.discount_php || 0));
+            var discType = String(invoice.discountType || invoice.discount_type || "fixed").toLowerCase();
+            var discInputVal = invoice.discountValue !== undefined ? Number(invoice.discountValue) : (invoice.discount_value !== undefined ? Number(invoice.discount_value) : discVal);
+            var discNotes = String(invoice.discountNotes || invoice.discount_notes || invoice.discountReason || invoice.discount_reason || "").trim();
+            var discLabel = discVal > 0
+                ? ("Corporate Discount (" + (discType === "percentage" ? ("Percentage: " + Number((discInputVal || 0).toFixed(2)) + "%") : ("Fixed Amount: " + formatCurrencyPhp(discInputVal || discVal))) + ")")
+                : "Corporate Discount";
+            breakdownList.appendChild(makeBreakdownRow(discLabel, "-" + formatCurrencyPhp(discVal), discVal > 0));
+            if (discVal > 0 && discNotes) {
+                var discNoteRow = document.createElement("div");
+                discNoteRow.style.cssText = "font-size: 0.8125rem; color: #475569; padding: 2px 0 6px 0;";
+                discNoteRow.textContent = "Discount Remarks: " + discNotes;
+                breakdownList.appendChild(discNoteRow);
+            }
+            breakdownList.appendChild(makeBreakdownRow("Philippine VAT (12%)", formatCurrencyPhp(invoice.vatAmount !== undefined ? invoice.vatAmount : invoice.vat_php), false));
+            sheet.appendChild(breakdownList);
+
+            var totalRow = document.createElement("div");
+            totalRow.className = "receipt-total-row";
+            var totLbl = document.createElement("span");
+            totLbl.textContent = "NET INVOICE TOTAL / VERIFIED AMOUNT PAID (PHP)";
+            var totVal = document.createElement("span");
+            var paidVal = payment.amountPhp !== undefined ? payment.amountPhp : payment.amount_php;
+            totVal.textContent = formatCurrencyPhp(paidVal);
+            totalRow.appendChild(totLbl);
+            totalRow.appendChild(totVal);
+            sheet.appendChild(totalRow);
+
+            var footNote = document.createElement("div");
+            footNote.style.cssText = "display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #475569; flex-wrap: wrap; gap: 8px;";
+            var fnLeft = document.createElement("span");
+            fnLeft.textContent = "Verified by: " + (payment.verifiedByName || "ROVER System Administrator");
+            var fnRight = document.createElement("span");
+            fnRight.textContent = "System-Generated Official Receipt \u2022 Valid for Corporate Accounting";
+            footNote.appendChild(fnLeft);
+            footNote.appendChild(fnRight);
+            sheet.appendChild(footNote);
+
+            bodyEl.appendChild(sheet);
+            modal.style.display = "flex";
+        },
+
+        openInvoiceBreakdownModal: function (invoice) {
+            if (!invoice || typeof document === "undefined") return;
+            var modal = ensureDomElement("invoiceBreakdownModal", function () {
+                var overlay = document.createElement("div");
+                overlay.id = "invoiceBreakdownModal";
+                overlay.className = "modal-overlay rover-modal-backdrop";
+                overlay.style.cssText = "display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2150; justify-content: center; align-items: center; padding: 20px;";
+
+                var win = document.createElement("div");
+                win.className = "rover-modal-window";
+                win.style.width = "min(92vw, 640px)";
+
+                var hdr = document.createElement("div");
+                hdr.className = "rover-modal-header";
+                var hdrLeft = document.createElement("div");
+                var h2 = document.createElement("h2");
+                h2.id = "invBreakdownModalTitle";
+                h2.textContent = "Invoice Statement";
+                var sub = document.createElement("p");
+                sub.className = "rover-modal-subtitle";
+                sub.id = "invBreakdownModalSub";
+                sub.textContent = "Audited corporate billing breakdown";
+                hdrLeft.appendChild(h2);
+                hdrLeft.appendChild(sub);
+
+                var closeX = document.createElement("button");
+                closeX.type = "button";
+                closeX.className = "btn-icon-close";
+                closeX.style.color = "#FFFFFF";
+                closeX.textContent = "\u00D7";
+                closeX.addEventListener("click", function () {
+                    overlay.style.display = "none";
+                });
+                hdr.appendChild(hdrLeft);
+                hdr.appendChild(closeX);
+
+                var body = document.createElement("div");
+                body.className = "rover-modal-body";
+                body.id = "invBreakdownModalBody";
+
+                var ftr = document.createElement("div");
+                ftr.className = "rover-modal-footer";
+                var closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.className = "btn btn-secondary";
+                closeBtn.textContent = "Close";
+                closeBtn.addEventListener("click", function () {
+                    overlay.style.display = "none";
+                });
+                ftr.appendChild(closeBtn);
+
+                win.appendChild(hdr);
+                win.appendChild(body);
+                win.appendChild(ftr);
+                overlay.appendChild(win);
+                overlay.addEventListener("click", function (e) {
+                    if (e.target === overlay) overlay.style.display = "none";
+                });
+                return overlay;
+            });
+
+            var invDisp = invoice.displayId || shortCode(invoice.id, "INV");
+            var res = invoice.reservation || null;
+            var titleEl = document.getElementById("invBreakdownModalTitle");
+            var subEl = document.getElementById("invBreakdownModalSub");
+            if (titleEl) titleEl.textContent = "Billing Statement: " + invDisp;
+            if (subEl) subEl.textContent = "Booking " + (invoice.reservationId || "\u2014") + " \u2022 " + (invoice.route || "Metro Manila Corridor");
+
+            var bodyEl = document.getElementById("invBreakdownModalBody");
+            if (!bodyEl) return;
+            while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
+
+            var card = document.createElement("div");
+            card.className = "official-receipt-sheet";
+            card.style.padding = "18px 20px";
+
+            var meta = document.createElement("div");
+            meta.className = "receipt-meta-grid";
+            meta.appendChild(makeFieldItem("Invoice ID", invDisp, true));
+            meta.appendChild(makeFieldItem("Billing Status", formatLabel(invoice.billingStatusCode || invoice.billing_status), false));
+            meta.appendChild(makeFieldItem("Booking Reference", invoice.reservationId || (res && res.displayId) || "\u2014", true));
+            meta.appendChild(makeFieldItem("Fleet Allocation", invoice.vehicleModel || (res && res.unitSummary) || "Commercial Shuttle", false));
+            card.appendChild(meta);
+
+            var bList = document.createElement("div");
+            bList.className = "receipt-breakdown-list";
+            bList.appendChild(makeBreakdownRow("Base Charter Rate", formatCurrencyPhp(invoice.baseRate !== undefined ? invoice.baseRate : invoice.base_rate_php), false));
+            bList.appendChild(makeBreakdownRow("Excess Mileage", formatCurrencyPhp(invoice.mileageCharge !== undefined ? invoice.mileageCharge : invoice.excess_mileage_php), false));
+            bList.appendChild(makeBreakdownRow("Expressway Tolls", formatCurrencyPhp(invoice.tollFees !== undefined ? invoice.tollFees : invoice.toll_fees_php), false));
+            bList.appendChild(makeBreakdownRow("Overtime Surcharge", formatCurrencyPhp(invoice.overtimeSurcharge !== undefined ? invoice.overtimeSurcharge : invoice.overtime_surcharge_php), false));
+            var disc = Number(invoice.discountAmount !== undefined ? invoice.discountAmount : (invoice.discount_php || 0));
+            var bDiscType = String(invoice.discountType || invoice.discount_type || "fixed").toLowerCase();
+            var bDiscVal = invoice.discountValue !== undefined ? Number(invoice.discountValue) : (invoice.discount_value !== undefined ? Number(invoice.discount_value) : disc);
+            var bDiscNotes = String(invoice.discountNotes || invoice.discount_notes || invoice.discountReason || invoice.discount_reason || "").trim();
+            var bDiscLabel = disc > 0
+                ? ("Corporate Discount (" + (bDiscType === "percentage" ? ("Percentage: " + Number((bDiscVal || 0).toFixed(2)) + "%") : ("Fixed Amount: " + formatCurrencyPhp(bDiscVal || disc))) + ")")
+                : "Corporate Discount";
+            bList.appendChild(makeBreakdownRow(bDiscLabel, "-" + formatCurrencyPhp(disc), disc > 0));
+            if (disc > 0 && bDiscNotes) {
+                var bDiscNoteRow = document.createElement("div");
+                bDiscNoteRow.style.cssText = "font-size: 0.8125rem; color: #475569; padding: 2px 0 6px 0;";
+                bDiscNoteRow.textContent = "Discount Remarks: " + bDiscNotes;
+                bList.appendChild(bDiscNoteRow);
+            }
+            bList.appendChild(makeBreakdownRow("PH VAT (12%)", formatCurrencyPhp(invoice.vatAmount !== undefined ? invoice.vatAmount : invoice.vat_php), false));
+            card.appendChild(bList);
+
+            var tot = document.createElement("div");
+            tot.className = "receipt-total-row";
+            var tl = document.createElement("span");
+            tl.textContent = "NET PAYABLE TOTAL (PHP)";
+            var tv = document.createElement("span");
+            tv.textContent = formatCurrencyPhp(invoice.netTotal !== undefined ? invoice.netTotal : invoice.net_total_php);
+            tot.appendChild(tl);
+            tot.appendChild(tv);
+            card.appendChild(tot);
+
+            bodyEl.appendChild(card);
+            modal.style.display = "flex";
+        },
+
+        openCancelReservationModal: function (booking, onCancelled) {
+            if (!booking || typeof document === "undefined") return;
+            var modal = ensureDomElement("cancelReservationModal", function () {
+                var overlay = document.createElement("div");
+                overlay.id = "cancelReservationModal";
+                overlay.className = "modal-overlay rover-modal-backdrop";
+                overlay.style.cssText = "display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2150; justify-content: center; align-items: center; padding: 20px;";
+
+                var win = document.createElement("div");
+                win.className = "rover-modal-window";
+                win.style.width = "min(92vw, 520px)";
+
+                var hdr = document.createElement("div");
+                hdr.className = "rover-modal-header";
+                var hdrLeft = document.createElement("div");
+                var h2 = document.createElement("h2");
+                h2.id = "cancelResModalHeading";
+                h2.textContent = "Cancel Reservation";
+                var sub = document.createElement("p");
+                sub.className = "rover-modal-subtitle";
+                sub.textContent = "Release allocated shuttle units and cancel dispatch order";
+                hdrLeft.appendChild(h2);
+                hdrLeft.appendChild(sub);
+
+                var closeX = document.createElement("button");
+                closeX.type = "button";
+                closeX.className = "btn-icon-close";
+                closeX.style.color = "#FFFFFF";
+                closeX.textContent = "\u00D7";
+                closeX.addEventListener("click", function () {
+                    overlay.style.display = "none";
+                });
+                hdr.appendChild(hdrLeft);
+                hdr.appendChild(closeX);
+
+                var body = document.createElement("div");
+                body.className = "rover-modal-body";
+
+                var policyNotice = document.createElement("div");
+                policyNotice.id = "cancelResModalPolicyNotice";
+                policyNotice.className = "cancel-policy-banner";
+                policyNotice.textContent = "Confirmed or dispatched bookings require at least 24 hours notice prior to scheduled pickup.";
+
+                var summaryCard = document.createElement("div");
+                summaryCard.className = "receipt-meta-grid";
+                summaryCard.style.gridTemplateColumns = "1fr";
+                summaryCard.id = "cancelResModalSummary";
+
+                var fieldWrap = document.createElement("div");
+                var lbl = document.createElement("label");
+                lbl.className = "modal-label";
+                lbl.setAttribute("for", "cancelReservationReasonInput");
+                lbl.textContent = "Cancellation Reason * (Minimum 10 characters)";
+                var ta = document.createElement("textarea");
+                ta.id = "cancelReservationReasonInput";
+                ta.className = "modal-input";
+                ta.rows = 3;
+                ta.placeholder = "Provide the operational reason for cancelling this reservation (at least 10 characters)...";
+                fieldWrap.appendChild(lbl);
+                fieldWrap.appendChild(ta);
+
+                var errBox = document.createElement("div");
+                errBox.id = "cancelReservationModalError";
+                errBox.className = "rover-callout-danger";
+                errBox.style.display = "none";
+
+                body.appendChild(summaryCard);
+                body.appendChild(policyNotice);
+                body.appendChild(fieldWrap);
+                body.appendChild(errBox);
+
+                var ftr = document.createElement("div");
+                ftr.className = "rover-modal-footer";
+                var keepBtn = document.createElement("button");
+                keepBtn.type = "button";
+                keepBtn.id = "keepBookingModalBtn";
+                keepBtn.className = "btn btn-secondary";
+                keepBtn.textContent = "Keep Booking";
+                keepBtn.addEventListener("click", function () {
+                    overlay.style.display = "none";
+                });
+
+                var confirmBtn = document.createElement("button");
+                confirmBtn.type = "button";
+                confirmBtn.id = "confirmCancelBookingModalBtn";
+                confirmBtn.className = "btn btn-primary";
+                confirmBtn.textContent = "Confirm Cancellation";
+
+                ftr.appendChild(keepBtn);
+                ftr.appendChild(confirmBtn);
+
+                win.appendChild(hdr);
+                win.appendChild(body);
+                win.appendChild(ftr);
+                overlay.appendChild(win);
+
+                overlay.addEventListener("click", function (e) {
+                    if (e.target === overlay) overlay.style.display = "none";
+                });
+                return overlay;
+            });
+
+            var dispId = booking.displayId || ("#" + shortCode(booking.id || booking.rawId, "RQ"));
+            var rawUuid = booking.id || booking.rawId;
+            var corridor = booking.route || booking.corridor || ((booking.origin || "") + " \u2192 " + (booking.destination || ""));
+            var sched = booking.schedule || "\u2014";
+
+            var hEl = document.getElementById("cancelResModalHeading");
+            if (hEl) hEl.textContent = "Cancel Booking " + dispId;
+
+            var sumEl = document.getElementById("cancelResModalSummary");
+            if (sumEl) {
+                while (sumEl.firstChild) sumEl.removeChild(sumEl.firstChild);
+                sumEl.appendChild(makeFieldItem("Booking Reference", dispId, true));
+                sumEl.appendChild(makeFieldItem("Route Corridor", corridor, false));
+                sumEl.appendChild(makeFieldItem("Scheduled Date & Time", sched, false));
+            }
+
+            var taEl = document.getElementById("cancelReservationReasonInput");
+            var errEl = document.getElementById("cancelReservationModalError");
+            var confirmEl = document.getElementById("confirmCancelBookingModalBtn");
+            if (taEl) taEl.value = "";
+            if (errEl) {
+                errEl.style.display = "none";
+                errEl.textContent = "";
+            }
+
+            if (confirmEl) {
+                var freshBtn = confirmEl.cloneNode(true);
+                confirmEl.parentNode.replaceChild(freshBtn, confirmEl);
+                freshBtn.disabled = false;
+                freshBtn.textContent = "Confirm Cancellation";
+                freshBtn.addEventListener("click", async function () {
+                    var reason = taEl ? taEl.value.trim() : "";
+                    if (reason.length < 10) {
+                        if (errEl) {
+                            errEl.textContent = "Please provide a cancellation reason of at least 10 characters.";
+                            errEl.style.display = "block";
+                        }
+                        return;
+                    }
+                    if (errEl) errEl.style.display = "none";
+                    freshBtn.disabled = true;
+                    freshBtn.textContent = "Cancelling...";
+                    try {
+                        var updated = await RoverDBObj.cancelClientReservation(rawUuid, reason);
+                        modal.style.display = "none";
+                        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {
+                            window.ROVER_UI.showToast("Booking " + dispId + " has been cancelled.", "success");
+                        }
+                        if (typeof onCancelled === "function") {
+                            await onCancelled(updated);
+                        }
+                    } catch (err) {
+                        if (errEl) {
+                            errEl.textContent = sanitizeError(err, "Unable to cancel booking.");
+                            errEl.style.display = "block";
+                        }
+                    } finally {
+                        freshBtn.disabled = false;
+                        freshBtn.textContent = "Confirm Cancellation";
+                    }
+                });
+            }
+
+            modal.style.display = "flex";
+        }
+    };
+
+    if (typeof window !== "undefined") {
+        window.RoverUIHelpers = RoverUIHelpers;
     }
 
     // =========================================================================
@@ -2738,25 +4245,8 @@
                 var upcomingLink = e.target.closest(".nav-item-upcoming");
                 if (upcomingLink) {
                     e.preventDefault();
-                    var pbCode = upcomingLink.getAttribute("data-upcoming-pb") || "Upcoming Module";
-                    if (pbCode === "PB-014" && window.supabaseClient) {
-                        window.supabaseClient
-                            .from("invoices")
-                            .select("id", { count: "exact", head: true })
-                            .eq("billing_status", "confirmed_released")
-                            .then(function (r) {
-                                var count = !r.error && typeof r.count === "number" ? r.count : 0;
-                                window.ROVER_UI.showToast(
-                                    "Client Payment & Settlement (PB-014): " + count + " confirmed invoice(s) released and queued for settlement.",
-                                    "info"
-                                );
-                            })
-                            .catch(function () {
-                                window.ROVER_UI.showToast("PB-014 settlement ledger is scheduled for the next release.", "info");
-                            });
-                    } else {
-                        window.ROVER_UI.showToast(pbCode + " module is scheduled for the next sprint release.", "info");
-                    }
+                    var moduleLabel = (upcomingLink.textContent || "").trim() || "Upcoming";
+                    window.ROVER_UI.showToast(moduleLabel + " module is scheduled for the next release.", "info");
                     return;
                 }
 
@@ -2773,7 +4263,11 @@
 
                 loginForm.addEventListener("submit", async function (event) {
                     event.preventDefault();
-                    if (errorDiv) errorDiv.style.display = "none";
+                    if (errorDiv) {
+                        errorDiv.style.display = "none";
+                        errorDiv.className = "error-message";
+                        while (errorDiv.firstChild) errorDiv.removeChild(errorDiv.firstChild);
+                    }
 
                     var emailVal = document.getElementById("email") ? document.getElementById("email").value.trim() : "";
                     var passVal = document.getElementById("password") ? document.getElementById("password").value : "";
@@ -2788,7 +4282,31 @@
                         window.location.href = result.redirectUrl;
                     } catch (err) {
                         if (errorDiv) {
-                            errorDiv.textContent = window.RoverDB.sanitizeError(err, "Authentication failed.");
+                            while (errorDiv.firstChild) errorDiv.removeChild(errorDiv.firstChild);
+                            if (err && err.authAlertType === "rejected") {
+                                errorDiv.className = "error-message auth-banner-rejected";
+                                var rejTitle = document.createElement("span");
+                                rejTitle.className = "auth-banner-title";
+                                rejTitle.textContent = err.authAlertTitle || "Account Registration Rejected";
+                                var rejDetail = document.createElement("span");
+                                rejDetail.className = "auth-banner-detail";
+                                rejDetail.textContent = err.authAlertDetail || "No specific reason was provided by the administrator. Please contact operations.";
+                                errorDiv.appendChild(rejTitle);
+                                errorDiv.appendChild(rejDetail);
+                            } else if (err && err.authAlertType === "pending") {
+                                errorDiv.className = "error-message auth-banner-pending";
+                                var pendTitle = document.createElement("span");
+                                pendTitle.className = "auth-banner-title";
+                                pendTitle.textContent = err.authAlertTitle || "Account Pending Admin Approval";
+                                var pendDetail = document.createElement("span");
+                                pendDetail.className = "auth-banner-detail";
+                                pendDetail.textContent = err.authAlertDetail || "Your corporate KYC submission is awaiting Administrator verification.";
+                                errorDiv.appendChild(pendTitle);
+                                errorDiv.appendChild(pendDetail);
+                            } else {
+                                errorDiv.className = "error-message auth-banner-rejected";
+                                errorDiv.textContent = window.RoverDB.sanitizeError(err, "Authentication failed.");
+                            }
                             errorDiv.style.display = "block";
                         }
                         if (submitBtn) {

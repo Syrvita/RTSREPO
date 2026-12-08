@@ -66,10 +66,9 @@
 .forecasting-view #projectionsTableBody td {
     vertical-align: middle;
     padding: 14px 16px;
-    font-size: 0.875rem;
+    font-size: 15px;
     line-height: 1.45;
     color: #1E293B;
-    white-space: nowrap;
 }
 
 .forecasting-view .chart-card {

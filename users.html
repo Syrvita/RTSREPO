@@ -20,11 +20,11 @@
                 <a href="admin.html" class="nav-item">KYC Verification</a>
                 <a href="admin-service-orders.html" class="nav-item">Dispatch Confirmation</a>
                 <a href="billing-review.html" class="nav-item">Billing Review</a>
+                <a href="admin.html?tab=payments" class="nav-item">Payment Verification</a>
                 <a href="manager.html" class="nav-item">Fleet Telemetry</a>
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
                 <a href="users.html" class="nav-item active">User Management</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-015">Financial Reports <span class="nav-soon-pill">PB-015</span></a>
             </nav>
             <div class="sidebar-footer">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -69,7 +69,7 @@
             <!-- Header Section -->
             <div class="page-header">
                 <div class="header-left">
-                    <div class="breadcrumbs">COMPLIANCE & ACCESS / SYSTEM ROLES / FORM PB-004</div>
+                    <div class="breadcrumbs">COMPLIANCE & ACCESS / SYSTEM ROLES</div>
                     <h1>System Access & User Management</h1>
                 </div>
                 <div class="header-actions">
@@ -126,20 +126,23 @@
                     <tbody id="userTableBody">
                     </tbody>
                 </table>
-                <div class="table-pagination" id="tablePagination">
-                    Showing 1 to 0 of 0 user accounts
-                </div>
+                <div id="usersPaginationBar" style="display: none;"></div>
             </div>
             </div>
         </main>
     </div>
 
     <!-- Modal Overlay -->
-    <div id="provisionModal" class="modal-overlay" style="display: none;">
-        <div class="modal-content">
-            <button id="closeProvisionModalBtn" type="button" style="position: absolute; top: 1.25rem; right: 1.25rem; background: none; border: none; font-size: 1.25rem; color: #9E9E9E; cursor: pointer; line-height: 1;" title="Close">&times;</button>
-            <h3>Provision New User</h3>
-            <p class="modal-subtext">Assign system access and role-based permissions.</p>
+    <div id="provisionModal" class="modal-overlay rover-modal-backdrop" style="display: none;">
+        <div class="modal-content rover-modal-window rover-modal-sm" style="padding: 0; max-width: min(92vw, 480px); width: 100%; border-radius: 10px; overflow: hidden;">
+            <div class="rover-modal-header" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; background: #2C1E1E; color: #FFFFFF;">
+                <div>
+                    <h3 style="margin: 0 0 4px 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Provision New User</h3>
+                    <p class="modal-subtext" style="margin: 0; font-size: 12px; color: #CBD5E1;">Assign system access and role-based permissions.</p>
+                </div>
+                <button id="closeProvisionModalBtn" type="button" style="background: none; border: none; font-size: 1.35rem; color: #FFFFFF; cursor: pointer; line-height: 1; padding: 0 4px;" title="Close">&times;</button>
+            </div>
+            <div class="rover-modal-body" style="padding: 20px 22px;">
             <div id="modalError" style="color: #D32F2F; font-size: 0.875rem; font-weight: 500; display: none; margin-bottom: 1rem;"></div>
             
             <div class="form-group">
@@ -164,9 +167,10 @@
                 </select>
             </div>
 
-            <div class="modal-actions">
-                <button id="cancelProvisionBtn" class="btn-ghost">Cancel</button>
-                <button id="saveAccountBtn" class="btn-primary-small">Save Account</button>
+            </div>
+            <div class="modal-actions rover-modal-footer" style="margin-top: 0; padding: 14px 22px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 10px;">
+                <button id="cancelProvisionBtn" type="button" class="btn btn-secondary">Cancel</button>
+                <button id="saveAccountBtn" type="button" class="btn btn-primary">Save Account</button>
             </div>
         </div>
     </div>

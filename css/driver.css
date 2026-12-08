@@ -422,14 +422,14 @@
     font-weight: 600;
     color: #64748B;
     background-color: #F8FAFC;
-    font-size: 0.75rem;
+    font-size: 13px;
     letter-spacing: 0.03em;
     text-transform: uppercase;
     white-space: nowrap;
 }
 
 .driver-portal-view .data-table td {
-    font-size: 0.875rem;
+    font-size: 15px;
     line-height: 1.45;
     color: #1E293B;
 }
@@ -442,14 +442,14 @@
     font-weight: 800;
     color: #2C1E1E;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.85rem;
+    font-size: 15px;
     white-space: nowrap;
 }
 
 .cell-gate-pass {
     display: block;
     margin-top: 3px;
-    font-size: 0.72rem;
+    font-size: 13px;
     color: #64748B;
     font-weight: 500;
 }
@@ -457,14 +457,14 @@
 .cell-primary-text {
     font-weight: 600;
     color: #1E293B;
-    line-height: 1.35;
+    line-height: 1.45;
 }
 
 .cell-secondary-text {
-    font-size: 0.76rem;
+    font-size: 13px;
     color: #64748B;
     margin-top: 3px;
-    line-height: 1.35;
+    line-height: 1.4;
 }
 
 .plate-badge {
@@ -553,33 +553,34 @@
 
 /* Table Action Buttons (Minimum 44px Touch Targets on Field Devices) */
 .table-action-btn-primary {
-    height: var(--control-height-sm, 32px);
-    padding: 0 12px;
-    background: #D32F2F;
-    color: #FFFFFF;
-    border: 1px solid #D32F2F;
-    border-radius: var(--control-radius, 6px);
-    font-size: 0.8125rem;
-    line-height: 1.25;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 0.15s ease;
-}
-
-.table-action-btn-primary:hover {
-    background: #B71C1C;
-    border-color: #B71C1C;
-}
-
-.table-action-btn-outline {
-    height: var(--control-height-sm, 32px);
+    height: var(--control-height-sm, 34px);
     padding: 0 12px;
     background: #FFFFFF;
     color: #1E293B;
     border: 1px solid #CBD5E1;
     border-radius: var(--control-radius, 6px);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.table-action-btn-primary:hover {
+    background: #2C1E1E;
+    border-color: #2C1E1E;
+    color: #FFFFFF;
+}
+
+.table-action-btn-outline {
+    height: var(--control-height-sm, 34px);
+    padding: 0 12px;
+    background: #FFFFFF;
+    color: #1E293B;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
     line-height: 1.25;
     font-weight: 600;
     cursor: pointer;

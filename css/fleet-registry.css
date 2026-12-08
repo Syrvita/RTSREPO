@@ -157,7 +157,7 @@
 .fleet-registry-view .data-table th {
     background: #F8FAFC;
     padding: 12px 20px;
-    font-size: 0.75rem;
+    font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
     color: #64748B;
@@ -169,7 +169,7 @@
 .fleet-registry-view .data-table td {
     padding: 14px 20px;
     border-bottom: 1px solid #E2E8F0;
-    font-size: 0.875rem;
+    font-size: 15px;
     font-weight: 400;
     line-height: 1.45;
     color: #1E293B;

@@ -1,7 +1,7 @@
 /**
  * ROVER FLEET SYSTEMS - REGISTRATION CONTROLLER (js/register.js)
  * Scoped Multi-Page Architecture (MPA)
- * Handles Corporate Account Registration & Private KYC Onboarding (PB-001)
+ * Handles Corporate Account Registration & Private KYC Onboarding
  */
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -55,7 +55,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 slot.file = file;
                 slot.dropEl.classList.add("file-selected");
                 if (slot.statusEl) {
-                    slot.statusEl.textContent = "Staged: " + file.name + " (" + formatBytes(file.size) + ") ready for encrypted KYC upload";
+                    var cleanName = (window.RoverFormat && typeof window.RoverFormat.cleanFileName === "function")
+                        ? window.RoverFormat.cleanFileName(file.name)
+                        : file.name;
+                    slot.statusEl.textContent = "Staged: " + cleanName + " (" + formatBytes(file.size) + ")";
+                    slot.statusEl.title = cleanName;
                     slot.statusEl.style.color = "#15803D";
                     slot.statusEl.style.fontWeight = "600";
                 }
@@ -66,6 +70,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 var msg = window.RoverDB.sanitizeError(err, "Invalid KYC document selected.");
                 if (slot.statusEl) {
                     slot.statusEl.textContent = msg;
+                    slot.statusEl.title = "";
                     slot.statusEl.style.color = "#D32F2F";
                     slot.statusEl.style.fontWeight = "600";
                 }
@@ -256,12 +261,23 @@ document.addEventListener("DOMContentLoaded", function () {
                     refEl.textContent = result.referenceId;
                 }
 
+                var statusPillEl = document.getElementById("regSuccessStatusPill");
+                var msgEl = document.getElementById("regSuccessMessage");
+                if (result.requiresEmailConfirmation) {
+                    if (statusPillEl) statusPillEl.textContent = "PENDING ADMIN APPROVAL & EMAIL VERIFICATION";
+                    if (msgEl) msgEl.textContent = "Your corporate account was registered and is Pending Admin Approval. Please verify your corporate email via the confirmation link we dispatched so Compliance can finalize KYC review.";
+                } else {
+                    if (statusPillEl) statusPillEl.textContent = "PENDING ADMIN APPROVAL";
+                    if (msgEl) msgEl.textContent = "Your registration details and compliance documents have been securely uploaded and are Pending Admin Approval before portal login is enabled.";
+                }
+
+                if (step1) step1.style.display = "none";
                 if (step2 && successStep) {
                     step2.style.display = "none";
                     successStep.style.display = "block";
                     window.scrollTo({ top: 0, behavior: "smooth" });
                 }
-                notify("Corporate KYC dossier " + result.referenceId + " submitted for Admin verification.", "success");
+                notify("Corporate KYC dossier " + result.referenceId + " submitted \u2014 Pending Admin Approval.", "success");
             } catch (err) {
                 notify(window.RoverDB.sanitizeError(err, "Registration failed. Please verify inputs and try again."), "error");
                 btnSubmitReg.disabled = false;

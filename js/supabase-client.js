@@ -84,7 +84,7 @@
     });
 
     /**
-     * Non-persisting client factory strictly for Admin user creation (PB-004),
+     * Non-persisting client factory strictly for Admin user creation,
      * preventing replacement of the Administrator's active browser session.
      */
     window.createNonPersistingSupabaseClient = function () {

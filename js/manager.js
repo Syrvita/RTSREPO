@@ -1,6 +1,6 @@
 /**
  * ROVER FLEET SYSTEMS - LIVE FLEET GPS CORRIDOR TELEMETRY (js/manager.js)
- * PB-011: Metro Manila & Luzon Corridor Telemetry & Available Vehicle Monitoring
+ * Metro Manila & Luzon Corridor Telemetry & Available Vehicle Monitoring
  * Zero-Trust Supabase Auth + Live Telemetry Queries
  */
 
@@ -50,26 +50,17 @@
                     { href: "admin.html", label: "KYC Verification" },
                     { href: "admin-service-orders.html", label: "Dispatch Confirmation" },
                     { href: "billing-review.html", label: "Billing Review" },
+                    { href: "admin.html?tab=payments", label: "Payment Verification" },
                     { href: "manager.html", label: "Fleet Telemetry", active: true },
                     { href: "fleet-registry.html", label: "Fleet Registry" },
                     { href: "users.html", label: "User Management" },
-                    { href: "forecasting.html", label: "Demand Forecasting" },
-                    { href: "#", label: "Financial Reports", upcoming: "PB-015" }
+                    { href: "forecasting.html", label: "Demand Forecasting" }
                 ];
                 adminLinks.forEach(function (item) {
                     var a = document.createElement("a");
                     a.href = item.href;
                     a.className = "nav-item" + (item.active ? " active" : "") + (item.upcoming ? " nav-item-upcoming" : "");
-                    if (item.upcoming) {
-                        a.setAttribute("data-upcoming-pb", item.upcoming);
-                        a.appendChild(document.createTextNode(item.label + " "));
-                        var pill = document.createElement("span");
-                        pill.className = "nav-soon-pill";
-                        pill.textContent = item.upcoming;
-                        a.appendChild(pill);
-                    } else {
-                        a.textContent = item.label;
-                    }
+                    a.textContent = item.label;
                     nav.appendChild(a);
                 });
             }
@@ -79,6 +70,7 @@
         var currentFilter = "all";
         var currentHub = "all";
         var currentSearch = "";
+        var telemetryPage = 1;
         var selectedUnitId = null;
 
         function setText(id, val) {
@@ -235,10 +227,22 @@
             if (!tbody) return;
             tbody.textContent = "";
 
+            var pagEl = document.getElementById("telemetryPaginationBar");
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filteredUnits, telemetryPage, 10)
+                : { pageItems: filteredUnits, currentPage: 1, totalPages: 1, totalItems: filteredUnits.length, startIdx: 0, endIdx: filteredUnits.length };
+            telemetryPage = pageState.currentPage;
+            if (pagEl && window.RoverPagination) {
+                window.RoverPagination.renderBar(pagEl, pageState, function (nextPage) {
+                    telemetryPage = nextPage;
+                    renderTelemetryTable(filteredUnits, totalCount);
+                });
+            }
+
             if (filteredUnits.length === 0) {
                 var tr = document.createElement("tr");
                 var td = document.createElement("td");
-                td.colSpan = 8;
+                td.colSpan = 6;
                 td.className = "empty-table-cell";
                 td.textContent = "No fleet units match the selected corridor or status filter.";
                 tr.appendChild(td);
@@ -246,81 +250,72 @@
                 return;
             }
 
-            filteredUnits.forEach(function (u) {
+            pageState.pageItems.forEach(function (u) {
                 var tr = document.createElement("tr");
 
+                // 1. Vehicle & Plate
                 var tdUnit = document.createElement("td");
                 var unitIdEl = document.createElement("div");
                 unitIdEl.className = "cell-unit-id";
-                unitIdEl.textContent = u.displayId;
-                var modelEl = document.createElement("div");
-                modelEl.className = "cell-sub-text";
-                modelEl.textContent = u.model;
-                tdUnit.appendChild(unitIdEl);
-                tdUnit.appendChild(modelEl);
-                tr.appendChild(tdUnit);
-
-                var tdPlate = document.createElement("td");
+                unitIdEl.textContent = u.displayId + " \u2022 " + u.model;
+                var plateSub = document.createElement("div");
+                plateSub.className = "cell-subtext";
                 var plateBadge = document.createElement("span");
                 plateBadge.className = "plate-badge";
                 plateBadge.textContent = u.plate;
-                tdPlate.appendChild(plateBadge);
-                tr.appendChild(tdPlate);
+                plateSub.appendChild(document.createTextNode("Plate: "));
+                plateSub.appendChild(plateBadge);
+                tdUnit.appendChild(unitIdEl);
+                tdUnit.appendChild(plateSub);
+                tr.appendChild(tdUnit);
 
+                // 2. Corridor & Coordinates
                 var tdCorr = document.createElement("td");
                 var corrMain = document.createElement("div");
                 corrMain.style.cssText = "font-weight: 600; color: #1E293B;";
                 corrMain.textContent = u.corridor;
                 var coordsSub = document.createElement("div");
-                coordsSub.className = "cell-sub-text mono-value";
+                coordsSub.className = "cell-subtext mono-value";
                 coordsSub.textContent = Number(u.lat).toFixed(4) + "\u00B0N, " + Number(u.lng).toFixed(4) + "\u00B0E";
                 tdCorr.appendChild(corrMain);
                 tdCorr.appendChild(coordsSub);
                 tr.appendChild(tdCorr);
 
-                var tdSpeed = document.createElement("td");
+                // 3. Telemetry & Ping
+                var tdTel = document.createElement("td");
                 var spdMain = document.createElement("div");
                 spdMain.className = "mono-value";
                 spdMain.style.fontWeight = "700";
-                spdMain.textContent = u.speedKmh + " km/h";
-                var ignSub = document.createElement("div");
-                ignSub.className = "cell-sub-text";
-                ignSub.textContent = u.ignitionStatus;
-                tdSpeed.appendChild(spdMain);
-                tdSpeed.appendChild(ignSub);
-                tr.appendChild(tdSpeed);
-
-                var tdPing = document.createElement("td");
-                var pingTime = document.createElement("div");
-                pingTime.className = "mono-value";
-                pingTime.style.fontWeight = "600";
-                pingTime.textContent = formatPingTime(u.lastPing);
+                spdMain.textContent = u.speedKmh + " km/h \u2022 " + u.ignitionStatus;
                 var pingSub = document.createElement("div");
-                pingSub.className = "cell-sub-text";
-                pingSub.textContent = u.transponderOnline ? "4G LTE-M Online" : "Offline / Service";
-                tdPing.appendChild(pingTime);
-                tdPing.appendChild(pingSub);
-                tr.appendChild(tdPing);
+                pingSub.className = "cell-subtext mono-value";
+                pingSub.textContent = formatPingTime(u.lastPing) + " \u2022 " + (u.transponderOnline ? "4G LTE-M Online" : "Offline / Service");
+                tdTel.appendChild(spdMain);
+                tdTel.appendChild(pingSub);
+                tr.appendChild(tdTel);
 
+                // 4. Assigned Driver & Trip
                 var tdDriver = document.createElement("td");
                 var drvMain = document.createElement("div");
                 drvMain.style.fontWeight = "600";
                 drvMain.textContent = u.driverDisplay;
                 var tripSub = document.createElement("div");
-                tripSub.className = "cell-sub-text";
+                tripSub.className = "cell-subtext";
                 tripSub.textContent = u.activeTrip ? ((u.slotLabel || ("Trip " + u.activeTrip.displayId)) + " \u2022 " + u.activeTrip.client) : "Ready for Dispatch";
                 tdDriver.appendChild(drvMain);
                 tdDriver.appendChild(tripSub);
                 tr.appendChild(tdDriver);
 
+                // 5. Operational Status
                 var tdStatus = document.createElement("td");
                 tdStatus.appendChild(buildStatusPill(u.telemetryCategory, u.operationalStatus));
                 tr.appendChild(tdStatus);
 
+                // 6. Actions
                 var tdAct = document.createElement("td");
                 var inspectBtn = document.createElement("button");
                 inspectBtn.type = "button";
-                inspectBtn.className = "btn-inspect-gps";
+                inspectBtn.className = "btn btn-table-action btn-sm btn-inspect-gps";
                 inspectBtn.textContent = "Inspect GPS";
                 inspectBtn.addEventListener("click", function () {
                     selectedUnitId = u.id;
@@ -445,6 +440,7 @@
                 document.querySelectorAll("#telemetryStatusFilters .filter-btn").forEach(function (b) { b.classList.remove("active"); });
                 btn.classList.add("active");
                 currentFilter = btn.getAttribute("data-filter") || "all";
+                telemetryPage = 1;
                 renderAll();
             });
         });
@@ -453,6 +449,7 @@
         if (hubSelect) {
             hubSelect.addEventListener("change", function (e) {
                 currentHub = e.target.value || "all";
+                telemetryPage = 1;
                 renderAll();
             });
         }
@@ -461,6 +458,7 @@
         if (searchInput) {
             searchInput.addEventListener("input", function (e) {
                 currentSearch = e.target.value || "";
+                telemetryPage = 1;
                 renderAll();
             });
         }
@@ -505,7 +503,7 @@
                 var url = URL.createObjectURL(blob);
                 var link = document.createElement("a");
                 link.href = url;
-                link.download = "rover_pb011_telemetry_" + Date.now() + ".csv";
+                link.download = "rover_telemetry_" + Date.now() + ".csv";
                 link.click();
             });
         }

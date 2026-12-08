@@ -79,6 +79,19 @@
     cursor: pointer;
     transition: background 0.2s, border-color 0.2s;
     margin-bottom: 1rem;
+    overflow: hidden;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+}
+
+#kycStatusSec,
+#kycStatusBir {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .drag-drop-box:hover {

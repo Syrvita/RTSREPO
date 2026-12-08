@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
-    <title>ROVER | Trip Fee, Surcharge &amp; Invoice Calculation Engine (PB-012)</title>
+    <title>ROVER | Trip Fee, Surcharge &amp; Invoice Calculation Engine</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/invoicing.css">
 </head>
@@ -22,7 +22,7 @@
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
                 <a href="invoicing.html" class="nav-item active">Billing &amp; Invoicing</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-016">Maintenance Logs <span class="nav-soon-pill">PB-016</span></a>
+                <a href="#" class="nav-item nav-item-upcoming">Maintenance Logs</a>
             </nav>
             <div class="sidebar-footer">
                 <div class="sidebar-user-meta">
@@ -47,7 +47,7 @@
             <!-- Top Navigation -->
             <header class="top-nav">
                 <div class="top-nav-left">
-                    <div class="breadcrumbs">OPERATIONS / BILLING &amp; INVOICING / FORM PB-012</div>
+                    <div class="breadcrumbs">OPERATIONS / BILLING &amp; INVOICING</div>
                     <span class="billing-engine-badge">
                         <span class="status-dot"></span> PHP RATE ENGINE ACTIVE &bull; 12% PH VAT READY
                     </span>
@@ -70,9 +70,8 @@
                     <div class="header-left">
                         <h1>
                             Trip Fee, Surcharge &amp; Invoice Calculation Engine
-                            <span class="pb012-tag">FORM PB-012</span>
                         </h1>
-                        <p class="page-subtext">Compute itemized Philippine Peso (&#8369;) charter rates, PB-010 excess mileage, expressway tolls, overtime surcharges, corporate discounts, and 12% VAT for Admin release (PB-013).</p>
+                        <p class="page-subtext">Compute itemized Philippine Peso (&#8369;) charter rates, excess mileage, expressway tolls, overtime surcharges, corporate discounts, and 12% VAT for Admin release.</p>
                     </div>
                     <div class="header-actions">
                         <button type="button" id="refreshBillingLedgerBtn" class="btn-secondary-outline">Sync Completed Trips</button>
@@ -87,16 +86,16 @@
                         <div class="metric-label">UNBILLED COMPLETED TRIPS</div>
                         <div class="metric-num" id="kpiUnbilledTrips">0</div>
                         <div class="metric-meta">
-                            <span class="meta-accent-crimson" id="kpiUnbilledSub">Awaiting PB-012 Calculation</span>
+                            <span class="meta-accent-crimson" id="kpiUnbilledSub">Awaiting Calculation</span>
                             <span>&bull;</span>
-                            <span>PB-010 Synced</span>
+                            <span>Telemetry Synced</span>
                         </div>
                     </div>
                     <div class="dashboard-metric-card">
                         <div class="metric-label">DRAFT / PENDING ADMIN REVIEW</div>
                         <div class="metric-num" id="kpiPendingReview">0</div>
                         <div class="metric-meta">
-                            <span class="meta-accent-amber" id="kpiPendingSub">Queued for PB-013</span>
+                            <span class="meta-accent-amber" id="kpiPendingSub">Queued for Admin Review</span>
                             <span>&bull;</span>
                             <span>Admin Audit</span>
                         </div>
@@ -140,11 +139,9 @@
                     <table class="data-table" id="billingLedgerTable">
                         <thead>
                             <tr>
-                                <th>Booking ID</th>
-                                <th>Invoice ID</th>
-                                <th>Client Entity</th>
-                                <th>Unit &amp; Route Corridor</th>
-                                <th>Duration / Odometer Delta</th>
+                                <th>Booking &amp; Schedule</th>
+                                <th>Corporate Client</th>
+                                <th>Vehicle &amp; Corridor</th>
                                 <th>Computed Total (&#8369;)</th>
                                 <th>Billing Status</th>
                                 <th>Actions</th>
@@ -154,6 +151,7 @@
                             <!-- Populated dynamically via js/invoicing.js using textContent -->
                         </tbody>
                     </table>
+                    <div id="billingLedgerPaginationBar" style="display: none;"></div>
                 </section>
 
                 <!-- Standard Philippine Fleet Rate Card Reference Banner -->
@@ -174,7 +172,7 @@
         </main>
     </div>
 
-    <!-- In-Page Invoice Calculation & Breakdown Modal (#invoiceCalculatorModal - PB-012) -->
+    <!-- In-Page Invoice Calculation & Breakdown Modal (#invoiceCalculatorModal) -->
     <div id="invoiceCalculatorModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalInvoiceTitle">
         <div class="modal-shell pb012-modal-shell">
             <!-- Modal Header (#2C1E1E) -->
@@ -200,18 +198,17 @@
                     </div>
                 </div>
                 <div class="modal-header-right">
-                    <span class="form-badge-pb012">FORM PB-012</span>
                     <button type="button" class="modal-close-btn" id="closeInvoiceModalBtn" aria-label="Close invoice modal">&times;</button>
                 </div>
             </div>
 
             <!-- Modal Body -->
             <div class="modal-body-content">
-                <!-- Read-Only Trip & PB-010 Telemetry Summary -->
+                <!-- Read-Only Trip & Telemetry Summary -->
                 <div class="trip-summary-card">
                     <div class="trip-summary-top">
                         <div>
-                            <span class="summary-eyebrow">COMPLETED TRIP &amp; PB-010 TELEMETRY SUMMARY</span>
+                            <span class="summary-eyebrow">COMPLETED TRIP &amp; TELEMETRY SUMMARY</span>
                             <div class="summary-client-title" id="modalInvClientName">—</div>
                         </div>
                         <span class="pill-status" id="modalInvStatusPill">—</span>
@@ -230,7 +227,7 @@
                             <span class="detail-value" id="modalInvWindow">—</span>
                         </div>
                         <div class="trip-detail-item">
-                            <span class="detail-label">PB-010 ODOMETER TELEMETRY</span>
+                            <span class="detail-label">ODOMETER TELEMETRY</span>
                             <span class="detail-value mono-value" id="modalInvOdometer">—</span>
                         </div>
                     </div>
@@ -293,10 +290,10 @@
                         <div class="discount-box">
                             <div class="calc-row-2col">
                                 <div class="form-field-group">
-                                    <label for="calcDiscountModeSelect" class="field-label">Corporate Discount Mode</label>
+                                    <label for="calcDiscountModeSelect" class="field-label">Discount Type</label>
                                     <select id="calcDiscountModeSelect" class="field-select">
-                                        <option value="fixed">Fixed Deduction (&#8369; PHP)</option>
-                                        <option value="percent">Percentage Deduction (%)</option>
+                                        <option value="fixed">Fixed Amount (PHP)</option>
+                                        <option value="percentage">Percentage (%)</option>
                                     </select>
                                 </div>
                                 <div class="form-field-group">
@@ -305,8 +302,8 @@
                                 </div>
                             </div>
                             <div class="form-field-group">
-                                <label for="calcDiscountReasonInput" class="field-label">Discount Authorization / Justification Note <span class="required-if-discount">(Mandatory if discount &gt; 0)</span></label>
-                                <input type="text" id="calcDiscountReasonInput" class="field-input" placeholder="e.g. Corporate Partner Q4 SLA rebate or pre-approved tariff adjustment...">
+                                <label for="calcDiscountReasonInput" class="field-label">Discount Remarks <span class="required-if-discount">(Required if Discount Value &gt; 0)</span></label>
+                                <input type="text" id="calcDiscountReasonInput" class="field-input" placeholder="e.g. Corporate Volume Agreement">
                             </div>
                         </div>
 
@@ -342,9 +339,10 @@
                                 <strong class="mono-value" id="sumGrossSubtotal">&#8369;0.00</strong>
                             </div>
                             <div class="breakdown-line discount-line">
-                                <span>Corporate Discount</span>
+                                <span id="sumDiscountLabel">Corporate Discount</span>
                                 <strong class="mono-value" id="sumDiscount">-&#8369;0.00</strong>
                             </div>
+                            <div class="discount-reason-note" id="sumDiscountRemarks" hidden></div>
                             <div class="breakdown-line">
                                 <span id="sumVatLabel">PH VAT (12% Exclusive)</span>
                                 <strong class="mono-value" id="sumVatAmount">&#8369;0.00</strong>
@@ -363,12 +361,12 @@
             <!-- Modal Footer -->
             <div class="modal-footer-bar">
                 <div class="footer-status-hint" id="invoiceModalStatusHint">
-                    Generated invoices forward directly to Admin Review (PB-013).
+                    Generated invoices forward directly to Admin Review.
                 </div>
                 <div class="footer-action-buttons">
-                    <button type="button" class="btn-secondary-outline" id="cancelInvoiceModalBtn">Cancel</button>
-                    <button type="button" class="btn-secondary-outline" id="saveDraftInvoiceBtn">Save Draft</button>
-                    <button type="button" class="btn-primary-crimson" id="submitInvoiceAdminBtn">Generate &amp; Submit Invoice for Admin Review</button>
+                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="cancelInvoiceModalBtn">Cancel</button>
+                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="saveDraftInvoiceBtn">Save Draft</button>
+                    <button type="button" class="btn btn-primary btn-primary-crimson" id="submitInvoiceAdminBtn">Generate &amp; Submit Invoice for Admin Review</button>
                 </div>
             </div>
         </div>

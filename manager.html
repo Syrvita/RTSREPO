@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
-    <title>ROVER | Fleet GPS Corridor Telemetry (PB-011)</title>
+    <title>ROVER | Fleet GPS Corridor Telemetry</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/manager.css">
 </head>
@@ -22,7 +22,7 @@
                 <a href="fleet-registry.html" class="nav-item">Fleet Registry</a>
                 <a href="invoicing.html" class="nav-item">Billing &amp; Invoicing</a>
                 <a href="forecasting.html" class="nav-item">Demand Forecasting</a>
-                <a href="#" class="nav-item nav-item-upcoming" data-upcoming-pb="PB-016">Maintenance Logs <span class="nav-soon-pill">PB-016</span></a>
+                <a href="#" class="nav-item nav-item-upcoming">Maintenance Logs</a>
             </nav>
             <div class="sidebar-footer">
                 <div class="sidebar-user-meta">
@@ -47,7 +47,7 @@
             <!-- Top Navigation -->
             <header class="top-nav">
                 <div class="top-nav-left">
-                    <div class="breadcrumbs">OPERATIONS / FLEET TELEMETRY / FORM PB-011</div>
+                    <div class="breadcrumbs">OPERATIONS / FLEET TELEMETRY</div>
                     <div class="badge green-badge telemetry-live-pill">
                         <span class="status-dot"></span> GPS MESH ONLINE &bull; LOCAL TRANSPONDERS LIVE
                     </div>
@@ -81,10 +81,10 @@
                         <h1>
                             Live Fleet GPS Corridor Telemetry
                             <span class="live-mesh-tag">
-                                <span class="live-mesh-dot"></span> FORM PB-011
+                                <span class="live-mesh-dot"></span> LIVE MESH
                             </span>
                         </h1>
-                        <p class="page-subtext">Real-time Metro Manila &amp; Luzon corridor positioning, standby vehicle availability, and PB-010 trip telemetry synchronization.</p>
+                        <p class="page-subtext">Real-time Metro Manila &amp; Luzon corridor positioning, standby vehicle availability, and trip telemetry synchronization.</p>
                     </div>
                     <div class="header-actions">
                         <button type="button" id="refreshGpsPingBtn" class="btn-secondary-outline">Refresh GPS Ping</button>
@@ -108,7 +108,7 @@
                         <div class="metric-label">ACTIVE IN-TRANSIT UNITS</div>
                         <div class="metric-num" id="kpiTelemetryInTransit">0</div>
                         <div class="metric-meta">
-                            <span class="meta-accent-blue" id="kpiInTransitSub">PB-010 Live Trips</span>
+                            <span class="meta-accent-blue" id="kpiInTransitSub">Live Trips</span>
                             <span>&bull;</span>
                             <span>Corridor Active</span>
                         </div>
@@ -272,12 +272,10 @@
                     <table class="data-table" id="telemetryFeedTable">
                         <thead>
                             <tr>
-                                <th>Unit ID &amp; Model</th>
-                                <th>LTO Plate</th>
-                                <th>GPS Hub / Corridor Coordinates</th>
-                                <th>Speed &amp; Ignition</th>
-                                <th>Last GPS Ping</th>
-                                <th>Assigned Driver / Trip</th>
+                                <th>Vehicle &amp; Plate</th>
+                                <th>Corridor &amp; Coordinates</th>
+                                <th>Telemetry &amp; Ping</th>
+                                <th>Assigned Driver &amp; Trip</th>
                                 <th>Operational Status</th>
                                 <th>Actions</th>
                             </tr>
@@ -286,12 +284,12 @@
                             <!-- Populated dynamically via js/manager.js using textContent -->
                         </tbody>
                     </table>
+                    <div id="telemetryPaginationBar" style="display: none;"></div>
                 </section>
 
                 <!-- System Footer Banner (#2C1E1E) -->
                 <div class="telemetry-footer-banner">
                     <div class="banner-left">
-                        <span class="banner-version">FORM PB-011</span>
                         <strong>Rover Corridor Telemetry Mesh</strong>
                     </div>
                     <div class="banner-right">
@@ -303,7 +301,7 @@
         </main>
     </div>
 
-    <!-- In-Page Unit Telemetry Inspection Modal (#gpsTelemetryModal - PB-011) -->
+    <!-- In-Page Unit Telemetry Inspection Modal (#gpsTelemetryModal) -->
     <div id="gpsTelemetryModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTelemetryTitle">
         <div class="modal-shell pb011-modal-shell">
             <!-- Modal Header (#2C1E1E) -->
@@ -324,7 +322,6 @@
                     </div>
                 </div>
                 <div class="modal-header-right">
-                    <span class="form-badge-pb011">FORM PB-011</span>
                     <button type="button" class="modal-close-btn" id="closeTelemetryModalBtn" aria-label="Close telemetry modal">&times;</button>
                 </div>
             </div>
@@ -356,7 +353,7 @@
                             <span class="detail-value" id="modalTelemetrySpeed">—</span>
                         </div>
                         <div class="telemetry-detail-item">
-                            <span class="detail-label">SYNCED ODOMETER (PB-010)</span>
+                            <span class="detail-label">SYNCED ODOMETER</span>
                             <span class="detail-value mono-value" id="modalTelemetryOdometer">—</span>
                         </div>
                     </div>
@@ -369,7 +366,7 @@
                         <span class="section-rule-hint" id="modalAssignmentTag">Standby</span>
                     </div>
                     <div class="assignment-body" id="modalAssignmentDetails">
-                        Available for Dispatch — Unit is staged and cleared for immediate PB-008/PB-009 assignment.
+                        Available for Dispatch — Unit is staged and cleared for immediate vehicle and driver assignment.
                     </div>
                 </div>
 
@@ -391,8 +388,8 @@
                     Transponder Signal: 4G LTE-M Online (12ms)
                 </div>
                 <div class="footer-action-buttons">
-                    <button type="button" class="btn-secondary-outline" id="cancelTelemetryModalBtn">Close</button>
-                    <button type="button" class="btn-primary-crimson" id="modalContextualActionBtn">Stage for Dispatch</button>
+                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="cancelTelemetryModalBtn">Close</button>
+                    <button type="button" class="btn btn-primary btn-primary-crimson" id="modalContextualActionBtn">Stage for Dispatch</button>
                 </div>
             </div>
         </div>

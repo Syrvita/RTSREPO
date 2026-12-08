@@ -1,6 +1,6 @@
 /**
  * ROVER FLEET SYSTEMS - TRIP FEE, SURCHARGE & INVOICE CALCULATION ENGINE (js/invoicing.js)
- * PB-012: Multi-Unit Manager Billing Calculation Engine feeding PB-013 Admin Review
+ * Multi-Unit Manager Billing Calculation Engine feeding Admin Review
  * Zero-Trust Supabase Auth + Live Completed Reservations, reservation_allocations & Invoices
  */
 
@@ -103,7 +103,7 @@
                     vehicleId: alloc.vehicle ? alloc.vehicle.displayId : "UNIT",
                     model: alloc.vehicleModel,
                     plate: alloc.vehiclePlate || "Unassigned",
-                    driverName: alloc.driverName || "Unassigned Pilot",
+                    driverName: alloc.driverName || "Unassigned Driver",
                     dailyRate: rate,
                     billableDays: billableDays,
                     slotBase: slotBase,
@@ -132,7 +132,7 @@
                 vehicleId: vehicle ? vehicle.displayId : "UNIT",
                 model: vehicleModel,
                 plate: plate || "Unassigned",
-                driverName: res.driverName || "Unassigned Pilot",
+                driverName: res.driverName || "Unassigned Driver",
                 dailyRate: dailyRate,
                 billableDays: billableDays,
                 slotBase: baseRateSum,
@@ -182,14 +182,17 @@
 
         var grossSubtotal = round2(baseRate + mileageCharge + tollFees + overtimeSurcharge);
 
-        var discountMode = (inputs && inputs.discountMode === "percent") ? "percent" : "fixed";
+        var rawDiscMode = String((inputs && (inputs.discountType || inputs.discountMode)) || "fixed").trim().toLowerCase();
+        var discountType = (rawDiscMode === "percentage" || rawDiscMode === "percent") ? "percentage" : "fixed";
         var rawDiscountVal = sanitizeNonNegative(inputs && inputs.discountValue);
-        var clampedDiscountVal = discountMode === "percent" ? Math.min(100, rawDiscountVal) : rawDiscountVal;
+        var clampedDiscountVal = discountType === "percentage"
+            ? Math.min(100, rawDiscountVal)
+            : Math.min(grossSubtotal, rawDiscountVal);
 
-        var discountAmount = discountMode === "percent"
-            ? round2(grossSubtotal * (clampedDiscountVal / 100))
-            : round2(clampedDiscountVal);
-        discountAmount = Math.min(grossSubtotal, discountAmount);
+        var discountAmount = discountType === "percentage"
+            ? +(grossSubtotal * (clampedDiscountVal / 100)).toFixed(2)
+            : +clampedDiscountVal.toFixed(2);
+        discountAmount = Math.min(grossSubtotal, Math.max(0, discountAmount));
 
         var taxableSubtotal = round2(Math.max(0, grossSubtotal - discountAmount));
         var vatMode = (inputs && inputs.vatMode === "inclusive") ? "inclusive" : "exclusive";
@@ -199,8 +202,8 @@
             ? round2(taxableSubtotal - (taxableSubtotal / (1 + vatRate)))
             : round2(taxableSubtotal * vatRate);
         var netTotal = vatMode === "inclusive"
-            ? taxableSubtotal
-            : round2(taxableSubtotal + vatAmount);
+            ? Math.max(0, taxableSubtotal)
+            : Math.max(0, round2(taxableSubtotal + vatAmount));
 
         return {
             baseRate: baseRate,
@@ -212,7 +215,8 @@
             tollFees: tollFees,
             overtimeSurcharge: overtimeSurcharge,
             grossSubtotal: grossSubtotal,
-            discountMode: discountMode,
+            discountType: discountType,
+            discountMode: discountType,
             discountValue: round2(clampedDiscountVal),
             discountAmount: discountAmount,
             taxableSubtotal: taxableSubtotal,
@@ -253,6 +257,7 @@
         var ledgerCache = { completedTrips: [], invoices: [] };
         var currentFilter = "all";
         var currentSearch = "";
+        var billingPage = 1;
         var activeModalResId = null;
         var isModalReadOnly = false;
 
@@ -374,10 +379,22 @@
                 return true;
             });
 
+            var pagEl = document.getElementById("billingLedgerPaginationBar");
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filtered, billingPage, 10)
+                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+            billingPage = pageState.currentPage;
+            if (pagEl && window.RoverPagination) {
+                window.RoverPagination.renderBar(pagEl, pageState, function (nextPage) {
+                    billingPage = nextPage;
+                    renderBillingTable(rows);
+                });
+            }
+
             if (filtered.length === 0) {
                 var tr = document.createElement("tr");
                 var td = document.createElement("td");
-                td.colSpan = 8;
+                td.colSpan = 6;
                 td.className = "empty-table-cell";
                 td.textContent = "No completed trips or billing records match the current filter.";
                 tr.appendChild(td);
@@ -385,41 +402,37 @@
                 return;
             }
 
-            filtered.forEach(function (row) {
+            pageState.pageItems.forEach(function (row) {
                 var tr = document.createElement("tr");
                 var res = row.reservation;
                 var inv = row.invoice;
                 var tel = row.telemetry;
 
+                // 1. Booking & Schedule
                 var tdBooking = document.createElement("td");
                 var bSpan = document.createElement("div");
                 bSpan.className = "cell-booking-id";
-                bSpan.textContent = res.displayId;
+                bSpan.textContent = res.displayId + (inv ? (" \u2022 " + inv.invoiceId) : "");
                 var schedSub = document.createElement("div");
-                schedSub.className = "cell-sub-text";
+                schedSub.className = "cell-subtext";
                 schedSub.textContent = res.schedule;
                 tdBooking.appendChild(bSpan);
                 tdBooking.appendChild(schedSub);
                 tr.appendChild(tdBooking);
 
-                var tdInv = document.createElement("td");
-                var invSpan = document.createElement("span");
-                invSpan.className = "cell-invoice-id";
-                invSpan.textContent = inv ? inv.invoiceId : "\u2014";
-                tdInv.appendChild(invSpan);
-                tr.appendChild(tdInv);
-
+                // 2. Corporate Client
                 var tdClient = document.createElement("td");
                 var cMain = document.createElement("div");
                 cMain.className = "cell-strong";
                 cMain.textContent = res.client;
                 var cSub = document.createElement("div");
-                cSub.className = "cell-sub-text";
+                cSub.className = "cell-subtext";
                 cSub.textContent = res.clientContact ? ("Attn: " + res.clientContact) : "Corporate Account";
                 tdClient.appendChild(cMain);
                 tdClient.appendChild(cSub);
                 tr.appendChild(tdClient);
 
+                // 3. Vehicle & Corridor
                 var tdUnit = document.createElement("td");
                 var uMain = document.createElement("div");
                 uMain.className = "cell-strong";
@@ -429,50 +442,44 @@
                 pBadge.textContent = tel.plate;
                 uMain.appendChild(pBadge);
                 var rSub = document.createElement("div");
-                rSub.className = "cell-sub-text";
-                rSub.textContent = res.route;
+                rSub.className = "cell-subtext";
+                rSub.textContent = res.route + " \u2022 " + tel.odometerDeltaKm + " km \u2022 " + tel.scheduledHours + "h" + (tel.overtimeHours > 0 ? (" (+" + tel.overtimeHours + "h OT)") : "");
                 tdUnit.appendChild(uMain);
                 tdUnit.appendChild(rSub);
                 tr.appendChild(tdUnit);
 
-                var tdDur = document.createElement("td");
-                var dMain = document.createElement("div");
-                dMain.className = "mono-value cell-strong";
-                dMain.textContent = tel.odometerDeltaKm + " km (" + tel.units + (tel.units === 1 ? " unit)" : " units)");
-                var dSub = document.createElement("div");
-                dSub.className = "cell-sub-text";
-                dSub.textContent = tel.scheduledHours + "h charter" + (tel.overtimeHours > 0 ? (" (+" + tel.overtimeHours + "h OT)") : "");
-                tdDur.appendChild(dMain);
-                tdDur.appendChild(dSub);
-                tr.appendChild(tdDur);
-
+                // 4. Computed Total (PHP)
                 var tdTotal = document.createElement("td");
                 var totMain = document.createElement("div");
                 totMain.className = "mono-value cell-strong";
                 totMain.textContent = inv ? formatPHP(inv.netTotal) : "Pending Calc";
-                tdTotal.appendChild(totMain);
+                var totSub = document.createElement("div");
+                totSub.className = "cell-subtext";
                 if (inv && inv.discountAmount > 0) {
-                    var discSub = document.createElement("div");
-                    discSub.className = "cell-sub-text";
-                    discSub.textContent = "Disc: -" + formatPHP(inv.discountAmount);
-                    tdTotal.appendChild(discSub);
+                    totSub.textContent = "Discount: -" + formatPHP(inv.discountAmount) + (inv.discountType === "percentage" ? (" (" + inv.discountValue + "%)") : "");
+                } else {
+                    totSub.textContent = tel.units + (tel.units === 1 ? " unit charter" : " units charter");
                 }
+                tdTotal.appendChild(totMain);
+                tdTotal.appendChild(totSub);
                 tr.appendChild(tdTotal);
 
+                // 5. Billing Status
                 var tdStatus = document.createElement("td");
                 tdStatus.appendChild(buildBillingStatusPill(row.statusCategory, row.statusLabel));
                 tr.appendChild(tdStatus);
 
+                // 6. Actions
                 var tdAct = document.createElement("td");
                 var btn = document.createElement("button");
                 btn.type = "button";
                 if (row.statusCategory === "ready" || row.statusCategory === "draft" || row.statusCategory === "returned") {
-                    btn.className = "btn-table-crimson";
+                    btn.className = "btn btn-table-action btn-sm";
                     btn.textContent = row.statusCategory === "returned"
                         ? "Revise Invoice"
                         : (row.statusCategory === "draft" ? "Resume Draft" : "Generate Invoice");
                 } else {
-                    btn.className = "btn-table-outline";
+                    btn.className = "btn btn-secondary btn-sm";
                     btn.textContent = "Inspect Invoice";
                 }
                 btn.addEventListener("click", function () { openInvoiceModal(res.id); });
@@ -550,14 +557,32 @@
         }
 
         function updateLiveBreakdown() {
-            var totals = calculateInvoiceTotals(readModalInputs());
+            var inputs = readModalInputs();
+            var totals = calculateInvoiceTotals(inputs);
             setText("sumBaseRate", formatPHP(totals.baseRate));
             setText("sumMileageLabel", "Excess Mileage (" + totals.excessKm + " km \u00D7 " + formatPHP(totals.excessKmRate) + ")");
             setText("sumMileageCharge", formatPHP(totals.mileageCharge));
             setText("sumTollFees", formatPHP(totals.tollFees));
             setText("sumOvertime", formatPHP(totals.overtimeSurcharge));
             setText("sumGrossSubtotal", formatPHP(totals.grossSubtotal));
+            setText(
+                "sumDiscountLabel",
+                totals.discountAmount > 0
+                    ? ("Corporate Discount (" + (totals.discountType === "percentage" ? (totals.discountValue + "%") : "Fixed PHP") + ")")
+                    : "Corporate Discount"
+            );
             setText("sumDiscount", "-" + formatPHP(totals.discountAmount));
+            var discRemarksEl = document.getElementById("sumDiscountRemarks");
+            var remStr = String(inputs.discountReason || "").trim();
+            if (discRemarksEl) {
+                if (totals.discountAmount > 0 && remStr) {
+                    discRemarksEl.hidden = false;
+                    discRemarksEl.textContent = "Remarks: " + remStr;
+                } else {
+                    discRemarksEl.hidden = true;
+                    discRemarksEl.textContent = "";
+                }
+            }
             setText("sumVatLabel", totals.vatMode === "inclusive" ? "PH VAT (12% Inclusive)" : "PH VAT (12% Exclusive)");
             setText("sumVatAmount", formatPHP(totals.vatAmount));
             setText("sumNetTotal", formatPHP(totals.netTotal));
@@ -618,9 +643,11 @@
             document.getElementById("calcExcessKmRateInput").value = excessKmRate;
             document.getElementById("calcTollFeesInput").value = existingInv ? existingInv.tollFees : tel.suggestedTollFees;
             document.getElementById("calcOvertimeInput").value = existingInv ? existingInv.overtimeSurcharge : tel.suggestedOvertimeSurcharge;
-            document.getElementById("calcDiscountModeSelect").value = "fixed";
-            document.getElementById("calcDiscountValueInput").value = existingInv ? existingInv.discountAmount : 0;
-            document.getElementById("calcDiscountReasonInput").value = existingInv ? (existingInv.discountReason || "") : "";
+            document.getElementById("calcDiscountModeSelect").value = existingInv ? (existingInv.discountType || "fixed") : "fixed";
+            document.getElementById("calcDiscountValueInput").value = existingInv
+                ? (existingInv.discountType === "percentage" ? existingInv.discountValue : existingInv.discountAmount)
+                : 0;
+            document.getElementById("calcDiscountReasonInput").value = existingInv ? (existingInv.discountNotes || existingInv.discountReason || "") : "";
             document.getElementById("calcVatModeSelect").value = inferInvoiceVatMode(existingInv);
 
             setText("calcBaseRateHint", tel.units + " unit(s) \u00D7 " + tel.billableDays + " charter day(s) = " + formatPHP(tel.suggestedBaseRate));
@@ -648,7 +675,7 @@
             setText("sumAuditFooter", existingInv && isModalReadOnly ? ("Submitted by " + existingInv.generatedBy) : "Ready for Manager authorization");
             setText("invoiceModalStatusHint", isModalReadOnly
                 ? ("Invoice " + existingInv.invoiceId + " is locked (" + statusLbl + ").")
-                : "Generated invoices forward directly to Admin Review (PB-013)."
+                : "Generated invoices forward directly to Admin Review."
             );
 
             var alertEl = document.getElementById("invoiceValidationAlert");
@@ -683,10 +710,10 @@
             var totals = calculateInvoiceTotals(inputs);
             var discountReason = String(inputs.discountReason || "").trim();
 
-            if (totals.discountAmount > 0 && !discountReason) {
+            if ((Number(inputs.discountValue || 0) > 0 || totals.discountAmount > 0) && !discountReason) {
                 if (alertEl) {
                     alertEl.hidden = false;
-                    alertEl.textContent = "A Discount Authorization / Justification Note is mandatory whenever a discount is applied.";
+                    alertEl.textContent = "Discount Remarks are mandatory whenever a discount is applied (e.g. Corporate Volume Agreement).";
                 }
                 return;
             }
@@ -701,7 +728,10 @@
                     excess_mileage_php: totals.mileageCharge,
                     toll_fees_php: totals.tollFees,
                     overtime_surcharge_php: totals.overtimeSurcharge,
+                    discount_type: totals.discountType,
+                    discount_value: totals.discountValue,
                     discount_php: totals.discountAmount,
+                    discount_notes: discountReason,
                     discount_reason: discountReason,
                     vat_php: totals.vatAmount,
                     net_total_php: totals.netTotal,
@@ -714,7 +744,7 @@
                 showToast(
                     billingStatusCode === "draft"
                         ? ("Draft " + dispCode + " saved (" + formatPHP(totals.netTotal) + ").")
-                        : ("Invoice " + dispCode + " (" + formatPHP(totals.netTotal) + ") submitted for Admin Review (PB-013).")
+                        : ("Invoice " + dispCode + " (" + formatPHP(totals.netTotal) + ") submitted for Admin Review.")
                 );
             } catch (err) {
                 if (alertEl) {
@@ -746,6 +776,7 @@
                 document.querySelectorAll("#billingFilterTabs .filter-btn").forEach(function (b) { b.classList.remove("active"); });
                 btn.classList.add("active");
                 currentFilter = btn.getAttribute("data-filter") || "all";
+                billingPage = 1;
                 renderAll();
             });
         });
@@ -754,6 +785,7 @@
         if (searchInput) {
             searchInput.addEventListener("input", function (e) {
                 currentSearch = e.target.value || "";
+                billingPage = 1;
                 renderAll();
             });
         }
@@ -794,7 +826,7 @@
                 var url = URL.createObjectURL(blob);
                 var link = document.createElement("a");
                 link.href = url;
-                link.download = "rover_pb012_invoices_" + Date.now() + ".csv";
+                link.download = "rover_invoices_" + Date.now() + ".csv";
                 link.click();
             });
         }

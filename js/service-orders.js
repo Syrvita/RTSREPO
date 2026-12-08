@@ -1,6 +1,6 @@
 /**
  * js/service-orders.js
- * PB-008 Multi-Unit Vehicle Allocation & Overlap Detection + PB-009 Driver Shift & Rest-Period Audit
+ * Unified Multi-Unit Fleet Assignment (Vehicle Overlap Detection + Driver Shift & Rest-Period Audit)
  * Manager Dispatch Staging Portal
  */
 
@@ -16,9 +16,11 @@
     let activeFilter = 'all';
     let activeSearch = '';
     let activeHub = 'all';
+    let currentPage = 1;
 
-    let currentPb008ReservationId = null;
-    let currentPb009ReservationId = null;
+    let currentAssignFleetReservationId = null;
+    let assignFleetValidationToken = 0;
+    let assignFleetHadExisting = false;
     let currentCorrectionReservationId = null;
     let manualRowsState = [];
 
@@ -30,22 +32,9 @@
     }
 
     function showToast(message, isError) {
-        let container = document.getElementById('roverToastContainer');
-        if (!container) {
-            container = el('div', '');
-            container.id = 'roverToastContainer';
-            container.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;';
-            document.body.appendChild(container);
+        if (window.ROVER_UI && typeof window.ROVER_UI.showToast === 'function') {
+            window.ROVER_UI.showToast(message, isError ? 'error' : 'success');
         }
-        const toast = el('div', '');
-        toast.style.cssText =
-            'padding:12px 18px;border-radius:6px;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(15,23,42,0.18);max-width:420px;color:#FFFFFF;background:' +
-            (isError ? '#D32F2F' : '#1E293B') + ';';
-        toast.textContent = message;
-        container.appendChild(toast);
-        setTimeout(() => {
-            if (toast.parentNode) toast.parentNode.removeChild(toast);
-        }, 4200);
     }
 
     function formatBadgeClass(statusCode) {
@@ -161,41 +150,43 @@
 
     function renderTable() {
         const tbody = document.getElementById('dispatchTableBody');
+        const paginationBar = document.getElementById('dispatchPaginationBar');
         if (!tbody) return;
         tbody.textContent = '';
 
-        const rows = getFilteredReservations();
-        if (!rows.length) {
+        const filtered = getFilteredReservations();
+        const pageState = window.RoverPagination.paginate(filtered, currentPage, window.RoverPagination.PAGE_SIZE);
+        currentPage = pageState.currentPage;
+
+        if (!pageState.pageItems.length) {
             const tr = el('tr');
             const td = el('td', '', 'No service orders match the selected filter criteria.');
             td.colSpan = 6;
-            td.style.cssText = 'text-align:center;padding:2rem;color:#64748B;font-size:0.875rem;';
+            td.style.cssText = 'text-align:center;padding:2rem;color:#475569;';
             tr.appendChild(td);
             tbody.appendChild(tr);
+            window.RoverPagination.renderBar(paginationBar, pageState, null);
             return;
         }
 
-        rows.forEach((r) => {
+        pageState.pageItems.forEach((r) => {
             const tr = el('tr');
             const gpRef = getGatePassRef(r);
 
             // 1. Reference
             const tdRef = el('td');
             const refStrong = el('div', '', r.displayId);
-            refStrong.style.cssText = 'font-weight:700;color:#1E293B;font-size:0.875rem;';
-            const subGate = el('div', '', gpRef ? 'Gate Pass: ' + gpRef : 'Queue Order');
-            subGate.style.cssText = 'font-size:0.75rem;color:#64748B;margin-top:2px;';
+            refStrong.style.cssText = 'font-weight:700;color:#1E293B;';
+            const subGate = el('div', 'cell-sub-text', gpRef ? 'Gate Pass: ' + gpRef : 'Queue Order');
             tdRef.appendChild(refStrong);
             tdRef.appendChild(subGate);
 
             // 2. Client & Corridor
             const tdClient = el('td');
             const clientEl = el('div', '', r.client);
-            clientEl.style.cssText = 'font-weight:600;color:#1E293B;font-size:0.875rem;';
-            const routeEl = el('div', '', r.route);
-            routeEl.style.cssText = 'font-size:0.8125rem;color:#475569;margin-top:2px;';
-            const winEl = el('div', '', formatWindowDisplay(r.startTime, r.endTime));
-            winEl.style.cssText = 'font-size:0.75rem;color:#64748B;margin-top:2px;';
+            clientEl.style.cssText = 'font-weight:600;color:#1E293B;';
+            const routeEl = el('div', 'cell-sub-text', r.route);
+            const winEl = el('div', 'cell-sub-text', formatWindowDisplay(r.startTime, r.endTime));
             tdClient.appendChild(clientEl);
             tdClient.appendChild(routeEl);
             tdClient.appendChild(winEl);
@@ -203,16 +194,14 @@
             // 3. Unit Requests
             const tdUnits = el('td');
             const summaryEl = el('div', '', r.unitSummary);
-            summaryEl.style.cssText = 'font-weight:600;color:#1E293B;font-size:0.8125rem;';
-            const progressEl = el('div', '', r.assignmentProgressText || '0 / 1 Units Assigned');
-            progressEl.style.cssText = 'font-size:0.75rem;color:#64748B;margin-top:2px;';
-            const paxEl = el('div', '', String(r.estimatedPax || 14) + ' Capacity Seats');
-            paxEl.style.cssText = 'font-size:0.75rem;color:#64748B;';
+            summaryEl.style.cssText = 'font-weight:600;color:#1E293B;';
+            const progressEl = el('div', 'cell-sub-text', (r.assignmentProgressText || '0 / 1 Units Assigned').trim());
+            const paxEl = el('div', 'cell-sub-text', String(r.estimatedPax || 14) + ' Capacity Seats');
             tdUnits.appendChild(summaryEl);
             tdUnits.appendChild(progressEl);
             tdUnits.appendChild(paxEl);
 
-            // 4. Allocated Units & Pilots
+            // 4. Allocated Units & Drivers
             const tdAlloc = el('td');
             const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
             if (!activeSlots.length || activeSlots.every((s) => !s.vehicleId && !s.driverId)) {
@@ -222,14 +211,13 @@
                 list.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
                 activeSlots.slice(0, 3).forEach((slot) => {
                     const vText = slot.vehiclePlate !== 'Unassigned' ? slot.vehiclePlate : 'Unassigned Unit';
-                    const dText = slot.driverName || 'No Pilot';
-                    const line = el('div', '', 'Unit ' + slot.slotNumber + ': ' + vText + ' — ' + dText);
-                    line.style.cssText = 'font-size:0.75rem;color:#334155;';
+                    const dText = slot.driverName || 'Unassigned Driver';
+                    const line = el('div', 'cell-subtext', ('Unit ' + slot.slotNumber + ': ' + vText + ' — ' + dText).trim());
+                    line.style.color = '#1E293B';
                     list.appendChild(line);
                 });
                 if (activeSlots.length > 3) {
-                    const more = el('div', '', '+' + (activeSlots.length - 3) + ' additional unit(s)');
-                    more.style.cssText = 'font-size:0.75rem;color:#64748B;font-weight:500;';
+                    const more = el('div', 'cell-sub-text', '+' + (activeSlots.length - 3) + ' additional unit(s)');
                     list.appendChild(more);
                 }
                 tdAlloc.appendChild(list);
@@ -248,20 +236,15 @@
             // 6. Actions
             const tdActions = el('td');
             tdActions.style.textAlign = 'right';
-            const btnGroup = el('div', '');
-            btnGroup.style.cssText = 'display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;';
+            const btnGroup = el('div', 'dispatch-row-actions');
+            btnGroup.style.cssText = 'display:flex;flex-wrap:nowrap;gap:8px;align-items:center;justify-content:flex-end;';
 
             const editable = !['completed', 'cancelled', 'in_transit', 'en_route'].includes(r.statusCode) && !r.confirmed_at;
             if (editable) {
-                const btnVehicles = el('button', 'btn btn-secondary btn-sm', 'Assign Units');
-                btnVehicles.type = 'button';
-                btnVehicles.addEventListener('click', () => openPb008Modal(r.id));
-                btnGroup.appendChild(btnVehicles);
-
-                const btnDrivers = el('button', 'btn btn-primary btn-sm', 'Assign Drivers');
-                btnDrivers.type = 'button';
-                btnDrivers.addEventListener('click', () => openPb009Modal(r.id));
-                btnGroup.appendChild(btnDrivers);
+                const btnFleet = el('button', 'btn btn-table-action btn-sm', 'Assign Fleet');
+                btnFleet.type = 'button';
+                btnFleet.addEventListener('click', () => openAssignFleetModal(r.id));
+                btnGroup.appendChild(btnFleet);
 
                 const btnCorr = el('button', 'btn btn-danger-outline btn-sm', 'Flag Correction');
                 btnCorr.type = 'button';
@@ -284,81 +267,229 @@
             tr.appendChild(tdActions);
             tbody.appendChild(tr);
         });
+
+        window.RoverPagination.renderBar(paginationBar, pageState, (nextPage) => {
+            currentPage = nextPage;
+            renderTable();
+        });
     }
 
     // =========================================================================
-    // PB-008 MULTI-UNIT VEHICLE ALLOCATION MODAL
+    // UNIFIED FLEET ASSIGNMENT MODAL (VEHICLES + DRIVERS PER UNIT SLOT)
     // =========================================================================
-    async function validatePb008Slots() {
-        const r = allReservations.find((x) => x.id === currentPb008ReservationId);
-        if (!r) return;
+    function getAssignFleetReservation() {
+        return allReservations.find((x) => x.id === currentAssignFleetReservationId) || null;
+    }
 
-        const container = document.getElementById('pb008SlotsContainer');
-        const banner = document.getElementById('conflictAlertBanner');
-        const saveBtn = document.getElementById('confirmVehicleAssignBtn');
-        if (!container || !banner || !saveBtn) return;
+    function getAssignFleetSelects() {
+        const container = document.getElementById('assignFleetSlotsContainer');
+        if (!container) return { container: null, vehicles: [], drivers: [] };
+        return {
+            container,
+            vehicles: Array.from(container.querySelectorAll('select[data-role="vehicle"]')),
+            drivers: Array.from(container.querySelectorAll('select[data-role="driver"]'))
+        };
+    }
 
-        const selects = Array.from(container.querySelectorAll('select[data-slot-id]'));
-        const selectedByVehicle = new Map();
-        const duplicateSet = new Set();
+    function buildSiblingMap(selects, currentSel) {
+        const map = new Map();
+        selects.forEach((other) => {
+            if (other !== currentSel && other.value) {
+                map.set(other.value, other.getAttribute('data-slot-number'));
+            }
+        });
+        return map;
+    }
+
+    function refreshAssignFleetDropdowns() {
+        const r = getAssignFleetReservation();
+        const { container, vehicles, drivers } = getAssignFleetSelects();
+        if (!r || !container) return;
+        const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
+
+        vehicles.forEach((sel) => {
+            const slotId = sel.getAttribute('data-slot-id');
+            const slotObj = activeSlots.find((s) => s.id === slotId);
+            const selectedVal = sel.value;
+            const otherMap = buildSiblingMap(vehicles, sel);
+            const entries = allVehicles.map((v) => {
+                const evalRes = window.RoverAvailability.evaluateVehicleAvailability({
+                    vehicle: v,
+                    reservations: allReservations,
+                    startIso: r.startTime,
+                    endIso: r.endTime,
+                    excludeAllocationId: slotId,
+                    currentSlotVehicleId: slotObj ? slotObj.vehicleId : null,
+                    selectedOtherSlotsMap: otherMap
+                });
+                return {
+                    value: v.id,
+                    label: v.plate + ' \u2014 ' + v.model + ' (' + v.capacity + ' Seats \u2022 ' + v.gpsHub + ')',
+                    available: evalRes.available,
+                    isCurrent: evalRes.isCurrent,
+                    reason: evalRes.reason
+                };
+            });
+            window.RoverAvailability.populateGroupedSelect(sel, entries, '-- Select Available Vehicle --', selectedVal);
+        });
+
+        drivers.forEach((sel) => {
+            const slotId = sel.getAttribute('data-slot-id');
+            const slotObj = activeSlots.find((s) => s.id === slotId);
+            const selectedVal = sel.value;
+            const otherMap = buildSiblingMap(drivers, sel);
+            const entries = allDrivers.map((d) => {
+                const evalRes = window.RoverAvailability.evaluateDriverAvailability({
+                    driver: d,
+                    reservations: allReservations,
+                    startIso: r.startTime,
+                    endIso: r.endTime,
+                    excludeAllocationId: slotId,
+                    currentSlotDriverId: slotObj ? slotObj.driverId : null,
+                    selectedOtherSlotsMap: otherMap
+                });
+                return {
+                    value: d.id,
+                    label: d.name + ' \u2014 License ' + d.license + ' (' + window.RoverFormat.formatLabel(d.duty_status) + ')',
+                    available: evalRes.available,
+                    isCurrent: evalRes.isCurrent,
+                    reason: evalRes.reason
+                };
+            });
+            window.RoverAvailability.populateGroupedSelect(sel, entries, '-- Select Licensed Driver --', selectedVal);
+        });
+    }
+
+    function setSlotBadge(container, slotId, cls, text) {
+        const badge = container.querySelector('[data-fleet-status="' + slotId + '"]');
+        if (!badge) return;
+        badge.className = cls;
+        badge.textContent = text;
+    }
+
+    async function validateAssignFleetSlots() {
+        const r = getAssignFleetReservation();
+        const { container, vehicles, drivers } = getAssignFleetSelects();
+        const banner = document.getElementById('assignFleetAlertBanner');
+        const saveBtn = document.getElementById('saveAssignFleetBtn');
+        if (!r || !container || !banner || !saveBtn) return;
+
+        const token = ++assignFleetValidationToken;
+        saveBtn.disabled = true;
+
         const errors = [];
+        const slotErrors = new Map();
+        const addSlotError = (slotId, label) => {
+            if (!slotErrors.has(slotId)) slotErrors.set(slotId, label);
+        };
 
-        selects.forEach((sel) => {
+        const seenVeh = new Map();
+        vehicles.forEach((sel) => {
+            if (!sel.value) return;
             const slotId = sel.getAttribute('data-slot-id');
             const slotNo = sel.getAttribute('data-slot-number');
-            const badge = container.querySelector('[data-slot-status="' + slotId + '"]');
-            if (badge) {
-                badge.className = 'badge badge-neutral';
-                badge.textContent = sel.value ? 'Validating...' : 'Unassigned';
-            }
-            if (!sel.value) {
-                errors.push('All shuttle slots must have a fleet unit selected.');
-                return;
-            }
-            if (selectedByVehicle.has(sel.value)) {
-                const firstSlot = selectedByVehicle.get(sel.value);
+            if (seenVeh.has(sel.value)) {
                 const vObj = allVehicles.find((v) => v.id === sel.value);
-                const plate = vObj ? vObj.plate : sel.value;
-                errors.push('Unit ' + plate + ' is duplicated across slots ' + firstSlot + ' and ' + slotNo + '.');
-                duplicateSet.add(slotId);
-                duplicateSet.add(firstSlot);
-                if (badge) {
-                    badge.className = 'badge badge-danger';
-                    badge.textContent = 'Duplicate Selection';
-                }
+                errors.push('Vehicle ' + (vObj ? vObj.plate : 'selection') + ' is duplicated across Unit ' + seenVeh.get(sel.value) + ' and Unit ' + slotNo + '.');
+                addSlotError(slotId, 'Duplicate Vehicle');
             } else {
-                selectedByVehicle.set(sel.value, slotNo);
+                seenVeh.set(sel.value, slotNo);
             }
         });
 
-        await Promise.all(selects.map(async (sel) => {
+        const seenDrv = new Map();
+        drivers.forEach((sel) => {
             if (!sel.value) return;
             const slotId = sel.getAttribute('data-slot-id');
-            if (duplicateSet.has(slotId)) return;
             const slotNo = sel.getAttribute('data-slot-number');
-            const badge = container.querySelector('[data-slot-status="' + slotId + '"]');
-            const res = await window.RoverDB.checkVehicleConflict({
-                vehicleId: sel.value,
-                start: r.startTime,
-                end: r.endTime,
-                excludeAllocationId: slotId
-            });
-            if (res.hasConflict && res.primary) {
-                const cLabel = window.RoverFormat.formatLabel(res.primary.conflict_type || 'direct_overlap');
-                const vObj = allVehicles.find((v) => v.id === sel.value);
-                const plate = vObj ? vObj.plate : sel.value;
-                const conflictResId = res.primary.conflicting_reservation_id || res.primary.conflict_reservation_id;
-                const ref = conflictResId ? ' (Conflicts with #' + String(conflictResId).replace(/^#/, '') + ')' : '';
-                errors.push('Unit ' + slotNo + ' (' + plate + '): ' + cLabel + ref);
-                if (badge) {
-                    badge.className = 'badge badge-danger';
-                    badge.textContent = cLabel;
+            if (seenDrv.has(sel.value)) {
+                const dObj = allDrivers.find((d) => d.id === sel.value);
+                errors.push('Driver ' + (dObj ? dObj.name : 'selection') + ' cannot drive both Unit ' + seenDrv.get(sel.value) + ' and Unit ' + slotNo + '.');
+                addSlotError(slotId, 'Duplicate Driver');
+            } else {
+                seenDrv.set(sel.value, slotNo);
+            }
+        });
+
+        vehicles.forEach((sel) => {
+            const slotId = sel.getAttribute('data-slot-id');
+            if (!slotErrors.has(slotId)) setSlotBadge(container, slotId, 'badge badge-neutral', 'Validating...');
+        });
+
+        await Promise.all(vehicles.map(async (vSel) => {
+            const slotId = vSel.getAttribute('data-slot-id');
+            const slotNo = vSel.getAttribute('data-slot-number');
+            const dSel = drivers.find((d) => d.getAttribute('data-slot-id') === slotId);
+            if (slotErrors.has(slotId)) return;
+
+            if (vSel.value) {
+                try {
+                    const vc = await window.RoverDB.checkVehicleConflict({
+                        vehicleId: vSel.value,
+                        start: r.startTime,
+                        end: r.endTime,
+                        excludeAllocationId: slotId
+                    });
+                    if (vc.hasConflict && vc.primary) {
+                        const cLabel = window.RoverFormat.formatLabel(vc.primary.conflict_type || 'direct_overlap');
+                        const vObj = allVehicles.find((v) => v.id === vSel.value);
+                        const conflictResId = vc.primary.conflicting_reservation_id || vc.primary.conflict_reservation_id;
+                        errors.push('Unit ' + slotNo + ' vehicle (' + (vObj ? vObj.plate : 'selection') + '): ' + cLabel + (conflictResId ? ' with #' + String(conflictResId).replace(/^#/, '') : ''));
+                        addSlotError(slotId, 'Vehicle ' + cLabel);
+                    }
+                } catch (err) {
+                    errors.push('Unit ' + slotNo + ': ' + window.RoverDB.sanitizeError(err, 'Vehicle conflict check failed.'));
+                    addSlotError(slotId, 'Check Failed');
                 }
-            } else if (badge) {
-                badge.className = 'badge badge-success';
-                badge.textContent = 'Schedule Clear';
+            }
+
+            if (dSel && dSel.value) {
+                try {
+                    const dc = await window.RoverDB.checkDriverConflict({
+                        driverId: dSel.value,
+                        start: r.startTime,
+                        end: r.endTime,
+                        excludeAllocationId: slotId
+                    });
+                    if (dc.hasConflict && dc.primary) {
+                        const cLabel = window.RoverFormat.formatLabel(dc.primary.conflict_type || 'rest_period_violation');
+                        const dObj = allDrivers.find((d) => d.id === dSel.value);
+                        let detail = 'Unit ' + slotNo + ' driver (' + (dObj ? dObj.name : 'selection') + '): ' + cLabel;
+                        if (dc.primary.earliest_eligible_start) {
+                            const eligibleDt = new Date(dc.primary.earliest_eligible_start);
+                            if (!Number.isNaN(eligibleDt.getTime())) {
+                                detail += ' \u2014 Eligible start: ' + eligibleDt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+                            }
+                        }
+                        errors.push(detail);
+                        addSlotError(slotId, 'Driver ' + cLabel);
+                    }
+                } catch (err) {
+                    errors.push('Unit ' + slotNo + ': ' + window.RoverDB.sanitizeError(err, 'Driver rest-period check failed.'));
+                    addSlotError(slotId, 'Check Failed');
+                }
             }
         }));
+
+        if (token !== assignFleetValidationToken) return;
+
+        let anySelection = false;
+        vehicles.forEach((vSel) => {
+            const slotId = vSel.getAttribute('data-slot-id');
+            const dSel = drivers.find((d) => d.getAttribute('data-slot-id') === slotId);
+            const hasV = Boolean(vSel.value);
+            const hasD = Boolean(dSel && dSel.value);
+            if (hasV || hasD) anySelection = true;
+            if (slotErrors.has(slotId)) {
+                setSlotBadge(container, slotId, 'badge badge-danger', slotErrors.get(slotId));
+            } else if (hasV && hasD) {
+                setSlotBadge(container, slotId, 'badge badge-success', 'Fully Assigned');
+            } else if (hasV || hasD) {
+                setSlotBadge(container, slotId, 'badge badge-warning', hasV ? 'Driver Pending' : 'Vehicle Pending');
+            } else {
+                setSlotBadge(container, slotId, 'badge badge-neutral', 'Unassigned');
+            }
+        });
 
         if (errors.length) {
             banner.style.display = 'block';
@@ -367,87 +498,125 @@
         } else {
             banner.style.display = 'none';
             banner.textContent = '';
-            saveBtn.disabled = false;
+            saveBtn.disabled = !anySelection && !assignFleetHadExisting;
         }
     }
 
-    function openPb008Modal(reservationId) {
+    function onAssignFleetChange() {
+        refreshAssignFleetDropdowns();
+        validateAssignFleetSlots();
+    }
+
+    function buildFleetField(labelText, role, slot, currentValue) {
+        const field = el('div', 'assign-fleet-field');
+        const selectId = 'assignFleet-' + role + '-' + slot.id;
+        const label = el('label', 'modal-label', labelText);
+        label.setAttribute('for', selectId);
+
+        const select = el('select');
+        select.id = selectId;
+        select.setAttribute('data-role', role);
+        select.setAttribute('data-slot-id', slot.id);
+        select.setAttribute('data-slot-number', String(slot.slotNumber));
+
+        const preOpt = el('option', '', currentValue || '');
+        preOpt.value = currentValue || '';
+        preOpt.selected = true;
+        select.appendChild(preOpt);
+        select.addEventListener('change', onAssignFleetChange);
+
+        field.appendChild(label);
+        field.appendChild(select);
+        return field;
+    }
+
+    function openAssignFleetModal(reservationId) {
         const r = allReservations.find((x) => x.id === reservationId);
         if (!r) return;
-        currentPb008ReservationId = r.id;
+        currentAssignFleetReservationId = r.id;
 
-        document.getElementById('conflictBookingId').textContent = r.displayId;
-        document.getElementById('conflictClientRoute').textContent = r.client + ' — ' + r.route;
-        document.getElementById('conflictScheduleWindow').textContent = formatWindowDisplay(r.startTime, r.endTime);
-        document.getElementById('conflictUnitsSummary').textContent = r.unitSummary;
-        document.getElementById('dispatchNotesInput').value = r.dispatchNotes || '';
+        document.getElementById('assignFleetBookingId').textContent = r.displayId;
+        document.getElementById('assignFleetClient').textContent = r.client;
+        document.getElementById('assignFleetRouteSchedule').textContent = r.route + ' \u2022 ' + formatWindowDisplay(r.startTime, r.endTime);
+        document.getElementById('assignFleetUnitsSummary').textContent = r.unitSummary;
+        document.getElementById('assignFleetNotesInput').value = r.dispatchNotes || '';
 
-        const container = document.getElementById('pb008SlotsContainer');
+        const banner = document.getElementById('assignFleetAlertBanner');
+        banner.style.display = 'none';
+        banner.textContent = '';
+
+        const container = document.getElementById('assignFleetSlotsContainer');
         container.textContent = '';
 
         const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
-        activeSlots.forEach((slot) => {
-            const card = el('div', 'allocation-slot-card');
+        assignFleetHadExisting = activeSlots.some((s) => Boolean(s.vehicleId || s.driverId));
+        if (!activeSlots.length) {
+            container.appendChild(el('div', 'subtext', 'This reservation has no active unit slots to assign.'));
+        }
 
-            const head = el('div', '');
-            head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;gap:0.5rem;';
-            const title = el('div', '', slot.slotLabel + ' — Requested: ' + slot.requestedModel + ' (' + slot.capacity + ' Seats)');
-            title.style.cssText = 'font-size:0.8125rem;font-weight:600;color:#1E293B;';
+        activeSlots.forEach((slot) => {
+            const card = el('div', 'allocation-slot-card assign-fleet-slot');
+
+            const head = el('div', 'assign-fleet-slot-head');
+            const titleWrap = el('div', 'assign-fleet-slot-title-wrap');
+            const title = el('div', 'assign-fleet-slot-title', slot.slotLabel);
+            const sub = el('div', 'assign-fleet-slot-sub', 'Requested: ' + slot.requestedModel + ' (' + slot.capacity + ' Seats)');
+            titleWrap.appendChild(title);
+            titleWrap.appendChild(sub);
             const statusPill = el('span', 'badge badge-neutral', 'Checking...');
-            statusPill.setAttribute('data-slot-status', slot.id);
-            head.appendChild(title);
+            statusPill.setAttribute('data-fleet-status', slot.id);
+            head.appendChild(titleWrap);
             head.appendChild(statusPill);
 
-            const select = el('select');
-            select.setAttribute('data-slot-id', slot.id);
-            select.setAttribute('data-slot-number', String(slot.slotNumber));
-            select.style.width = '100%';
-
-            const blank = el('option', '', '-- Select Available Fleet Unit --');
-            blank.value = '';
-            select.appendChild(blank);
-
-            allVehicles.forEach((v) => {
-                if (v.condition_status === 'maintenance' || v.condition_status === 'damaged') return;
-                const opt = el('option', '', v.plate + ' — ' + v.model + ' (' + v.capacity + ' Seats • ' + v.gpsHub + ' • ' + window.RoverFormat.formatLabel(v.availability_status) + ')');
-                opt.value = v.id;
-                if (slot.vehicleId && slot.vehicleId === v.id) opt.selected = true;
-                select.appendChild(opt);
-            });
-
-            select.addEventListener('change', () => {
-                validatePb008Slots();
-            });
+            const grid = el('div', 'assign-fleet-grid');
+            grid.appendChild(buildFleetField('Assigned Vehicle', 'vehicle', slot, slot.vehicleId));
+            grid.appendChild(buildFleetField('Assigned Driver', 'driver', slot, slot.driverId));
 
             card.appendChild(head);
-            card.appendChild(select);
+            card.appendChild(grid);
             container.appendChild(card);
         });
 
-        document.getElementById('conflictModal').style.display = 'flex';
-        validatePb008Slots();
+        refreshAssignFleetDropdowns();
+        document.getElementById('assignFleetModal').style.display = 'flex';
+        validateAssignFleetSlots();
     }
 
-    async function handleConfirmPb008() {
-        const r = allReservations.find((x) => x.id === currentPb008ReservationId);
+    function closeAssignFleetModal() {
+        const modal = document.getElementById('assignFleetModal');
+        if (modal) modal.style.display = 'none';
+        currentAssignFleetReservationId = null;
+        assignFleetHadExisting = false;
+        assignFleetValidationToken++;
+    }
+
+    async function handleSaveAssignFleet() {
+        const r = getAssignFleetReservation();
         if (!r) return;
+        const { vehicles, drivers } = getAssignFleetSelects();
 
-        const container = document.getElementById('pb008SlotsContainer');
-        const selects = Array.from(container.querySelectorAll('select[data-slot-id]'));
-        const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
-
-        const slotAssignments = selects.map((sel) => {
-            const slotId = sel.getAttribute('data-slot-id');
-            const existing = activeSlots.find((s) => s.id === slotId);
-            return {
-                allocationId: slotId,
-                vehicleId: sel.value || null,
-                driverId: existing ? (existing.driverId || null) : null
-            };
+        const vehSeen = new Set();
+        const drvSeen = new Set();
+        let duplicate = false;
+        const slotAssignments = vehicles.map((vSel) => {
+            const slotId = vSel.getAttribute('data-slot-id');
+            const dSel = drivers.find((d) => d.getAttribute('data-slot-id') === slotId);
+            const vehicleId = vSel.value || null;
+            const driverId = dSel && dSel.value ? dSel.value : null;
+            if (vehicleId) { if (vehSeen.has(vehicleId)) duplicate = true; vehSeen.add(vehicleId); }
+            if (driverId) { if (drvSeen.has(driverId)) duplicate = true; drvSeen.add(driverId); }
+            return { allocationId: slotId, vehicleId, driverId };
         });
 
-        const dispatchNotes = document.getElementById('dispatchNotesInput').value.trim();
-        const saveBtn = document.getElementById('confirmVehicleAssignBtn');
+        if (duplicate) {
+            showToast('Each unit requires a distinct vehicle and a distinct driver.', true);
+            return;
+        }
+
+        const completeCount = slotAssignments.filter((s) => s.vehicleId && s.driverId).length;
+        const totalCount = slotAssignments.length;
+        const dispatchNotes = document.getElementById('assignFleetNotesInput').value.trim();
+        const saveBtn = document.getElementById('saveAssignFleetBtn');
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving...';
 
@@ -458,219 +627,21 @@
                 dispatchNotes,
                 confirmGatePass: false
             });
-            document.getElementById('conflictModal').style.display = 'none';
-            showToast('Vehicle allocations saved for ' + r.displayId + '.');
+            closeAssignFleetModal();
+            showToast(completeCount === totalCount && totalCount > 0
+                ? 'Fleet assignment saved for ' + r.displayId + ' \u2014 all ' + totalCount + ' unit(s) staged for Admin gate clearance.'
+                : 'Partial fleet assignment saved for ' + r.displayId + ' (' + completeCount + ' of ' + totalCount + ' units complete).');
             await loadDataset();
         } catch (err) {
-            showToast(window.RoverDB.sanitizeError(err, 'Failed to save vehicle allocations.'), true);
+            showToast(window.RoverDB.sanitizeError(err, 'Failed to save fleet assignment.'), true);
         } finally {
             saveBtn.disabled = false;
-            saveBtn.textContent = 'Save Vehicle Allocations';
+            saveBtn.textContent = 'Save Fleet Assignment';
         }
     }
 
     // =========================================================================
-    // PB-009 MULTI-UNIT DRIVER SHIFT & REST PERIOD MODAL
-    // =========================================================================
-    async function validatePb009Slots() {
-        const r = allReservations.find((x) => x.id === currentPb009ReservationId);
-        if (!r) return;
-
-        const container = document.getElementById('pb009SlotsContainer');
-        const banner = document.getElementById('driverConflictAlertBanner');
-        const saveBtn = document.getElementById('confirmDriverAssignBtn');
-        if (!container || !banner || !saveBtn) return;
-
-        const selects = Array.from(container.querySelectorAll('select[data-slot-id]'));
-        const selectedByDriver = new Map();
-        const duplicateSet = new Set();
-        const errors = [];
-
-        const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
-        const missingVehicle = activeSlots.some((s) => !s.vehicleId);
-        if (missingVehicle) {
-            errors.push('Assign a fleet unit to every booking slot before confirming drivers.');
-        }
-
-        selects.forEach((sel) => {
-            const slotId = sel.getAttribute('data-slot-id');
-            const slotNo = sel.getAttribute('data-slot-number');
-            const badge = container.querySelector('[data-driver-status="' + slotId + '"]');
-            if (badge) {
-                badge.className = 'badge badge-neutral';
-                badge.textContent = sel.value ? 'Checking Shift...' : 'Unassigned';
-            }
-            if (!sel.value) {
-                errors.push('All vehicle units require an assigned licensed pilot.');
-                return;
-            }
-            if (selectedByDriver.has(sel.value)) {
-                const firstSlot = selectedByDriver.get(sel.value);
-                const dObj = allDrivers.find((d) => d.id === sel.value);
-                const dName = dObj ? dObj.name : sel.value;
-                errors.push('Pilot ' + dName + ' cannot drive both Unit ' + firstSlot + ' and Unit ' + slotNo + ' simultaneously.');
-                duplicateSet.add(slotId);
-                if (badge) {
-                    badge.className = 'badge badge-danger';
-                    badge.textContent = 'Duplicate Pilot';
-                }
-            } else {
-                selectedByDriver.set(sel.value, slotNo);
-            }
-        });
-
-        await Promise.all(selects.map(async (sel) => {
-            if (!sel.value) return;
-            const slotId = sel.getAttribute('data-slot-id');
-            if (duplicateSet.has(slotId)) return;
-            const slotNo = sel.getAttribute('data-slot-number');
-            const badge = container.querySelector('[data-driver-status="' + slotId + '"]');
-            const res = await window.RoverDB.checkDriverConflict({
-                driverId: sel.value,
-                start: r.startTime,
-                end: r.endTime,
-                excludeAllocationId: slotId
-            });
-
-            if (res.hasConflict && res.primary) {
-                const cLabel = window.RoverFormat.formatLabel(res.primary.conflict_type || 'rest_period_violation');
-                const dObj = allDrivers.find((d) => d.id === sel.value);
-                const dName = dObj ? dObj.name : sel.value;
-                let detail = 'Unit ' + slotNo + ' (' + dName + '): ' + cLabel;
-                const conflictResId = res.primary.conflicting_reservation_id || res.primary.conflict_reservation_id;
-                if (conflictResId) {
-                    detail += ' with #' + String(conflictResId).replace(/^#/, '');
-                }
-                if (res.primary.earliest_eligible_start) {
-                    const eligibleDt = new Date(res.primary.earliest_eligible_start);
-                    if (!Number.isNaN(eligibleDt.getTime())) {
-                        detail += ' — Eligible start: ' + eligibleDt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
-                    }
-                }
-                errors.push(detail);
-                if (badge) {
-                    badge.className = 'badge badge-danger';
-                    badge.textContent = cLabel;
-                }
-            } else if (badge) {
-                badge.className = 'badge badge-success';
-                badge.textContent = 'Rest Compliant';
-            }
-        }));
-
-        if (errors.length) {
-            banner.style.display = 'block';
-            banner.textContent = errors.join(' | ');
-            saveBtn.disabled = true;
-        } else {
-            banner.style.display = 'none';
-            banner.textContent = '';
-            saveBtn.disabled = false;
-        }
-    }
-
-    function openPb009Modal(reservationId) {
-        const r = allReservations.find((x) => x.id === reservationId);
-        if (!r) return;
-        currentPb009ReservationId = r.id;
-
-        document.getElementById('driverModalBookingId').textContent = r.displayId;
-        document.getElementById('driverModalClientRoute').textContent = r.client + ' — ' + r.route;
-        document.getElementById('driverModalScheduleWindow').textContent = formatWindowDisplay(r.startTime, r.endTime);
-        document.getElementById('driverDispatchNotesInput').value = r.dispatchNotes || '';
-
-        const container = document.getElementById('pb009SlotsContainer');
-        container.textContent = '';
-
-        const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
-        activeSlots.forEach((slot) => {
-            const card = el('div', 'allocation-slot-card');
-
-            const head = el('div', '');
-            head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;gap:0.5rem;';
-            const vInfo = slot.vehiclePlate !== 'Unassigned'
-                ? slot.vehiclePlate + ' (' + slot.vehicleModel + ')'
-                : 'No Fleet Unit Assigned Yet';
-            const title = el('div', '', slot.slotLabel + ' — ' + vInfo);
-            title.style.cssText = 'font-size:0.8125rem;font-weight:600;color:#1E293B;';
-            const statusPill = el('span', 'badge badge-neutral', 'Checking...');
-            statusPill.setAttribute('data-driver-status', slot.id);
-            head.appendChild(title);
-            head.appendChild(statusPill);
-
-            const select = el('select');
-            select.setAttribute('data-slot-id', slot.id);
-            select.setAttribute('data-slot-number', String(slot.slotNumber));
-            select.style.width = '100%';
-
-            const blank = el('option', '', '-- Select Licensed Pilot --');
-            blank.value = '';
-            select.appendChild(blank);
-
-            allDrivers.forEach((d) => {
-                if (d.duty_status === 'off_duty') return;
-                const opt = el('option', '', d.name + ' — License ' + d.license + ' (' + window.RoverFormat.formatLabel(d.duty_status) + ')');
-                opt.value = d.id;
-                if (slot.driverId && slot.driverId === d.id) opt.selected = true;
-                select.appendChild(opt);
-            });
-
-            select.addEventListener('change', () => {
-                validatePb009Slots();
-            });
-
-            card.appendChild(head);
-            card.appendChild(select);
-            container.appendChild(card);
-        });
-
-        document.getElementById('driverAssignmentModal').style.display = 'flex';
-        validatePb009Slots();
-    }
-
-    async function handleConfirmPb009() {
-        const r = allReservations.find((x) => x.id === currentPb009ReservationId);
-        if (!r) return;
-
-        const container = document.getElementById('pb009SlotsContainer');
-        const selects = Array.from(container.querySelectorAll('select[data-slot-id]'));
-        const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
-
-        const slotAssignments = selects.map((sel) => {
-            const slotId = sel.getAttribute('data-slot-id');
-            const existing = activeSlots.find((s) => s.id === slotId);
-            return {
-                allocationId: slotId,
-                vehicleId: existing ? (existing.vehicleId || null) : null,
-                driverId: sel.value || null
-            };
-        });
-
-        const dispatchNotes = document.getElementById('driverDispatchNotesInput').value.trim();
-        const saveBtn = document.getElementById('confirmDriverAssignBtn');
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Confirming...';
-
-        try {
-            await window.RoverDB.assignAllocations({
-                reservationId: r.id,
-                slotAssignments,
-                dispatchNotes,
-                confirmGatePass: false
-            });
-            document.getElementById('driverAssignmentModal').style.display = 'none';
-            showToast('Pilot shift roster staged for Admin gate clearance on ' + r.displayId + '.');
-            await loadDataset();
-        } catch (err) {
-            showToast(window.RoverDB.sanitizeError(err, 'Failed to save driver shift assignments.'), true);
-        } finally {
-            saveBtn.disabled = false;
-            saveBtn.textContent = 'Confirm Pilot Assignments';
-        }
-    }
-
-    // =========================================================================
-    // MANUAL MULTI-UNIT DISPATCH MODAL
+    // MANUAL MULTI-UNIT DISPATCH MODAL (DYNAMIC AVAILABILITY SHADING)
     // =========================================================================
     function populateManualClientSelect() {
         const sel = document.getElementById('manualClientSelect');
@@ -685,43 +656,88 @@
         });
     }
 
+    function getManualWindowIso() {
+        const startRaw = document.getElementById('manualStartInput')?.value;
+        const endRaw = document.getElementById('manualEndInput')?.value;
+        if (!startRaw || !endRaw) return { startIso: null, endIso: null };
+        const s = new Date(startRaw);
+        const e = new Date(endRaw);
+        if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) {
+            return { startIso: null, endIso: null };
+        }
+        return { startIso: s.toISOString(), endIso: e.toISOString() };
+    }
+
     function renderManualVehicleRows() {
         const container = document.getElementById('manualVehicleRowsContainer');
         if (!container) return;
         container.textContent = '';
 
+        const win = getManualWindowIso();
+
         manualRowsState.forEach((row, index) => {
-            const line = el('div', 'vehicle-line-row');
-            line.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:0.5rem;align-items:center;';
+            const line = el('div', 'unit-pair-row');
+
+            const otherVehMap = new Map();
+            const otherDrvMap = new Map();
+            manualRowsState.forEach((other, oIdx) => {
+                if (oIdx === index) return;
+                if (other.vehicleId) otherVehMap.set(other.vehicleId, String(oIdx + 1));
+                if (other.driverId) otherDrvMap.set(other.driverId, String(oIdx + 1));
+            });
 
             const vSel = el('select');
-            const vBlank = el('option', '', '-- Select Vehicle --');
-            vBlank.value = '';
-            vSel.appendChild(vBlank);
-            allVehicles.forEach((v) => {
-                if (v.condition_status === 'maintenance' || v.condition_status === 'damaged') return;
-                const opt = el('option', '', v.plate + ' — ' + v.model + ' (' + v.capacity + ' Seats)');
-                opt.value = v.id;
-                if (row.vehicleId === v.id) opt.selected = true;
-                vSel.appendChild(opt);
+            const vEntries = allVehicles.map((v) => {
+                const evalRes = window.RoverAvailability.evaluateVehicleAvailability({
+                    vehicle: v,
+                    reservations: allReservations,
+                    startIso: win.startIso,
+                    endIso: win.endIso,
+                    excludeAllocationId: null,
+                    currentSlotVehicleId: null,
+                    selectedOtherSlotsMap: otherVehMap
+                });
+                return {
+                    value: v.id,
+                    label: v.plate + ' \u2014 ' + v.model + ' (' + v.capacity + ' Seats)',
+                    available: evalRes.available,
+                    isCurrent: evalRes.isCurrent,
+                    reason: evalRes.reason
+                };
             });
+            window.RoverAvailability.populateGroupedSelect(vSel, vEntries, '-- Select Vehicle --', row.vehicleId);
+            if (!vSel.value && row.vehicleId) manualRowsState[index].vehicleId = '';
+
             vSel.addEventListener('change', () => {
                 manualRowsState[index].vehicleId = vSel.value;
+                renderManualVehicleRows();
             });
 
             const dSel = el('select');
-            const dBlank = el('option', '', '-- Select Pilot --');
-            dBlank.value = '';
-            dSel.appendChild(dBlank);
-            allDrivers.forEach((d) => {
-                if (d.duty_status === 'off_duty') return;
-                const opt = el('option', '', d.name + ' (' + window.RoverFormat.formatLabel(d.duty_status) + ')');
-                opt.value = d.id;
-                if (row.driverId === d.id) opt.selected = true;
-                dSel.appendChild(opt);
+            const dEntries = allDrivers.map((d) => {
+                const evalRes = window.RoverAvailability.evaluateDriverAvailability({
+                    driver: d,
+                    reservations: allReservations,
+                    startIso: win.startIso,
+                    endIso: win.endIso,
+                    excludeAllocationId: null,
+                    currentSlotDriverId: null,
+                    selectedOtherSlotsMap: otherDrvMap
+                });
+                return {
+                    value: d.id,
+                    label: d.name + ' (' + window.RoverFormat.formatLabel(d.duty_status) + ')',
+                    available: evalRes.available,
+                    isCurrent: evalRes.isCurrent,
+                    reason: evalRes.reason
+                };
             });
+            window.RoverAvailability.populateGroupedSelect(dSel, dEntries, '-- Select Driver --', row.driverId);
+            if (!dSel.value && row.driverId) manualRowsState[index].driverId = '';
+
             dSel.addEventListener('change', () => {
                 manualRowsState[index].driverId = dSel.value;
+                renderManualVehicleRows();
             });
 
             const removeBtn = el('button', 'btn btn-danger-outline btn-sm', 'Remove');
@@ -786,14 +802,14 @@
             return showErr('Return date and time must be after the departure window.');
         }
         if (manualRowsState.some((r) => !r.vehicleId || !r.driverId)) {
-            return showErr('Select both a fleet vehicle and a pilot for every unit row.');
+            return showErr('Select both an available fleet vehicle and driver for every unit row.');
         }
 
         const vSet = new Set();
         const dSet = new Set();
         for (const row of manualRowsState) {
             if (vSet.has(row.vehicleId)) return showErr('Each unit row must assign a distinct vehicle.');
-            if (dSet.has(row.driverId)) return showErr('Each unit row must assign a distinct pilot.');
+            if (dSet.has(row.driverId)) return showErr('Each unit row must assign a distinct driver.');
             vSet.add(row.vehicleId);
             dSet.add(row.driverId);
         }
@@ -813,7 +829,7 @@
                     conflicts.push('Row ' + (idx + 1) + ' Vehicle: ' + window.RoverFormat.formatLabel(vc.primary.conflict_type || 'direct_overlap'));
                 }
                 if (dc.hasConflict && dc.primary) {
-                    conflicts.push('Row ' + (idx + 1) + ' Pilot: ' + window.RoverFormat.formatLabel(dc.primary.conflict_type || 'rest_period_violation'));
+                    conflicts.push('Row ' + (idx + 1) + ' Driver: ' + window.RoverFormat.formatLabel(dc.primary.conflict_type || 'rest_period_violation'));
                 }
             }));
 
@@ -854,7 +870,7 @@
         if (!r) return;
         currentCorrectionReservationId = r.id;
         document.getElementById('corrBookingId').textContent = r.displayId;
-        document.getElementById('corrClientSummary').textContent = r.client + ' — ' + r.route + ' (' + r.unitSummary + ')';
+        document.getElementById('corrClientSummary').textContent = r.client + ' \u2014 ' + r.route + ' (' + r.unitSummary + ')';
         document.getElementById('corrReasonInput').value = r.dispatchNotes || '';
         document.getElementById('correctionRequestModal').style.display = 'flex';
     }
@@ -889,40 +905,54 @@
         document.getElementById('tripModalBookingId').textContent = r.displayId;
         const pill = document.getElementById('tripModalStatusPill');
         pill.className = formatBadgeClass(r.statusCode);
-        pill.textContent = window.RoverFormat.formatLabel(r.statusCode);
+        pill.textContent = gpRef && r.statusCode === 'driver_assigned' ? 'Gate Pass Cleared' : window.RoverFormat.formatLabel(r.statusCode);
 
         document.getElementById('tripModalClientName').textContent = r.client;
         document.getElementById('tripModalClientContact').textContent = r.clientContact || 'Corporate Representative';
         document.getElementById('tripModalRoute').textContent = r.route;
-        document.getElementById('tripModalCheckpoints').textContent = 'Primary Hub Corridor: ' + (r.origin || '--') + ' to ' + (r.destination || '--');
+        document.getElementById('tripModalCheckpoints').textContent = 'Primary Corridor: ' + (r.origin || '--') + ' to ' + (r.destination || '--');
         document.getElementById('tripModalPax').textContent = String(r.estimatedPax || 14) + ' Capacity Seats';
-        document.getElementById('tripModalVehiclePref').textContent = '(' + r.unitSummary + ')';
+        document.getElementById('tripModalVehiclePref').textContent = ' (' + r.unitSummary + ')';
         document.getElementById('tripModalSchedule').textContent = formatWindowDisplay(r.startTime, r.endTime);
-        document.getElementById('tripModalDuration').textContent = 'Schedule Window Verified — ' + r.assignmentProgressText;
+        document.getElementById('tripModalDuration').textContent = 'Allocation Progress: ' + r.assignmentProgressText;
 
         document.getElementById('tripModalVehicleModel').textContent = r.vehicleModel || 'Awaiting Unit Assignment';
         document.getElementById('tripModalVehiclePlate').textContent = r.vehiclePlate && r.vehiclePlate !== 'Unassigned'
-            ? ('Plate: ' + r.vehiclePlate + ' • ' + ((r.vehicle && r.vehicle.gpsHub) || 'Manila Port Area'))
+            ? ('Plate: ' + r.vehiclePlate + ' \u2022 ' + ((r.vehicle && r.vehicle.gpsHub) || 'Manila Port Area'))
             : 'Unassigned';
-        document.getElementById('tripModalDriverName').textContent = r.driverName || 'Awaiting Pilot Assignment';
+        document.getElementById('tripModalDriverName').textContent = r.driverName || 'Awaiting Driver Assignment';
         document.getElementById('tripModalDriverLic').textContent = r.driverLicense ? ('License: ' + r.driverLicense) : 'Pending Roster';
-        document.getElementById('tripModalDriverDuty').textContent = r.driverId ? 'Rest Period & Shift Schedule Cleared' : 'Pilot roster pending';
+        document.getElementById('tripModalDriverDuty').textContent = r.driverId ? 'Rest Period & Shift Schedule Cleared' : 'Driver roster pending';
 
         const list = document.getElementById('tripModalAllocationsList');
         list.textContent = '';
         (r.allocations || []).forEach((slot) => {
             const item = el('div', '');
-            item.style.cssText = 'padding:0.5rem 0.625rem;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;color:#334155;';
+            item.style.cssText = 'padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;';
+            const left = el('div', '');
             const unitTxt = slot.slotLabel + ': ' + (slot.vehiclePlate !== 'Unassigned' ? slot.vehiclePlate : 'Unassigned Vehicle') + ' (' + slot.vehicleModel + ')';
-            const pilotTxt = 'Pilot: ' + (slot.driverName || 'Unassigned') + ' • Status: ' + window.RoverFormat.formatLabel(slot.unitStatusCode);
-            item.appendChild(el('div', '', unitTxt)).style.fontWeight = '600';
-            item.appendChild(el('div', '', pilotTxt));
+            const driverTxt = 'Driver: ' + (slot.driverName || 'Unassigned');
+            left.appendChild(el('div', '', unitTxt)).style.cssText = 'font-weight:600;color:#1E293B;';
+            left.appendChild(el('div', 'subtext', driverTxt));
+            item.appendChild(left);
+            item.appendChild(el('span', formatBadgeClass(slot.unitStatusCode), window.RoverFormat.formatLabel(slot.unitStatusCode)));
             list.appendChild(item);
         });
 
         document.getElementById('tripModalStagedBy').textContent = 'Staged by: Operations Dispatch';
         document.getElementById('tripModalGatePass').textContent = gpRef || 'Pending Clearance';
-        document.getElementById('tripModalNotes').textContent = r.dispatchNotes || 'Standard corridor compliance protocol.';
+        document.getElementById('tripModalNotes').textContent = r.dispatchNotes || 'Standard corridor dispatch notes.';
+
+        const cancelBanner = document.getElementById('tripModalCancellationBanner');
+        if (cancelBanner) {
+            if (r.statusCode === 'cancelled') {
+                cancelBanner.textContent = 'Cancellation Reason: ' + (r.cancellationReason || 'Cancelled by corporate client.');
+                cancelBanner.style.display = 'block';
+            } else {
+                cancelBanner.textContent = '';
+                cancelBanner.style.display = 'none';
+            }
+        }
 
         document.getElementById('tripDetailsModal').style.display = 'flex';
     }
@@ -962,14 +992,14 @@
         } else {
             entries.slice(0, 25).forEach((entry) => {
                 const row = el('div', 'card');
-                row.style.cssText = 'padding:0.75rem 1rem;';
+                row.style.cssText = 'padding:12px 14px;';
                 const top = el('div', '');
-                top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.5rem;';
-                top.appendChild(el('strong', '', entry.ref + ' — ' + entry.status)).style.fontSize = '0.8125rem';
+                top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+                top.appendChild(el('strong', '', entry.ref + ' \u2014 ' + entry.status));
                 const dt = entry.timestamp ? new Date(entry.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
-                top.appendChild(el('span', '', dt)).style.cssText = 'font-size:0.75rem;color:#64748B;';
-                const sub = el('div', '', 'Recorded by ' + entry.actor + (entry.notes ? ' — ' + entry.notes : ''));
-                sub.style.cssText = 'font-size:0.75rem;color:#475569;margin-top:4px;';
+                top.appendChild(el('span', 'subtext', dt));
+                const sub = el('div', 'subtext', 'Recorded by ' + entry.actor + (entry.notes ? ' \u2014 ' + entry.notes : ''));
+                sub.style.marginTop = '4px';
                 row.appendChild(top);
                 row.appendChild(sub);
                 container.appendChild(row);
@@ -1012,7 +1042,7 @@
         document.querySelectorAll('.nav-item-upcoming').forEach((item) => {
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                showToast('Maintenance Logs (PB-016) module is scheduled for the next release phase.');
+                showToast('Maintenance Logs module is scheduled for the next release phase.');
             });
         });
 
@@ -1021,32 +1051,38 @@
                 document.querySelectorAll('#dispatchFilterTabs .filter-btn').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 activeFilter = btn.getAttribute('data-status') || 'all';
+                currentPage = 1;
                 renderTable();
             });
         });
 
         document.getElementById('dispatchSearchInput')?.addEventListener('input', (e) => {
             activeSearch = e.target.value || '';
+            currentPage = 1;
             renderTable();
         });
         document.getElementById('hubSelector')?.addEventListener('change', (e) => {
             activeHub = e.target.value || 'all';
+            currentPage = 1;
             renderTable();
         });
 
-        document.getElementById('closeConflictModalBtn')?.addEventListener('click', () => { document.getElementById('conflictModal').style.display = 'none'; });
-        document.getElementById('cancelConflictModalBtn')?.addEventListener('click', () => { document.getElementById('conflictModal').style.display = 'none'; });
-        document.getElementById('confirmVehicleAssignBtn')?.addEventListener('click', handleConfirmPb008);
+        const assignFleetModalEl = document.getElementById('assignFleetModal');
+        assignFleetModalEl?.addEventListener('click', (e) => {
+            if (e.target === assignFleetModalEl) closeAssignFleetModal();
+        });
+        document.getElementById('closeAssignFleetModalBtn')?.addEventListener('click', closeAssignFleetModal);
+        document.getElementById('cancelAssignFleetModalBtn')?.addEventListener('click', closeAssignFleetModal);
+        document.getElementById('saveAssignFleetBtn')?.addEventListener('click', handleSaveAssignFleet);
 
-        document.getElementById('closeDriverModalBtn')?.addEventListener('click', () => { document.getElementById('driverAssignmentModal').style.display = 'none'; });
-        document.getElementById('cancelDriverModalBtn')?.addEventListener('click', () => { document.getElementById('driverAssignmentModal').style.display = 'none'; });
-        document.getElementById('confirmDriverAssignBtn')?.addEventListener('click', handleConfirmPb009);
 
         document.getElementById('btnManualDispatchTrigger')?.addEventListener('click', openManualDispatchModal);
         document.getElementById('btnAddVehicleRow')?.addEventListener('click', () => {
             manualRowsState.push({ vehicleId: '', driverId: '' });
             renderManualVehicleRows();
         });
+        document.getElementById('manualStartInput')?.addEventListener('change', renderManualVehicleRows);
+        document.getElementById('manualEndInput')?.addEventListener('change', renderManualVehicleRows);
         document.getElementById('closeManualModalBtn')?.addEventListener('click', () => { document.getElementById('manualDispatchModal').style.display = 'none'; });
         document.getElementById('cancelManualModalBtn')?.addEventListener('click', () => { document.getElementById('manualDispatchModal').style.display = 'none'; });
         document.getElementById('submitManualDispatchBtn')?.addEventListener('click', handleManualDispatchSubmit);

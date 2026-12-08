@@ -1,6 +1,6 @@
 /**
  * ROVER FLEET SYSTEMS - DRIVER OPERATIONS TERMINAL (js/driver.js)
- * PB-010: Assigned Unit Allocations & Sequential Trip-Status Update Workflow
+ * Assigned Unit Allocations & Sequential Trip-Status Update Workflow
  * Zero-Trust Supabase Auth + Server-Scoped reservation_allocations & trip_status_logs
  */
 
@@ -54,6 +54,7 @@
         var currentView = "assigned";
         var currentFilter = "all";
         var currentSearch = "";
+        var driverPage = 1;
         var activeModalAllocationId = null;
 
         function setText(id, value) {
@@ -227,6 +228,18 @@
                 return true;
             });
 
+            var pagEl = document.getElementById("driverTripsPaginationBar");
+            var pageState = window.RoverPagination
+                ? window.RoverPagination.paginate(filtered, driverPage, 10)
+                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+            driverPage = pageState.currentPage;
+            if (pagEl && window.RoverPagination) {
+                window.RoverPagination.renderBar(pagEl, pageState, function (nextPage) {
+                    driverPage = nextPage;
+                    renderTripsTable(driverAllocs);
+                });
+            }
+
             if (filtered.length === 0) {
                 var tr = document.createElement("tr");
                 var td = document.createElement("td");
@@ -242,7 +255,7 @@
                 return;
             }
 
-            filtered.forEach(function (alloc) {
+            pageState.pageItems.forEach(function (alloc) {
                 var tr = document.createElement("tr");
                 var stage = normalizeTripStage(alloc.unitStatusCode);
 
@@ -294,10 +307,10 @@
                 var actionBtn = document.createElement("button");
                 actionBtn.type = "button";
                 if (stage === 3 || stage === -1) {
-                    actionBtn.className = "table-action-btn-outline";
+                    actionBtn.className = "btn btn-secondary btn-sm";
                     actionBtn.textContent = "View Manifest";
                 } else {
-                    actionBtn.className = "table-action-btn-primary";
+                    actionBtn.className = "btn btn-table-action btn-sm";
                     actionBtn.textContent = "Update Status";
                 }
                 actionBtn.addEventListener("click", function () { openTripModal(alloc.allocationId); });
@@ -529,6 +542,7 @@
 
         function switchSidebarView(viewName) {
             currentView = viewName;
+            driverPage = 1;
             document.querySelectorAll("#driverSidebarNav .nav-item").forEach(function (link) {
                 link.classList.toggle("active", link.getAttribute("data-view") === viewName);
             });
@@ -539,8 +553,8 @@
 
             if (viewName === "incident") {
                 setText("driverPageTitle", "Report Damage / Incident");
-                setText("driverPageSubtitle", "Pre-trip defect logging and incident telemetry module (Scheduled for PB-016).");
-                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL / FORM PB-016");
+                setText("driverPageSubtitle", "Pre-trip defect logging and incident telemetry module (Scheduled for upcoming release).");
+                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL / INCIDENT REPORTING");
                 if (manifestsSection) manifestsSection.hidden = true;
                 if (incidentSection) incidentSection.hidden = false;
             } else if (viewName === "history") {
@@ -555,7 +569,7 @@
             } else {
                 setText("driverPageTitle", "Assigned Trip Manifests");
                 setText("driverPageSubtitle", "Review your rostered unit dispatches, inspect gate pass instructions, and log sequential trip-status milestones.");
-                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL / FORM PB-010");
+                setText("driverBreadcrumb", "OPERATIONS / DRIVER TERMINAL");
                 setText("manifestTableHeading", "Active & Scheduled Dispatches");
                 if (manifestsSection) manifestsSection.hidden = false;
                 if (incidentSection) incidentSection.hidden = true;
@@ -579,6 +593,7 @@
         if (searchInput) {
             searchInput.addEventListener("input", function (e) {
                 currentSearch = e.target.value || "";
+                driverPage = 1;
                 renderAll();
             });
         }
@@ -588,6 +603,7 @@
                 document.querySelectorAll("#driverStatusFilterGroup .filter-btn").forEach(function (b) { b.classList.remove("active"); });
                 btn.classList.add("active");
                 currentFilter = btn.getAttribute("data-filter") || "all";
+                driverPage = 1;
                 renderAll();
             });
         });
