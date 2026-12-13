@@ -518,6 +518,64 @@ textarea.modal-input {
     gap: 10px;
 }
 
+.rover-stops-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rover-stops-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rover-stops-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rover-stop-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: start;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+
+.rover-stop-badge {
+    width: 28px;
+    height: var(--control-height, 40px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0284C7;
+    color: #FFFFFF;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.rover-stop-input-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+@media (max-width: 640px) {
+    .rover-stop-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .rover-route-map {
     height: 240px;
     width: 100%;

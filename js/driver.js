@@ -90,7 +90,8 @@
                     alloc.destination_lat,
                     alloc.destination_lng,
                     alloc.origin,
-                    alloc.destination
+                    alloc.destination,
+                    alloc.route_stops
                 );
             }
 
@@ -163,11 +164,29 @@
                 });
                 driverRouteMarkers.push(pMarker, dMarker);
 
+                var stopCoords = [];
+                var stops = Array.isArray(alloc.route_stops) ? alloc.route_stops : [];
+                for (var idx = 0; idx < stops.length; idx++) {
+                    var st = stops[idx];
+                    if (st && window.RoverMaps.hasValidCoords(st.lat, st.lng)) {
+                        var sPos = { lat: Number(st.lat), lng: Number(st.lng) };
+                        stopCoords.push(sPos);
+                        var sMarker = await window.RoverMaps.createMarker(driverRouteMap, {
+                            position: sPos,
+                            title: "Stop " + (idx + 1) + (st.address ? (": " + st.address) : ""),
+                            label: String(idx + 1),
+                            color: "#0284C7"
+                        });
+                        driverRouteMarkers.push(sMarker);
+                    }
+                }
+
                 var routeRes = await window.RoverMaps.computeAndDrawRoute(
                     driverRouteMap,
                     driverRoutePolylines,
                     originPos,
-                    destPos
+                    destPos,
+                    stopCoords
                 );
                 driverRoutePolylines = routeRes.polylines || [];
                 if (metaEl && routeRes.distanceKm !== null) {

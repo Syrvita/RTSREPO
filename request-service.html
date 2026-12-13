@@ -309,11 +309,19 @@
                             </div>
                         </div>
 
+                        <div class="rover-stops-section">
+                            <div class="rover-stops-header">
+                                <span class="modal-label" style="margin: 0;">Intermediate Stops (Optional &bull; Up to 5)</span>
+                                <button type="button" id="btnAddRouteStop" class="btn btn-secondary btn-sm">+ Add Stop</button>
+                            </div>
+                            <div id="routeStopsContainer" class="rover-stops-list"></div>
+                        </div>
+
                         <div class="rover-route-map-wrap">
                             <div id="reservationRouteMap" class="rover-route-map" aria-label="Interactive pickup and destination route map"></div>
                             <div id="reservationRouteSummary" class="rover-route-summary-bar">
                                 <span>Estimated Distance: <strong id="reservationEstDistanceText">-- km</strong> &bull; Estimated Drive Time: <strong id="reservationEstDurationText">--</strong></span>
-                                <span class="rover-route-hint">Drag markers A or B to fine-tune pin coordinates</span>
+                                <span class="rover-route-hint">Drag markers A, stops, or B to fine-tune pin coordinates</span>
                             </div>
                         </div>
                     </section>

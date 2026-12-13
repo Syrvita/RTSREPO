@@ -38,6 +38,8 @@ document.addEventListener("DOMContentLoaded", async function () {
         estimatedDistanceKm: null,
         estimatedDurationText: null
     };
+    var routeStops = [];
+    var MAX_ROUTE_STOPS = 5;
     var reservationRouteMap = null;
     var pickupRouteMarker = null;
     var destRouteMarker = null;
@@ -1494,6 +1496,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     var reservationRouteMapEl = document.getElementById("reservationRouteMap");
     var estDistanceTextEl = document.getElementById("reservationEstDistanceText");
     var estDurationTextEl = document.getElementById("reservationEstDurationText");
+    var routeStopsContainerEl = document.getElementById("routeStopsContainer");
+    var addRouteStopBtnEl = document.getElementById("btnAddRouteStop");
 
     function updateRouteSummaryBar(distKm, durText) {
         routeState.estimatedDistanceKm = (distKm !== null && distKm !== undefined && Number.isFinite(Number(distKm)))
@@ -1531,12 +1535,204 @@ document.addEventListener("DOMContentLoaded", async function () {
             destRouteMarker.setMap(null);
             destRouteMarker = null;
         }
+        routeStops.forEach(function (st) {
+            if (st.marker && typeof st.marker.setMap === "function") {
+                st.marker.setMap(null);
+                st.marker = null;
+            }
+        });
         if (Array.isArray(reservationRoutePolylines)) {
             reservationRoutePolylines.forEach(function (poly) {
                 if (poly && typeof poly.setMap === "function") poly.setMap(null);
             });
         }
         reservationRoutePolylines = [];
+    }
+
+    function syncStopButtonsAndLabels() {
+        routeStops.forEach(function (st, idx) {
+            var numLabel = String(idx + 1);
+            if (st.badgeEl) st.badgeEl.textContent = numLabel;
+            if (st.inputEl) st.inputEl.placeholder = "Stop " + numLabel + " address...";
+            if (st.readoutEl) {
+                if (routeWidgetsReady && st.address) {
+                    st.readoutEl.textContent = "Stop " + numLabel + ": " + st.address;
+                    st.readoutEl.style.display = "block";
+                } else {
+                    st.readoutEl.textContent = "";
+                    st.readoutEl.style.display = "none";
+                }
+            }
+        });
+        if (addRouteStopBtnEl) {
+            addRouteStopBtnEl.disabled = routeStops.length >= MAX_ROUTE_STOPS;
+        }
+    }
+
+    function clearAllRouteStops() {
+        routeStops.forEach(function (st) {
+            if (st.marker && typeof st.marker.setMap === "function") {
+                st.marker.setMap(null);
+            }
+        });
+        routeStops = [];
+        clearElement(routeStopsContainerEl);
+        syncStopButtonsAndLabels();
+    }
+
+    async function mountAutocompleteOnStop(st, idx) {
+        if (!st || !st.hostEl || !window.RoverMaps || !routeWidgetsReady || st.autocompleteMounted) return;
+        st.autocompleteMounted = true;
+        try {
+            await window.RoverMaps.createAutocomplete(
+                st.hostEl,
+                "Search Philippine stop " + (idx + 1) + " address...",
+                function (sel) {
+                    st.address = sel.address;
+                    st.lat = sel.lat;
+                    st.lng = sel.lng;
+                    if (st.inputEl) st.inputEl.value = sel.address;
+                    syncStopButtonsAndLabels();
+                    syncMapMarkersAndRoute(true);
+                }
+            );
+            st.hostEl.style.display = "block";
+            if (st.inputEl) st.inputEl.style.display = "none";
+            syncStopButtonsAndLabels();
+        } catch (_err) {
+            st.autocompleteMounted = false;
+            st.hostEl.style.display = "none";
+            if (st.inputEl) st.inputEl.style.display = "";
+        }
+    }
+
+    function addRouteStopRow(initialStop) {
+        if (!routeStopsContainerEl || routeStops.length >= MAX_ROUTE_STOPS) return;
+        var st = {
+            address: initialStop && initialStop.address ? String(initialStop.address) : "",
+            lat: (initialStop && window.RoverMaps && window.RoverMaps.hasValidCoords(initialStop.lat, initialStop.lng)) ? Number(initialStop.lat) : null,
+            lng: (initialStop && window.RoverMaps && window.RoverMaps.hasValidCoords(initialStop.lat, initialStop.lng)) ? Number(initialStop.lng) : null,
+            marker: null,
+            autocompleteMounted: false,
+            rowEl: null,
+            badgeEl: null,
+            hostEl: null,
+            inputEl: null,
+            readoutEl: null
+        };
+
+        var row = document.createElement("div");
+        row.className = "rover-stop-row";
+
+        var badge = document.createElement("span");
+        badge.className = "rover-stop-badge";
+        badge.title = "Intermediate Stop";
+
+        var col = document.createElement("div");
+        col.className = "rover-stop-input-col";
+
+        var host = document.createElement("div");
+        host.className = "rover-autocomplete-host";
+        host.style.display = "none";
+
+        var input = document.createElement("input");
+        input.type = "text";
+        input.className = "modal-input";
+        input.value = st.address;
+        input.addEventListener("input", function () {
+            st.address = input.value.trim();
+        });
+
+        var readout = document.createElement("div");
+        readout.className = "rover-selected-address";
+        readout.style.display = "none";
+
+        col.appendChild(host);
+        col.appendChild(input);
+        col.appendChild(readout);
+
+        var rmBtn = document.createElement("button");
+        rmBtn.type = "button";
+        rmBtn.className = "btn btn-danger-outline btn-sm";
+        rmBtn.textContent = "Remove";
+        rmBtn.addEventListener("click", function () {
+            if (st.marker && typeof st.marker.setMap === "function") {
+                st.marker.setMap(null);
+            }
+            var i = routeStops.indexOf(st);
+            if (i !== -1) routeStops.splice(i, 1);
+            row.remove();
+            clearRouteVisuals();
+            syncStopButtonsAndLabels();
+            syncMapMarkersAndRoute(false);
+        });
+
+        row.appendChild(badge);
+        row.appendChild(col);
+        row.appendChild(rmBtn);
+        routeStopsContainerEl.appendChild(row);
+
+        st.rowEl = row;
+        st.badgeEl = badge;
+        st.hostEl = host;
+        st.inputEl = input;
+        st.readoutEl = readout;
+        routeStops.push(st);
+        syncStopButtonsAndLabels();
+
+        if (routeWidgetsReady) {
+            mountAutocompleteOnStop(st, routeStops.length - 1);
+        }
+    }
+
+    if (addRouteStopBtnEl) {
+        addRouteStopBtnEl.addEventListener("click", function () {
+            addRouteStopRow(null);
+        });
+    }
+
+    async function placeOrMoveStopMarker(st, idx) {
+        if (!reservationRouteMap || !window.RoverMaps || !window.RoverMaps.hasValidCoords(st.lat, st.lng)) return;
+        var pos = { lat: Number(st.lat), lng: Number(st.lng) };
+        var numLabel = String(idx + 1);
+        if (st.marker) {
+            st.marker.setPosition(pos);
+            st.marker.setMap(reservationRouteMap);
+            return;
+        }
+        var markerWrap = await window.RoverMaps.createMarker(reservationRouteMap, {
+            position: pos,
+            title: "Stop " + numLabel,
+            label: numLabel,
+            color: "#0284C7",
+            draggable: true
+        });
+        markerWrap.addDragEndListener(async function (newPos) {
+            if (!newPos) return;
+            st.lat = newPos.lat;
+            st.lng = newPos.lng;
+            var resolvedAddr = await window.RoverMaps.reverseGeocode(newPos.lat, newPos.lng);
+            if (resolvedAddr) {
+                st.address = resolvedAddr;
+                if (st.inputEl) st.inputEl.value = resolvedAddr;
+                syncStopButtonsAndLabels();
+            }
+            await syncMapMarkersAndRoute(false);
+        });
+        st.marker = markerWrap;
+    }
+
+    function getSerializedRouteStops() {
+        return routeStops.map(function (st) {
+            var addr = (st.inputEl && st.inputEl.value.trim()) || st.address || "";
+            var hasC = window.RoverMaps && window.RoverMaps.hasValidCoords(st.lat, st.lng);
+            if (!addr && !hasC) return null;
+            return {
+                address: addr,
+                lat: hasC ? Number(st.lat) : null,
+                lng: hasC ? Number(st.lng) : null
+            };
+        }).filter(Boolean);
     }
 
     async function placeOrMoveRouteMarker(which, lat, lng) {
@@ -1601,13 +1797,26 @@ document.addEventListener("DOMContentLoaded", async function () {
             destRouteMarker = null;
         }
 
+        var intermediateCoords = [];
+        for (var sIdx = 0; sIdx < routeStops.length; sIdx++) {
+            var st = routeStops[sIdx];
+            if (window.RoverMaps.hasValidCoords(st.lat, st.lng)) {
+                await placeOrMoveStopMarker(st, sIdx);
+                intermediateCoords.push({ lat: Number(st.lat), lng: Number(st.lng) });
+            } else if (st.marker) {
+                st.marker.setMap(null);
+                st.marker = null;
+            }
+        }
+
         if (hasPickup && hasDest) {
             try {
                 var routeInfo = await window.RoverMaps.computeAndDrawRoute(
                     reservationRouteMap,
                     reservationRoutePolylines,
                     { lat: routeState.pickupLat, lng: routeState.pickupLng },
-                    { lat: routeState.destinationLat, lng: routeState.destinationLng }
+                    { lat: routeState.destinationLat, lng: routeState.destinationLng },
+                    intermediateCoords
                 );
                 reservationRoutePolylines = routeInfo.polylines || [];
                 updateRouteSummaryBar(routeInfo.distanceKm, routeInfo.durationText);
@@ -1696,6 +1905,9 @@ document.addEventListener("DOMContentLoaded", async function () {
                 routeWidgetsReady = true;
                 syncReadoutText("pickup", pickupLocEl ? pickupLocEl.value : "");
                 syncReadoutText("destination", destLocEl ? destLocEl.value : "");
+                await Promise.all(routeStops.map(function (st, idx) {
+                    return mountAutocompleteOnStop(st, idx);
+                }));
             }
         } catch (_mapsErr) {
             routeWidgetsReady = false;
@@ -1745,6 +1957,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             estimatedDurationText: null
         };
         clearRouteVisuals();
+        clearAllRouteStops();
         updateRouteSummaryBar(null, null);
         syncReadoutText("pickup", "");
         syncReadoutText("destination", "");
@@ -1803,6 +2016,12 @@ document.addEventListener("DOMContentLoaded", async function () {
             estimatedDurationText: res.estimated_duration_text || null
         };
         clearRouteVisuals();
+        clearAllRouteStops();
+        if (Array.isArray(res.route_stops)) {
+            res.route_stops.slice(0, MAX_ROUTE_STOPS).forEach(function (st) {
+                addRouteStopRow(st);
+            });
+        }
         updateRouteSummaryBar(routeState.estimatedDistanceKm, routeState.estimatedDurationText);
         syncReadoutText("pickup", res.origin || "");
         syncReadoutText("destination", res.destination || "");
@@ -1949,6 +2168,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                         destination_lng: routeState.destinationLng,
                         estimated_distance_km: routeState.estimatedDistanceKm,
                         estimated_duration_text: routeState.estimatedDurationText,
+                        route_stops: getSerializedRouteStops(),
                         start_datetime: pickupDt.toISOString(),
                         end_datetime: returnDt.toISOString(),
                         dispatch_notes: finalNotes,
@@ -1968,6 +2188,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                         destination_lng: routeState.destinationLng,
                         estimated_distance_km: routeState.estimatedDistanceKm,
                         estimated_duration_text: routeState.estimatedDurationText,
+                        route_stops: getSerializedRouteStops(),
                         start_datetime: pickupDt.toISOString(),
                         end_datetime: returnDt.toISOString(),
                         dispatch_notes: finalNotes,

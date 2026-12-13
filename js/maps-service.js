@@ -349,7 +349,7 @@
         return latLng.lat.toFixed(5) + ', ' + latLng.lng.toFixed(5);
     }
 
-    async function computeAndDrawRoute(map, existingPolylines, originLatLng, destLatLng) {
+    async function computeAndDrawRoute(map, existingPolylines, originLatLng, destLatLng, intermediateLatLngs) {
         if (Array.isArray(existingPolylines)) {
             existingPolylines.forEach(function (poly) {
                 if (poly && typeof poly.setMap === 'function') {
@@ -364,6 +364,10 @@
             return { polylines: [], distanceKm: null, durationText: null };
         }
 
+        var validIntermediates = Array.isArray(intermediateLatLngs)
+            ? intermediateLatLngs.map(extractLatLng).filter(Boolean)
+            : [];
+
         await load();
         var routesLib = await window.google.maps.importLibrary('routes');
         var coreLib = await window.google.maps.importLibrary('core');
@@ -376,6 +380,11 @@
             travelMode: 'DRIVING',
             fields: ['path', 'distanceMeters', 'durationMillis']
         };
+        if (validIntermediates.length > 0) {
+            request.intermediates = validIntermediates.map(function (pt) {
+                return { location: pt };
+            });
+        }
 
         var result = await RouteCls.computeRoutes(request);
         var routeList = result && result.routes;
@@ -399,6 +408,9 @@
 
         var bounds = new LatLngBounds();
         bounds.extend(originCoords);
+        validIntermediates.forEach(function (pt) {
+            bounds.extend(pt);
+        });
         bounds.extend(destCoords);
 
         polylines.forEach(function (poly) {
@@ -430,7 +442,7 @@
         };
     }
 
-    function buildGoogleMapsDirectionsUrl(originLat, originLng, destLat, destLng, originFallback, destFallback) {
+    function buildGoogleMapsDirectionsUrl(originLat, originLng, destLat, destLng, originFallback, destFallback, stops) {
         var originParam = hasValidCoords(originLat, originLng)
             ? (Number(originLat) + ',' + Number(originLng))
             : String(originFallback || 'Metro Manila').trim();
@@ -438,11 +450,25 @@
             ? (Number(destLat) + ',' + Number(destLng))
             : String(destFallback || 'Metro Manila').trim();
 
-        return 'https://www.google.com/maps/dir/?api=1&origin=' +
+        var url = 'https://www.google.com/maps/dir/?api=1&origin=' +
             encodeURIComponent(originParam) +
             '&destination=' +
             encodeURIComponent(destParam) +
             '&travelmode=driving';
+
+        if (Array.isArray(stops) && stops.length > 0) {
+            var wpParts = stops.map(function (st) {
+                if (!st) return '';
+                if (hasValidCoords(st.lat, st.lng)) {
+                    return Number(st.lat) + ',' + Number(st.lng);
+                }
+                return String(st.address || '').trim();
+            }).filter(Boolean);
+            if (wpParts.length > 0) {
+                url += '&waypoints=' + encodeURIComponent(wpParts.join('|'));
+            }
+        }
+        return url;
     }
 
     window.RoverMaps = {

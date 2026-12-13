@@ -115,11 +115,29 @@
             ]);
             stateObj.markers.push(pMarker, dMarker);
 
+            const stopCoords = [];
+            const rawStops = Array.isArray(r.route_stops) ? r.route_stops : [];
+            for (let idx = 0; idx < rawStops.length; idx++) {
+                const st = rawStops[idx];
+                if (st && window.RoverMaps.hasValidCoords(st.lat, st.lng)) {
+                    const sPos = { lat: Number(st.lat), lng: Number(st.lng) };
+                    stopCoords.push(sPos);
+                    const sMk = await window.RoverMaps.createMarker(stateObj.map, {
+                        position: sPos,
+                        title: 'Stop ' + (idx + 1) + (st.address ? (': ' + st.address) : ''),
+                        label: String(idx + 1),
+                        color: '#0284C7'
+                    });
+                    stateObj.markers.push(sMk);
+                }
+            }
+
             const routeRes = await window.RoverMaps.computeAndDrawRoute(
                 stateObj.map,
                 stateObj.polylines,
                 originPos,
-                destPos
+                destPos,
+                stopCoords
             );
             stateObj.polylines = routeRes.polylines || [];
             if (metaEl && routeRes.distanceKm !== null) {

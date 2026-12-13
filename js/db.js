@@ -1257,6 +1257,15 @@
         var estDistanceKm = (r.estimated_distance_km !== null && r.estimated_distance_km !== undefined && r.estimated_distance_km !== "" && Number.isFinite(Number(r.estimated_distance_km)))
             ? Number(r.estimated_distance_km) : null;
         var estDurationText = r.estimated_duration_text ? String(r.estimated_duration_text).trim() : null;
+        var rawStops = Array.isArray(r.route_stops) ? r.route_stops : [];
+        var normalizedStops = rawStops.map(function (st) {
+            if (!st || typeof st !== "object") return null;
+            var addr = String(st.address || "").trim();
+            var latVal = (st.lat !== null && st.lat !== undefined && st.lat !== "" && Number.isFinite(Number(st.lat))) ? Number(st.lat) : null;
+            var lngVal = (st.lng !== null && st.lng !== undefined && st.lng !== "" && Number.isFinite(Number(st.lng))) ? Number(st.lng) : null;
+            if (!addr && (latVal === null || lngVal === null)) return null;
+            return { address: addr, lat: latVal, lng: lngVal };
+        }).filter(Boolean);
 
         return Object.assign({}, r, {
             id: r.id,
@@ -1272,7 +1281,9 @@
             origin: r.origin || "Metro Manila Hub",
             pickup: r.origin || "Metro Manila Hub",
             destination: r.destination || "Destination Terminal",
-            route: (r.origin || "Origin") + " \u2192 " + (r.destination || "Destination"),
+            route: (r.origin || "Origin") + " \u2192 " + (normalizedStops.length > 0 ? (normalizedStops.map(function (s) { return s.address || "Stop"; }).join(" \u2192 ") + " \u2192 ") : "") + (r.destination || "Destination"),
+            route_stops: normalizedStops,
+            routeStops: normalizedStops,
             pickup_lat: pickupLat,
             pickup_lng: pickupLng,
             destination_lat: destLat,
@@ -2325,6 +2336,17 @@
 
             var insertedRes = null;
             var candidateId = await nextPrefixedId("reservations", "RQ-", 4, 1001);
+            var cleanStops = Array.isArray(payload && payload.route_stops)
+                ? payload.route_stops.slice(0, 5).map(function (st) {
+                    if (!st || typeof st !== "object") return null;
+                    var addr = String(st.address || "").trim();
+                    var latVal = (st.lat !== null && st.lat !== undefined && st.lat !== "" && Number.isFinite(Number(st.lat))) ? Number(st.lat) : null;
+                    var lngVal = (st.lng !== null && st.lng !== undefined && st.lng !== "" && Number.isFinite(Number(st.lng))) ? Number(st.lng) : null;
+                    if (!addr && (latVal === null || lngVal === null)) return null;
+                    return { address: addr, lat: latVal, lng: lngVal };
+                }).filter(Boolean)
+                : [];
+
             var routeMetaPatch = {};
             if (payload && Number.isFinite(Number(payload.pickup_lat)) && payload.pickup_lat !== null && payload.pickup_lat !== "") {
                 routeMetaPatch.pickup_lat = Number(payload.pickup_lat);
@@ -2344,9 +2366,13 @@
             if (payload && payload.estimated_duration_text) {
                 routeMetaPatch.estimated_duration_text = String(payload.estimated_duration_text).trim();
             }
+            if (cleanStops.length > 0) {
+                routeMetaPatch.route_stops = cleanStops;
+            }
 
             var includeRouteCols = Object.keys(routeMetaPatch).length > 0;
             for (var attempt = 0; attempt < 4; attempt++) {
+                var baseNotes = String((payload && payload.dispatch_notes) || "").trim();
                 var insertObj = {
                     id: candidateId,
                     client_id: (payload && payload.client_id) || ctx.user.id,
@@ -2357,7 +2383,7 @@
                     start_datetime: startDt.toISOString(),
                     end_datetime: endDt.toISOString(),
                     status: (payload && payload.status) || "submitted",
-                    dispatch_notes: String((payload && payload.dispatch_notes) || "").trim() || null
+                    dispatch_notes: baseNotes || null
                 };
                 if (includeRouteCols) {
                     Object.assign(insertObj, routeMetaPatch);
@@ -2368,7 +2394,17 @@
                     break;
                 }
                 if (res.error && includeRouteCols && (String(res.error.code || "") === "42703" || String(res.error.code || "") === "PGRST204")) {
+                    if (cleanStops.length > 0) {
+                        var stopsSummary = "Stops: " + cleanStops.map(function (s, idx) {
+                            return (idx + 1) + ") " + (s.address || (s.lat + "," + s.lng));
+                        }).join(" -> ");
+                        insertObj.dispatch_notes = baseNotes ? (stopsSummary + " | " + baseNotes) : stopsSummary;
+                    }
                     includeRouteCols = false;
+                    // Also keep fallback dispatch_notes if stripped
+                    if (insertObj.dispatch_notes) {
+                        payload = Object.assign({}, payload, { dispatch_notes: insertObj.dispatch_notes });
+                    }
                     continue;
                 }
                 if (res.error && String(res.error.code || "") === "23505" && attempt < 3) {
@@ -2448,18 +2484,39 @@
             if (payload && payload.estimated_duration_text !== undefined) {
                 patch.estimated_duration_text = payload.estimated_duration_text ? String(payload.estimated_duration_text).trim() : null;
             }
+            var patchStops = null;
+            if (payload && payload.route_stops !== undefined) {
+                patchStops = Array.isArray(payload.route_stops)
+                    ? payload.route_stops.slice(0, 5).map(function (st) {
+                        if (!st || typeof st !== "object") return null;
+                        var addr = String(st.address || "").trim();
+                        var latVal = (st.lat !== null && st.lat !== undefined && st.lat !== "" && Number.isFinite(Number(st.lat))) ? Number(st.lat) : null;
+                        var lngVal = (st.lng !== null && st.lng !== undefined && st.lng !== "" && Number.isFinite(Number(st.lng))) ? Number(st.lng) : null;
+                        if (!addr && (latVal === null || lngVal === null)) return null;
+                        return { address: addr, lat: latVal, lng: lngVal };
+                    }).filter(Boolean)
+                    : [];
+                patch.route_stops = patchStops;
+            }
             if (st === "needs_correction") {
                 patch.status = "submitted";
             }
 
             var res = await sb.from("reservations").update(patch).eq("id", reservationId).select().single();
             if (res.error && (String(res.error.code || "") === "42703" || String(res.error.code || "") === "PGRST204")) {
+                if (patchStops && patchStops.length > 0) {
+                    var upStopsTxt = "Stops: " + patchStops.map(function (s, idx) {
+                        return (idx + 1) + ") " + (s.address || (s.lat + "," + s.lng));
+                    }).join(" -> ");
+                    patch.dispatch_notes = patch.dispatch_notes ? (upStopsTxt + " | " + patch.dispatch_notes) : upStopsTxt;
+                }
                 delete patch.pickup_lat;
                 delete patch.pickup_lng;
                 delete patch.destination_lat;
                 delete patch.destination_lng;
                 delete patch.estimated_distance_km;
                 delete patch.estimated_duration_text;
+                delete patch.route_stops;
                 res = await sb.from("reservations").update(patch).eq("id", reservationId).select().single();
             }
             if (res.error) throw makeSafeError(res.error, "Failed to update reservation.");
@@ -3070,12 +3127,14 @@
                             destination_lng: res.destination_lng,
                             estimated_distance_km: res.estimated_distance_km,
                             estimated_duration_text: res.estimated_duration_text,
+                            route_stops: res.route_stops || [],
                             pickupLat: res.pickupLat,
                             pickupLng: res.pickupLng,
                             destinationLat: res.destinationLat,
                             destinationLng: res.destinationLng,
                             estimatedDistanceKm: res.estimatedDistanceKm,
                             estimatedDurationText: res.estimatedDurationText,
+                            routeStops: res.routeStops || [],
                             startTime: res.startTime,
                             endTime: res.endTime,
                             schedule: res.schedule,

@@ -295,12 +295,20 @@
                 !window.RoverMaps.hasValidCoords(trip.destination_lat, trip.destination_lng)) {
                 return;
             }
+            var stopCoords = Array.isArray(trip.route_stops)
+                ? trip.route_stops.filter(function (s) {
+                    return s && window.RoverMaps.hasValidCoords(s.lat, s.lng);
+                }).map(function (s) {
+                    return { lat: Number(s.lat), lng: Number(s.lng) };
+                })
+                : [];
             try {
                 var res = await window.RoverMaps.computeAndDrawRoute(
                     corridorMap,
                     corridorPolylines,
                     { lat: Number(trip.pickup_lat), lng: Number(trip.pickup_lng) },
-                    { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) }
+                    { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) },
+                    stopCoords
                 );
                 corridorPolylines = res.polylines || [];
             } catch (_e) {
@@ -640,11 +648,29 @@
                     });
                     modalMarkers.push(pMarker, dMarker);
 
+                    var stopCoordsModal = [];
+                    var tripStops = Array.isArray(trip.route_stops) ? trip.route_stops : [];
+                    for (var ms = 0; ms < tripStops.length; ms++) {
+                        var stItem = tripStops[ms];
+                        if (stItem && window.RoverMaps.hasValidCoords(stItem.lat, stItem.lng)) {
+                            var sPos = { lat: Number(stItem.lat), lng: Number(stItem.lng) };
+                            stopCoordsModal.push(sPos);
+                            var sMk = await window.RoverMaps.createMarker(modalMap, {
+                                position: sPos,
+                                title: "Stop " + (ms + 1) + (stItem.address ? (": " + stItem.address) : ""),
+                                label: String(ms + 1),
+                                color: "#0284C7"
+                            });
+                            modalMarkers.push(sMk);
+                        }
+                    }
+
                     var routeRes = await window.RoverMaps.computeAndDrawRoute(
                         modalMap,
                         modalPolylines,
                         { lat: Number(trip.pickup_lat), lng: Number(trip.pickup_lng) },
-                        { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) }
+                        { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) },
+                        stopCoordsModal
                     );
                     modalPolylines = routeRes.polylines || [];
                     if (metaEl && routeRes.distanceKm !== null) {
