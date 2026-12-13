@@ -1997,3 +1997,126 @@ input[type="datetime-local"].modal-input {
     border-color: #CBD5E1 !important;
     cursor: not-allowed !important;
 }
+
+/* ==========================================================================
+   GOOGLE MAPS CONTAINERS, AUTOCOMPLETE & FALLBACKS
+   ========================================================================== */
+.pac-container {
+    z-index: 99999 !important;
+}
+
+.rover-autocomplete-host {
+    position: relative;
+    z-index: 20;
+    width: 100%;
+    min-width: 0;
+}
+
+.rover-autocomplete-host:focus-within {
+    z-index: 600;
+}
+
+gmp-place-autocomplete,
+.rover-place-autocomplete {
+    display: block;
+    width: 100%;
+    min-height: var(--control-height, 40px);
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    color: #1E293B;
+    color-scheme: light;
+    box-sizing: border-box;
+    --gmp-mat-color-surface: #FFFFFF;
+    --gmp-mat-color-on-surface: #1E293B;
+    --gmp-mat-color-outline-variant: #CBD5E1;
+}
+
+.rover-map-fallback {
+    height: 100%;
+    min-height: 140px;
+    width: 100%;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    box-sizing: border-box;
+}
+
+.rover-map-fallback-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.rover-map-fallback-text {
+    font-size: 0.8125rem;
+    color: #475569;
+    max-width: 460px;
+    line-height: 1.45;
+}
+
+.rover-map-pin-glyph {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+}
+
+.rover-map-infowindow {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 200px;
+    max-width: 260px;
+    color: #1E293B;
+    font-family: inherit;
+    padding: 2px;
+}
+
+.rover-map-iw-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.rover-map-iw-meta {
+    font-size: 0.8125rem;
+    color: #475569;
+    line-height: 1.35;
+}
+
+.rover-route-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    color: #1E293B;
+    font-variant-numeric: tabular-nums;
+}
+
+.rover-route-hint {
+    font-size: 0.75rem;
+    color: #64748B;
+}

@@ -138,3 +138,391 @@ textarea.modal-input {
     color: #616161;
     border: 1px solid #E0E0E0;
 }
+
+/* Redesigned New Reservation Modal, Custom Calendar & Cascading Fleet Builder */
+#reservationModal .res-modal-window {
+    width: min(94vw, 820px);
+    max-width: min(94vw, 820px);
+    max-height: 92vh;
+}
+
+.res-required-legend {
+    font-size: 0.8125rem;
+    color: #64748B;
+    margin: 0;
+}
+
+.res-required-star {
+    color: #DC2626;
+    font-weight: 700;
+    margin-left: 2px;
+}
+
+.res-sections-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+}
+
+.res-section-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.res-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.res-section-title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.res-section-sub {
+    font-size: 0.8125rem;
+    color: #64748B;
+    margin-top: 2px;
+}
+
+.res-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    min-width: 0;
+}
+
+.schedule-composite-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    min-width: 0;
+}
+
+.date-trigger-btn {
+    height: var(--control-height, 40px);
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 12px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1E293B;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.date-trigger-btn:hover {
+    border-color: #94A3B8;
+}
+
+.date-trigger-btn[aria-expanded="true"] {
+    border-color: #D32F2F;
+    box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.12);
+}
+
+.time-select-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.time-select-row select {
+    height: var(--control-height, 40px);
+    width: 100%;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 0.875rem;
+}
+
+.rover-cal-popover {
+    position: absolute;
+    top: 70px;
+    left: 0;
+    z-index: 100000;
+    width: 288px;
+    max-width: 100%;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    padding: 12px;
+}
+
+.rover-cal-popover.cal-align-right {
+    left: auto;
+    right: 0;
+}
+
+.rover-cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.rover-cal-month-label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.rover-cal-nav-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rover-cal-nav-btn:hover:not(:disabled) {
+    background: #F1F5F9;
+}
+
+.rover-cal-nav-btn:disabled {
+    color: #94A3B8;
+    background: #F8FAFC;
+    border-color: #E2E8F0;
+    cursor: not-allowed;
+}
+
+.rover-cal-weekdays,
+.rover-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.rover-cal-weekdays span {
+    text-align: center;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #64748B;
+    padding-bottom: 4px;
+    text-transform: uppercase;
+}
+
+.rover-cal-day {
+    height: 32px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.rover-cal-day:hover:not(:disabled):not(.is-selected) {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+}
+
+.rover-cal-day.is-selected {
+    background: #2C1E1E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.rover-cal-day.is-disabled {
+    pointer-events: none;
+    color: #94A3B8;
+    background: #F1F5F9;
+    text-decoration: line-through;
+    cursor: not-allowed;
+}
+
+.rover-cal-empty {
+    height: 32px;
+}
+
+.vehicle-line-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.vehicle-line-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 88px auto;
+    gap: 8px;
+    align-items: end;
+    width: 100%;
+    min-width: 0;
+}
+
+.vehicle-line-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.vehicle-line-controls select,
+.vehicle-line-controls input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.vehicle-line-meta-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    font-variant-numeric: tabular-nums;
+}
+
+.res-summary-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 12px 14px;
+}
+
+.res-summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.res-summary-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.res-summary-value {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #1E293B;
+    font-variant-numeric: tabular-nums;
+}
+
+#reservationModal .btn-res-cancel {
+    color: #DC2626;
+    border: 1px solid #DC2626;
+    background-color: #FFFFFF;
+}
+
+#reservationModal .btn-res-cancel:hover:not(:disabled) {
+    background-color: #FEF2F2;
+    border-color: #B91C1C;
+    color: #B91C1C;
+}
+
+#reservationModal .btn-res-submit {
+    background-color: #15803D;
+    border: 1px solid #15803D;
+    color: #FFFFFF;
+}
+
+#reservationModal .btn-res-submit:hover:not(:disabled) {
+    background-color: #166534;
+    border-color: #166534;
+    color: #FFFFFF;
+}
+
+#reservationModal .btn-res-submit:disabled {
+    background-color: #94A3B8;
+    border-color: #94A3B8;
+    color: #FFFFFF;
+    cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+    .res-grid-2,
+    .vehicle-line-controls,
+    .res-summary-bar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rover-cal-popover.cal-align-right {
+        left: 0;
+        right: auto;
+    }
+}
+
+.rover-location-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.rover-selected-address {
+    font-size: 0.75rem;
+    color: #475569;
+    line-height: 1.35;
+    padding: 4px 8px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    word-break: break-word;
+}
+
+.rover-route-map-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rover-route-map {
+    height: 240px;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    overflow: hidden;
+    background: #F8FAFC;
+}

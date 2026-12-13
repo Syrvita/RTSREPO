@@ -111,12 +111,21 @@ document.addEventListener("DOMContentLoaded", function () {
     // Next Step: 1 -> 2
     if (btnNextStep) {
         btnNextStep.addEventListener("click", function () {
-            var companyName = document.getElementById("regCompanyName") ? document.getElementById("regCompanyName").value.trim() : "";
-            var repName = document.getElementById("regRepName") ? document.getElementById("regRepName").value.trim() : "";
-            var email = document.getElementById("regEmail") ? document.getElementById("regEmail").value.trim() : "";
+            var companyEl = document.getElementById("regCompanyName");
+            var repEl = document.getElementById("regRepName");
+            var emailEl = document.getElementById("regEmail");
+            var contactEl = document.getElementById("regContact");
+            var companyName = companyEl ? companyEl.value.trim() : "";
+            var repName = repEl ? repEl.value.trim() : "";
+            var email = emailEl ? emailEl.value.trim() : "";
+            var contactNumber = contactEl ? contactEl.value.trim() : "";
 
-            if (!companyName || !repName || !email) {
-                notify("Please enter your registered company name, authorized representative, and corporate email.", "error");
+            if (!companyName || !repName || !email || !contactNumber) {
+                notify("Please complete all required corporate details (Company Name, Representative, Email, and Contact Number).", "error");
+                if (!companyName && companyEl) companyEl.focus();
+                else if (!repName && repEl) repEl.focus();
+                else if (!email && emailEl) emailEl.focus();
+                else if (!contactNumber && contactEl) contactEl.focus();
                 return;
             }
 
@@ -155,73 +164,119 @@ document.addEventListener("DOMContentLoaded", function () {
     var regPwInput = document.getElementById("regPassword");
     var regPwConfirmInput = document.getElementById("regPasswordConfirm");
 
+    function evaluatePasswordRules(val) {
+        var s = String(val || "");
+        var length = s.length >= 8;
+        var upper = /[A-Z]/.test(s);
+        var lower = /[a-z]/.test(s);
+        var number = /[0-9]/.test(s);
+        var special = /[!@#$%^&*()_+\-=\[\]{}|;:'",.<>\/?]/.test(s);
+        var metCount = [length, upper, lower, number, special].filter(Boolean).length;
+        return {
+            length: length,
+            upper: upper,
+            lower: lower,
+            number: number,
+            special: special,
+            metCount: metCount,
+            allMet: metCount === 5
+        };
+    }
+
     function updatePasswordIndicators() {
         var val = regPwInput ? regPwInput.value : "";
         var confirmVal = regPwConfirmInput ? regPwConfirmInput.value : "";
-        var bar1 = document.getElementById("pwBar1");
-        var bar2 = document.getElementById("pwBar2");
-        var bar3 = document.getElementById("pwBar3");
-        var strengthLbl = document.getElementById("regPwStrengthLabel");
-        var matchHint = document.getElementById("regPwMatchHint");
+        var rules = evaluatePasswordRules(val);
 
-        var hasLen = val.length >= 8;
-        var hasMix = /[0-9]/.test(val) && /[^A-Za-z0-9]/.test(val);
-        var hasCase = /[A-Z]/.test(val) && /[a-z]/.test(val);
+        var ruleElements = [
+            { id: "pwRuleLength", met: rules.length },
+            { id: "pwRuleUpper", met: rules.upper },
+            { id: "pwRuleLower", met: rules.lower },
+            { id: "pwRuleNumber", met: rules.number },
+            { id: "pwRuleSpecial", met: rules.special }
+        ];
+        ruleElements.forEach(function (item) {
+            var el = document.getElementById(item.id);
+            if (el) el.classList.toggle("is-met", item.met);
+        });
 
-        var score = 0;
-        if (val.length > 0) score = 1;
-        if (hasLen) score = 2;
-        if (hasLen && (hasMix || hasCase)) score = 3;
+        var toneClass = rules.metCount === 5
+            ? "strength-strong"
+            : rules.metCount >= 3
+            ? "strength-medium"
+            : rules.metCount >= 1
+            ? "strength-weak"
+            : "";
 
-        if (bar1) bar1.classList.toggle("active", score >= 1);
-        if (bar2) bar2.classList.toggle("active", score >= 2);
-        if (bar3) bar3.classList.toggle("active", score >= 3);
-        if (strengthLbl) {
-            strengthLbl.textContent = score === 0 ? "Minimum 8 characters"
-                : score === 1 ? "Weak (use 8+ characters)"
-                : score === 2 ? "Good (add symbols/numbers)"
-                : "Strong corporate password";
+        for (var i = 1; i <= 5; i++) {
+            var bar = document.getElementById("pwBar" + i);
+            if (!bar) continue;
+            bar.classList.remove("strength-weak", "strength-medium", "strength-strong");
+            if (toneClass && i <= rules.metCount) {
+                bar.classList.add(toneClass);
+            }
         }
+
+        var strengthLbl = document.getElementById("regPwStrengthLabel");
+        if (strengthLbl) {
+            if (rules.allMet) {
+                strengthLbl.textContent = "Strong password (5 of 5 met)";
+                strengthLbl.style.color = "#15803D";
+            } else {
+                strengthLbl.textContent = "Password requirements (" + rules.metCount + " of 5 met)";
+                strengthLbl.style.color = "#64748B";
+            }
+        }
+
+        var matchHint = document.getElementById("regPwMatchHint");
         if (matchHint) {
             if (!confirmVal && !val) {
                 matchHint.textContent = "Enter matching password to continue";
                 matchHint.style.color = "#64748B";
+                matchHint.style.fontWeight = "400";
             } else if (!confirmVal) {
                 matchHint.textContent = "Re-enter password to confirm";
                 matchHint.style.color = "#64748B";
-            } else if (val === confirmVal && hasLen) {
-                matchHint.textContent = "Passwords match and meet security policy";
-                matchHint.style.color = "#15803D";
+                matchHint.style.fontWeight = "400";
             } else if (val === confirmVal) {
-                matchHint.textContent = "Passwords match (minimum 8 characters required)";
-                matchHint.style.color = "#B45309";
+                matchHint.textContent = "Passwords match";
+                matchHint.style.color = "#15803D";
+                matchHint.style.fontWeight = "600";
             } else {
                 matchHint.textContent = "Passwords do not match";
-                matchHint.style.color = "#D32F2F";
+                matchHint.style.color = "#DC2626";
+                matchHint.style.fontWeight = "600";
             }
         }
     }
 
     if (regPwInput) regPwInput.addEventListener("input", updatePasswordIndicators);
     if (regPwConfirmInput) regPwConfirmInput.addEventListener("input", updatePasswordIndicators);
+    updatePasswordIndicators();
 
     // Submit Registration: 2 -> Success
     if (btnSubmitReg) {
         btnSubmitReg.addEventListener("click", async function () {
-            var pass = document.getElementById("regPassword") ? document.getElementById("regPassword").value : "";
-            var passConfirm = document.getElementById("regPasswordConfirm") ? document.getElementById("regPasswordConfirm").value : "";
+            var pass = regPwInput ? regPwInput.value : "";
+            var passConfirm = regPwConfirmInput ? regPwConfirmInput.value : "";
             var agreement = document.getElementById("termsCheckbox");
+            var pwRules = evaluatePasswordRules(pass);
 
-            if (!pass || pass.length < 8) {
-                notify("Please enter a valid corporate password (minimum 8 characters).", "error");
+            if (!pwRules.allMet) {
+                updatePasswordIndicators();
+                notify("Password must meet all 5 complexity requirements.", "error");
+                if (regPwInput) regPwInput.focus();
                 return;
             }
             if (pass !== passConfirm) {
-                notify("Password confirmation does not match. Please verify both fields.", "error");
+                updatePasswordIndicators();
+                notify("Passwords do not match. Please verify both fields.", "error");
+                if (regPwConfirmInput) regPwConfirmInput.focus();
                 return;
             }
             if (agreement && !agreement.checked) {
                 notify("Please accept the Terms of Service and Enterprise Master Services Agreement to proceed.", "error");
+                agreement.focus();
                 return;
             }
 

@@ -51,32 +51,32 @@
             <h2 style="font-size: 1.125rem; margin-bottom: 1rem; color: #212121;">1. Corporate Details</h2>
             <div class="form-grid-2x2">
                 <div>
-                    <label class="form-label" for="regCompanyName">Company Name</label>
-                    <input type="text" id="regCompanyName" class="form-input" placeholder="Registered Corporate Name" autocomplete="organization">
+                    <label class="form-label" for="regCompanyName">Company Name <span class="required-asterisk" aria-hidden="true">*</span></label>
+                    <input type="text" id="regCompanyName" class="form-input" placeholder="Registered Corporate Name" autocomplete="organization" required>
                 </div>
                 <div>
-                    <label class="form-label" for="regRepName">Authorized Representative</label>
-                    <input type="text" id="regRepName" class="form-input" placeholder="Full Name" autocomplete="name">
+                    <label class="form-label" for="regRepName">Authorized Representative <span class="required-asterisk" aria-hidden="true">*</span></label>
+                    <input type="text" id="regRepName" class="form-input" placeholder="Full Name" autocomplete="name" required>
                 </div>
                 <div>
-                    <label class="form-label" for="regEmail">Corporate Email Address</label>
-                    <input type="email" id="regEmail" class="form-input" placeholder="name@company.com" autocomplete="email">
+                    <label class="form-label" for="regEmail">Corporate Email Address <span class="required-asterisk" aria-hidden="true">*</span></label>
+                    <input type="email" id="regEmail" class="form-input" placeholder="name@company.com" autocomplete="email" required>
                 </div>
                 <div>
-                    <label class="form-label" for="regContact">Contact Number</label>
-                    <input type="tel" id="regContact" class="form-input" placeholder="+63 900 000 0000" autocomplete="tel">
+                    <label class="form-label" for="regContact">Contact Number <span class="required-asterisk" aria-hidden="true">*</span></label>
+                    <input type="tel" id="regContact" class="form-input" placeholder="+63 900 000 0000" autocomplete="tel" required>
                 </div>
             </div>
 
             <!-- Section 2 -->
             <h2 style="font-size: 1.125rem; margin-bottom: 1rem; color: #212121;">2. KYC Document Uploads</h2>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+            <div class="kyc-upload-grid">
                 <div class="drag-drop-box" id="kycDropSec" data-doc-type="SEC / DTI Certificate">
                     <input type="file" id="kycFileSec" accept=".pdf,application/pdf,image/jpeg,image/png" hidden>
                     <div style="color: #64748B; margin-bottom: 0.5rem; display: flex; justify-content: center;">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                     </div>
-                    <div style="font-size: 0.875rem; font-weight: 600; color: #424242; margin-bottom: 0.25rem;">SEC Registration / DTI Certificate</div>
+                    <div style="font-size: 0.875rem; font-weight: 600; color: #424242; margin-bottom: 0.25rem;">SEC Registration / DTI Certificate <span class="required-asterisk" aria-hidden="true">*</span></div>
                     <div id="kycStatusSec" style="font-size: 0.75rem; color: #64748B;">Drag &amp; drop PDF, JPG, or PNG (max 5 MB), or click to browse</div>
                 </div>
                 <div class="drag-drop-box" id="kycDropBir" data-doc-type="BIR Form 2303">
@@ -84,7 +84,7 @@
                     <div style="color: #64748B; margin-bottom: 0.5rem; display: flex; justify-content: center;">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                     </div>
-                    <div style="font-size: 0.875rem; font-weight: 600; color: #424242; margin-bottom: 0.25rem;">BIR Form 2303</div>
+                    <div style="font-size: 0.875rem; font-weight: 600; color: #424242; margin-bottom: 0.25rem;">BIR Form 2303 <span class="required-asterisk" aria-hidden="true">*</span></div>
                     <div id="kycStatusBir" style="font-size: 0.75rem; color: #64748B;">Drag &amp; drop PDF, JPG, or PNG (max 5 MB), or click to browse</div>
                 </div>
             </div>
@@ -100,8 +100,8 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #EEEEEE;">
-                <button type="button" id="btnCancel" class="btn btn-secondary">Cancel</button>
-                <button type="button" id="btnNextStep" class="btn btn-primary">NEXT STEP &rarr;</button>
+                <button type="button" id="btnCancel" class="btn btn-danger-outline btn-reg-cancel">Cancel</button>
+                <button type="button" id="btnNextStep" class="btn btn-reg-primary">NEXT STEP &rarr;</button>
             </div>
         </div>
 
@@ -118,21 +118,57 @@
             <h2 style="font-size: 1.125rem; margin-bottom: 1rem; color: #212121;">3. Account Security</h2>
             <div class="form-grid-2x2" style="margin-bottom: 0.5rem;">
                 <div>
-                    <label class="form-label" for="regPassword">Create Password</label>
-                    <input type="password" id="regPassword" class="form-input" placeholder="Minimum 8 characters" autocomplete="new-password">
-                    <div class="pw-strength">
+                    <label class="form-label" for="regPassword">Create Password <span class="required-asterisk" aria-hidden="true">*</span></label>
+                    <input type="password" id="regPassword" class="form-input" placeholder="Enter strong corporate password" autocomplete="new-password" required>
+                    <div class="pw-strength" aria-hidden="true">
                         <div class="pw-bar" id="pwBar1"></div>
                         <div class="pw-bar" id="pwBar2"></div>
                         <div class="pw-bar" id="pwBar3"></div>
+                        <div class="pw-bar" id="pwBar4"></div>
+                        <div class="pw-bar" id="pwBar5"></div>
                     </div>
-                    <div style="font-size: 0.75rem; color: #64748B; display: flex; justify-content: space-between;">
-                        <span id="regPwStrengthLabel">Minimum 8 characters</span>
-                        <span>Numbers &amp; symbols</span>
-                    </div>
+                    <div id="regPwStrengthLabel" class="pw-strength-status">Password requirements (0 of 5 met)</div>
+                    <ul id="pwRulesList" class="pw-rules-list" aria-live="polite">
+                        <li id="pwRuleLength" class="pw-rule-item">
+                            <span class="pw-rule-icon" aria-hidden="true">
+                                <svg class="icon-unmet" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>
+                                <svg class="icon-met" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </span>
+                            <span>At least 8 characters</span>
+                        </li>
+                        <li id="pwRuleUpper" class="pw-rule-item">
+                            <span class="pw-rule-icon" aria-hidden="true">
+                                <svg class="icon-unmet" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>
+                                <svg class="icon-met" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </span>
+                            <span>At least 1 uppercase letter (A&ndash;Z)</span>
+                        </li>
+                        <li id="pwRuleLower" class="pw-rule-item">
+                            <span class="pw-rule-icon" aria-hidden="true">
+                                <svg class="icon-unmet" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>
+                                <svg class="icon-met" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </span>
+                            <span>At least 1 lowercase letter (a&ndash;z)</span>
+                        </li>
+                        <li id="pwRuleNumber" class="pw-rule-item">
+                            <span class="pw-rule-icon" aria-hidden="true">
+                                <svg class="icon-unmet" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>
+                                <svg class="icon-met" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </span>
+                            <span>At least 1 number (0&ndash;9)</span>
+                        </li>
+                        <li id="pwRuleSpecial" class="pw-rule-item">
+                            <span class="pw-rule-icon" aria-hidden="true">
+                                <svg class="icon-unmet" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle></svg>
+                                <svg class="icon-met" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </span>
+                            <span>At least 1 special character (!@#$%^&amp;*()_+-=[]{}|;:'&quot;,.&lt;&gt;/?)</span>
+                        </li>
+                    </ul>
                 </div>
                 <div>
-                    <label class="form-label" for="regPasswordConfirm">Confirm Password</label>
-                    <input type="password" id="regPasswordConfirm" class="form-input" placeholder="Re-enter password" autocomplete="new-password">
+                    <label class="form-label" for="regPasswordConfirm">Confirm Password <span class="required-asterisk" aria-hidden="true">*</span></label>
+                    <input type="password" id="regPasswordConfirm" class="form-input" placeholder="Re-enter password" autocomplete="new-password" required>
                     <div id="regPwMatchHint" style="font-size: 0.75rem; color: #64748B; margin-top: 0.5rem;">
                         Enter matching password to continue
                     </div>
@@ -153,8 +189,8 @@
                     All data is processed in accordance with the Data Privacy Act of 2012...
                 </div>
                 <label style="display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer;">
-                    <input type="checkbox" id="termsCheckbox" style="margin-top: 0.2rem;">
-                    <span style="font-size: 0.875rem; color: #424242;">I have read and agree to the <strong>Terms of Service</strong> and <strong>Enterprise Master Services Agreement</strong>. I certify that I am an authorized representative of the company.</span>
+                    <input type="checkbox" id="termsCheckbox" style="margin-top: 0.2rem;" required>
+                    <span style="font-size: 0.875rem; color: #424242;">I have read and agree to the <strong>Terms of Service</strong> and <strong>Enterprise Master Services Agreement</strong>. I certify that I am an authorized representative of the company. <span class="required-asterisk" aria-hidden="true">*</span></span>
                 </label>
             </div>
 
@@ -170,7 +206,7 @@
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #EEEEEE;">
                 <button type="button" id="btnPrevStep" class="btn btn-secondary">&larr; Back</button>
-                <button type="button" id="btnSubmitReg" class="btn btn-primary">SUBMIT REGISTRATION &rarr;</button>
+                <button type="button" id="btnSubmitReg" class="btn btn-reg-primary">SUBMIT REGISTRATION &rarr;</button>
             </div>
         </div>
 

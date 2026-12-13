@@ -30,6 +30,21 @@ document.addEventListener("DOMContentLoaded", async function () {
     var availabilityTimer = null;
     var availabilitySeq = 0;
 
+    var routeState = {
+        pickupLat: null,
+        pickupLng: null,
+        destinationLat: null,
+        destinationLng: null,
+        estimatedDistanceKm: null,
+        estimatedDurationText: null
+    };
+    var reservationRouteMap = null;
+    var pickupRouteMarker = null;
+    var destRouteMarker = null;
+    var reservationRoutePolylines = [];
+    var routeWidgetsReady = false;
+    var routeWidgetsInitializing = false;
+
     function buildCutoffCancelControl(booking, onCancelledCb) {
         var elig = window.RoverDB.evaluateCancellationEligibility(booking);
         if (!elig.showButton) return null;
@@ -820,7 +835,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
     }
 
-    // Multi-Vehicle Builder Modal Controls
+    // Redesigned New Reservation Request Modal, Custom Calendar & Cascading Fleet Builder
     var modal = document.getElementById("reservationModal");
     var openBtn = document.getElementById("openReservationModalBtn");
     var closeBtn = document.getElementById("closeReservationModalBtn");
@@ -832,16 +847,289 @@ document.addEventListener("DOMContentLoaded", async function () {
     var linesContainer = document.getElementById("bookingVehicleLinesContainer");
     var addLineBtn = document.getElementById("btnAddBookingVehicleLine");
     var totalUnitsLabel = document.getElementById("bookingTotalUnitsLabel");
+    var totalCapacityLabel = document.getElementById("bookingTotalCapacityLabel");
     var estRateLabel = document.getElementById("bookingEstRateLabel");
-    var estimatedPaxInputEl = document.getElementById("estimatedPaxInput");
-    var pickupDateInputEl = document.getElementById("pickupDateTimeInput");
-    var returnDateInputEl = document.getElementById("returnDateTimeInput");
     var scheduleAvailabilityStripEl = document.getElementById("scheduleAvailabilityStrip");
     var vehicleBuilderBoxEl = document.querySelector("#reservationForm .vehicle-builder-box");
 
+    var pickupDateTriggerEl = document.getElementById("pickupDateTrigger");
+    var pickupDateDisplayEl = document.getElementById("pickupDateDisplay");
+    var pickupDateValueEl = document.getElementById("pickupDateValue");
+    var pickupCalendarPopoverEl = document.getElementById("pickupCalendarPopover");
+    var pickupHourSelectEl = document.getElementById("pickupHourSelect");
+    var pickupMinuteSelectEl = document.getElementById("pickupMinuteSelect");
+    var pickupPeriodSelectEl = document.getElementById("pickupPeriodSelect");
+
+    var returnDateTriggerEl = document.getElementById("returnDateTrigger");
+    var returnDateDisplayEl = document.getElementById("returnDateDisplay");
+    var returnDateValueEl = document.getElementById("returnDateValue");
+    var returnCalendarPopoverEl = document.getElementById("returnCalendarPopover");
+    var returnHourSelectEl = document.getElementById("returnHourSelect");
+    var returnMinuteSelectEl = document.getElementById("returnMinuteSelect");
+    var returnPeriodSelectEl = document.getElementById("returnPeriodSelect");
+
+    var calendarViewState = {
+        pickup: { open: false, year: 2026, month: 0 },
+        return: { open: false, year: 2026, month: 0 }
+    };
+
+    function pad2(n) {
+        return (n < 10 ? "0" : "") + n;
+    }
+
+    function getTomorrowLocalStart() {
+        var now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+    }
+
+    function formatYmd(dateObj) {
+        return dateObj.getFullYear() + "-" + pad2(dateObj.getMonth() + 1) + "-" + pad2(dateObj.getDate());
+    }
+
+    function parseYmd(ymd) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || "").trim());
+        if (!m) return null;
+        var y = parseInt(m[1], 10);
+        var mo = parseInt(m[2], 10) - 1;
+        var d = parseInt(m[3], 10);
+        var dt = new Date(y, mo, d, 0, 0, 0, 0);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return null;
+        return dt;
+    }
+
+    function formatHumanDate(ymd) {
+        var dt = parseYmd(ymd);
+        if (!dt) return "Select date";
+        return dt.toLocaleDateString("en-PH", {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            year: "numeric"
+        });
+    }
+
+    function getMinSelectableDate(which) {
+        var tomorrow = getTomorrowLocalStart();
+        if (which === "return") {
+            var pDate = parseYmd(pickupDateValueEl ? pickupDateValueEl.value : "");
+            if (pDate && pDate.getTime() > tomorrow.getTime()) {
+                return pDate;
+            }
+        }
+        return tomorrow;
+    }
+
+    function setPickerYmd(which, ymd) {
+        var valEl = which === "pickup" ? pickupDateValueEl : returnDateValueEl;
+        var dispEl = which === "pickup" ? pickupDateDisplayEl : returnDateDisplayEl;
+        var dt = parseYmd(ymd);
+        if (valEl) valEl.value = dt ? formatYmd(dt) : "";
+        if (dispEl) dispEl.textContent = dt ? formatHumanDate(ymd) : (which === "pickup" ? "Select pickup date" : "Select return date");
+        if (dt) {
+            calendarViewState[which].year = dt.getFullYear();
+            calendarViewState[which].month = dt.getMonth();
+        }
+    }
+
+    function setScheduleFromDate(which, dtObj) {
+        var hSel = which === "pickup" ? pickupHourSelectEl : returnHourSelectEl;
+        var mSel = which === "pickup" ? pickupMinuteSelectEl : returnMinuteSelectEl;
+        var pSel = which === "pickup" ? pickupPeriodSelectEl : returnPeriodSelectEl;
+        if (!dtObj || Number.isNaN(dtObj.getTime())) return;
+
+        setPickerYmd(which, formatYmd(dtObj));
+
+        var rawH = dtObj.getHours();
+        var period = rawH >= 12 ? "PM" : "AM";
+        var h12 = rawH % 12;
+        if (h12 === 0) h12 = 12;
+        var snappedMin = Math.floor(dtObj.getMinutes() / 10) * 10;
+
+        if (hSel) hSel.value = pad2(h12);
+        if (mSel) mSel.value = pad2(snappedMin);
+        if (pSel) pSel.value = period;
+    }
+
+    function composeScheduleDateTime(which) {
+        var valEl = which === "pickup" ? pickupDateValueEl : returnDateValueEl;
+        var hSel = which === "pickup" ? pickupHourSelectEl : returnHourSelectEl;
+        var mSel = which === "pickup" ? pickupMinuteSelectEl : returnMinuteSelectEl;
+        var pSel = which === "pickup" ? pickupPeriodSelectEl : returnPeriodSelectEl;
+
+        var dateOnly = parseYmd(valEl ? valEl.value : "");
+        if (!dateOnly) return null;
+
+        var h12 = parseInt(hSel ? hSel.value : "8", 10);
+        var min = parseInt(mSel ? mSel.value : "0", 10);
+        var period = pSel ? pSel.value : "AM";
+
+        if (!Number.isFinite(h12) || h12 < 1 || h12 > 12) return null;
+        if (!Number.isFinite(min) || min % 10 !== 0 || min < 0 || min > 50) return null;
+
+        var h24 = h12 % 12;
+        if (period === "PM") h24 += 12;
+
+        return new Date(dateOnly.getFullYear(), dateOnly.getMonth(), dateOnly.getDate(), h24, min, 0, 0);
+    }
+
+    function closeAllCalendars() {
+        calendarViewState.pickup.open = false;
+        calendarViewState.return.open = false;
+        if (pickupCalendarPopoverEl) pickupCalendarPopoverEl.style.display = "none";
+        if (returnCalendarPopoverEl) returnCalendarPopoverEl.style.display = "none";
+        if (pickupDateTriggerEl) pickupDateTriggerEl.setAttribute("aria-expanded", "false");
+        if (returnDateTriggerEl) returnDateTriggerEl.setAttribute("aria-expanded", "false");
+    }
+
+    function renderCalendarPopover(which) {
+        var pop = which === "pickup" ? pickupCalendarPopoverEl : returnCalendarPopoverEl;
+        if (!pop) return;
+        clearElement(pop);
+
+        var st = calendarViewState[which];
+        var minDate = getMinSelectableDate(which);
+        if (st.year < minDate.getFullYear() || (st.year === minDate.getFullYear() && st.month < minDate.getMonth())) {
+            st.year = minDate.getFullYear();
+            st.month = minDate.getMonth();
+        }
+
+        var selectedYmd = (which === "pickup" ? pickupDateValueEl : returnDateValueEl)?.value || "";
+
+        var header = document.createElement("div");
+        header.className = "rover-cal-header";
+
+        var prevBtn = document.createElement("button");
+        prevBtn.type = "button";
+        prevBtn.className = "rover-cal-nav-btn";
+        prevBtn.setAttribute("aria-label", "Previous month");
+        prevBtn.textContent = "\u2039";
+        var canGoPrev = st.year > minDate.getFullYear() || (st.year === minDate.getFullYear() && st.month > minDate.getMonth());
+        prevBtn.disabled = !canGoPrev;
+        prevBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (!canGoPrev) return;
+            st.month -= 1;
+            if (st.month < 0) { st.month = 11; st.year -= 1; }
+            renderCalendarPopover(which);
+        });
+
+        var monthTitle = document.createElement("div");
+        monthTitle.className = "rover-cal-month-label";
+        var headerDt = new Date(st.year, st.month, 1);
+        monthTitle.textContent = headerDt.toLocaleDateString("en-PH", { month: "long", year: "numeric" });
+
+        var nextBtn = document.createElement("button");
+        nextBtn.type = "button";
+        nextBtn.className = "rover-cal-nav-btn";
+        nextBtn.setAttribute("aria-label", "Next month");
+        nextBtn.textContent = "\u203A";
+        nextBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            st.month += 1;
+            if (st.month > 11) { st.month = 0; st.year += 1; }
+            renderCalendarPopover(which);
+        });
+
+        header.appendChild(prevBtn);
+        header.appendChild(monthTitle);
+        header.appendChild(nextBtn);
+        pop.appendChild(header);
+
+        var weekdays = document.createElement("div");
+        weekdays.className = "rover-cal-weekdays";
+        ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].forEach(function (wd) {
+            var sp = document.createElement("span");
+            sp.textContent = wd;
+            weekdays.appendChild(sp);
+        });
+        pop.appendChild(weekdays);
+
+        var grid = document.createElement("div");
+        grid.className = "rover-cal-grid";
+
+        var firstDayOfWeek = new Date(st.year, st.month, 1).getDay();
+        for (var blank = 0; blank < firstDayOfWeek; blank++) {
+            var emptyCell = document.createElement("div");
+            emptyCell.className = "rover-cal-empty";
+            grid.appendChild(emptyCell);
+        }
+
+        var daysInMonth = new Date(st.year, st.month + 1, 0).getDate();
+        for (var d = 1; d <= daysInMonth; d++) {
+            (function (dayNum) {
+                var cellDt = new Date(st.year, st.month, dayNum, 0, 0, 0, 0);
+                var ymd = formatYmd(cellDt);
+                var isDisabled = cellDt.getTime() < minDate.getTime();
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "rover-cal-day" + (isDisabled ? " is-disabled" : "") + (!isDisabled && ymd === selectedYmd ? " is-selected" : "");
+                btn.textContent = String(dayNum);
+                btn.setAttribute("data-date", ymd);
+                if (isDisabled) {
+                    btn.disabled = true;
+                    btn.title = "Unavailable date";
+                } else {
+                    btn.addEventListener("click", function (e) {
+                        e.stopPropagation();
+                        setPickerYmd(which, ymd);
+                        if (which === "pickup") {
+                            var curRet = parseYmd(returnDateValueEl ? returnDateValueEl.value : "");
+                            if (!curRet || curRet.getTime() < cellDt.getTime()) {
+                                setPickerYmd("return", ymd);
+                            }
+                        }
+                        closeAllCalendars();
+                        updateBuilderSummary();
+                        scheduleAvailabilityEvaluation();
+                    });
+                }
+                grid.appendChild(btn);
+            })(d);
+        }
+
+        pop.appendChild(grid);
+    }
+
+    function toggleCalendarPopover(which) {
+        var wasOpen = calendarViewState[which].open;
+        closeAllCalendars();
+        if (wasOpen) return;
+        calendarViewState[which].open = true;
+        renderCalendarPopover(which);
+        var pop = which === "pickup" ? pickupCalendarPopoverEl : returnCalendarPopoverEl;
+        var trig = which === "pickup" ? pickupDateTriggerEl : returnDateTriggerEl;
+        if (pop) pop.style.display = "block";
+        if (trig) trig.setAttribute("aria-expanded", "true");
+    }
+
+    if (pickupDateTriggerEl) {
+        pickupDateTriggerEl.addEventListener("click", function (e) {
+            e.stopPropagation();
+            toggleCalendarPopover("pickup");
+        });
+    }
+    if (returnDateTriggerEl) {
+        returnDateTriggerEl.addEventListener("click", function (e) {
+            e.stopPropagation();
+            toggleCalendarPopover("return");
+        });
+    }
+    document.addEventListener("click", function (e) {
+        if (!e.target || !e.target.closest) {
+            closeAllCalendars();
+            return;
+        }
+        if (!e.target.closest(".schedule-composite-group")) {
+            closeAllCalendars();
+        }
+    });
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeAllCalendars();
+    });
+
     function getRawTotalRequestedUnits() {
         if (!linesContainer) return 1;
-        var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-row"));
+        var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-card"));
         return rows.reduce(function (sum, row) {
             var qtyEl = row.querySelector(".booking-line-qty");
             var val = parseInt(qtyEl ? qtyEl.value : "1", 10);
@@ -859,14 +1147,19 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
 
         if (linesContainer) {
-            var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-row"));
+            var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-card"));
             rows.forEach(function (row) {
-                var sel = row.querySelector(".booking-line-model");
+                var baseSel = row.querySelector(".booking-line-base-model");
+                var varSel = row.querySelector(".booking-line-variant");
                 var qty = row.querySelector(".booking-line-qty");
                 var rm = row.querySelector(".btn-remove-booking-line");
-                if (sel) {
-                    sel.disabled = isFull;
-                    sel.classList.toggle("schedule-full-disabled", isFull);
+                if (baseSel) {
+                    baseSel.disabled = isFull;
+                    baseSel.classList.toggle("schedule-full-disabled", isFull);
+                }
+                if (varSel) {
+                    varSel.disabled = isFull;
+                    varSel.classList.toggle("schedule-full-disabled", isFull);
                 }
                 if (qty) {
                     qty.disabled = isFull;
@@ -930,16 +1223,15 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     async function runScheduleAvailabilityCheck() {
-        if (!pickupDateInputEl || !returnDateInputEl) return null;
-        var startVal = pickupDateInputEl.value;
-        var endVal = returnDateInputEl.value;
-        if (!startVal || !endVal) {
+        var startDt = composeScheduleDateTime("pickup");
+        var endDt = composeScheduleDateTime("return");
+        if (!startDt || !endDt || endDt.getTime() <= startDt.getTime()) {
             applyScheduleAvailabilityUi(null);
             return null;
         }
-        var startDt = new Date(startVal);
-        var endDt = new Date(endVal);
-        if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime()) || endDt.getTime() <= startDt.getTime()) {
+
+        var tomorrowStart = getTomorrowLocalStart();
+        if (startDt.getTime() < tomorrowStart.getTime()) {
             applyScheduleAvailabilityUi(null);
             return null;
         }
@@ -978,7 +1270,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     function syncRemoveButtonsState() {
         if (!linesContainer) return;
         var isFull = Boolean(currentScheduleAvailability && (currentScheduleAvailability.is_full || Number(currentScheduleAvailability.remaining_capacity) <= 0));
-        var rows = linesContainer.querySelectorAll(".vehicle-line-row");
+        var rows = linesContainer.querySelectorAll(".vehicle-line-card");
         rows.forEach(function (row) {
             var rmBtn = row.querySelector(".btn-remove-booking-line");
             if (rmBtn) {
@@ -988,14 +1280,38 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
 
     function readVehicleLinesFromBuilder() {
-        if (!linesContainer) return [{ model: "Toyota HiAce Commuter", quantity: 1 }];
-        var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-row"));
+        var cat = window.RoverVehicleCatalog;
+        if (!linesContainer) {
+            var defVar = cat ? cat.getVariants("Toyota HiAce")[0] : null;
+            return [{
+                baseModel: "Toyota HiAce",
+                canonicalModel: "Toyota HiAce Commuter",
+                model: "Toyota HiAce Commuter",
+                variantLabel: defVar ? defVar.label : "Commuter (Standard \u2014 15 Seats)",
+                variantFullLabel: defVar ? defVar.fullLabel : "Toyota HiAce \u2014 Commuter (Standard \u2014 15 Seats)",
+                capacity: defVar ? defVar.capacity : 15,
+                dailyRatePhp: defVar ? defVar.dailyRatePhp : 5500,
+                quantity: 1
+            }];
+        }
+        var rows = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-card"));
         return rows.map(function (row) {
-            var sel = row.querySelector(".booking-line-model");
+            var baseSel = row.querySelector(".booking-line-base-model");
+            var varSel = row.querySelector(".booking-line-variant");
             var qtyEl = row.querySelector(".booking-line-qty");
+            var baseVal = baseSel ? baseSel.value : "Toyota HiAce";
+            var varIdOrLbl = varSel ? varSel.value : "";
+            var variant = cat ? cat.findVariant(baseVal, varIdOrLbl) : null;
+            var qty = Math.max(1, Math.min(10, parseInt(qtyEl ? qtyEl.value : "1", 10) || 1));
             return {
-                model: sel ? sel.value : "Toyota HiAce Commuter",
-                quantity: Math.max(1, Math.min(10, parseInt(qtyEl ? qtyEl.value : "1", 10) || 1))
+                baseModel: baseVal,
+                canonicalModel: variant ? variant.canonicalModel : window.RoverDB.resolveCanonicalModel(baseVal),
+                model: variant ? variant.canonicalModel : window.RoverDB.resolveCanonicalModel(baseVal),
+                variantLabel: variant ? variant.label : varIdOrLbl,
+                variantFullLabel: variant ? variant.fullLabel : baseVal,
+                capacity: variant ? variant.capacity : 14,
+                dailyRatePhp: variant ? variant.dailyRatePhp : 5500,
+                quantity: qty
             };
         });
     }
@@ -1006,53 +1322,103 @@ document.addEventListener("DOMContentLoaded", async function () {
         var totalCap = 0;
         var dailyRateSum = 0;
 
+        if (linesContainer) {
+            var cards = Array.prototype.slice.call(linesContainer.querySelectorAll(".vehicle-line-card"));
+            cards.forEach(function (card, idx) {
+                var ln = lines[idx];
+                var badge = card.querySelector(".vehicle-line-meta-badge");
+                if (badge && ln) {
+                    var lineCap = ln.capacity * ln.quantity;
+                    badge.textContent = lineCap + (lineCap === 1 ? " Seat" : " Seats") + " (" + ln.capacity + "/unit) \u2022 Est. Rate: " + fmt.formatCurrencyPhp(ln.dailyRatePhp) + " / day";
+                }
+            });
+        }
+
         lines.forEach(function (line) {
-            var meta = window.RoverDB.inferVehicleMeta(line.model);
             totalUnits += line.quantity;
-            totalCap += meta.capacity * line.quantity;
-            dailyRateSum += meta.dailyRatePhp * line.quantity;
+            totalCap += line.capacity * line.quantity;
+            dailyRateSum += line.dailyRatePhp * line.quantity;
         });
 
+        var pDt = composeScheduleDateTime("pickup");
+        var rDt = composeScheduleDateTime("return");
         var days = window.RoverDB.computeBillableDays(
-            pickupDateInputEl ? pickupDateInputEl.value : null,
-            returnDateInputEl ? returnDateInputEl.value : null
+            pDt ? pDt.toISOString() : null,
+            rDt ? rDt.toISOString() : null
         );
         var estTotal = Math.round(dailyRateSum * days * 100) / 100;
 
         if (totalUnitsLabel) {
-            totalUnitsLabel.textContent = "Total Requested: " + totalUnits + " " + (totalUnits === 1 ? "Unit" : "Units");
+            totalUnitsLabel.textContent = totalUnits + " " + (totalUnits === 1 ? "Unit" : "Units");
+        }
+        if (totalCapacityLabel) {
+            totalCapacityLabel.textContent = totalCap + (totalCap === 1 ? " Seat" : " Seats");
         }
         if (estRateLabel) {
-            estRateLabel.textContent = "Est. Base Rate: " + fmt.formatCurrencyPhp(estTotal) + " (" + days + " day charter)";
-        }
-        if (estimatedPaxInputEl) {
-            estimatedPaxInputEl.max = totalCap;
-            if (!estimatedPaxInputEl.value || parseInt(estimatedPaxInputEl.value, 10) > totalCap) {
-                estimatedPaxInputEl.value = totalCap;
-            }
+            estRateLabel.textContent = fmt.formatCurrencyPhp(estTotal) + " (" + days + (days === 1 ? " day)" : " days)");
         }
         return { lines: lines, totalUnits: totalUnits, totalCap: totalCap, estTotal: estTotal };
     }
 
-    function appendVehicleLineRow(modelValue, qtyValue) {
-        if (!linesContainer) return;
-        var row = document.createElement("div");
-        row.className = "vehicle-line-row";
-
-        var sel = document.createElement("select");
-        sel.className = "booking-line-model modal-input";
-        (window.RoverDB.APPROVED_VEHICLE_MODELS || []).forEach(function (modelName) {
-            var meta = window.RoverDB.inferVehicleMeta(modelName);
+    function populateVariantSelectOptions(varSel, baseModel, selectedVariantVal) {
+        if (!varSel) return;
+        clearElement(varSel);
+        var cat = window.RoverVehicleCatalog;
+        var variants = cat ? cat.getVariants(baseModel) : [];
+        variants.forEach(function (v) {
             var opt = document.createElement("option");
-            opt.value = modelName;
-            opt.textContent = modelName + " (" + meta.capacity + " Seats \u2022 " + fmt.formatCurrencyPhp(meta.dailyRatePhp) + "/day)";
-            sel.appendChild(opt);
+            opt.value = v.label;
+            opt.textContent = v.label;
+            varSel.appendChild(opt);
         });
-        if (modelValue) {
-            var canonical = window.RoverDB.resolveCanonicalModel(modelValue);
-            if (canonical) sel.value = canonical;
+        if (selectedVariantVal && cat) {
+            var match = cat.findVariant(baseModel, selectedVariantVal);
+            if (match) varSel.value = match.label;
         }
+    }
 
+    function appendVehicleLineRow(baseModelVal, variantLabelVal, qtyValue) {
+        if (!linesContainer) return;
+        var cat = window.RoverVehicleCatalog;
+        var card = document.createElement("div");
+        card.className = "vehicle-line-card";
+
+        var controls = document.createElement("div");
+        controls.className = "vehicle-line-controls";
+
+        var baseField = document.createElement("div");
+        baseField.className = "vehicle-line-field";
+        var baseLbl = document.createElement("label");
+        baseLbl.className = "modal-label";
+        baseLbl.textContent = "Base Model *";
+        var baseSel = document.createElement("select");
+        baseSel.className = "booking-line-base-model modal-input";
+        (cat ? cat.getBaseModels() : ["Toyota HiAce", "Nissan NV350 Urvan", "Hyundai Grand Starex / Staria", "Mitsubishi L300", "Isuzu Traviz"]).forEach(function (bm) {
+            var opt = document.createElement("option");
+            opt.value = bm;
+            opt.textContent = bm;
+            baseSel.appendChild(opt);
+        });
+        if (baseModelVal) baseSel.value = baseModelVal;
+        baseField.appendChild(baseLbl);
+        baseField.appendChild(baseSel);
+
+        var varField = document.createElement("div");
+        varField.className = "vehicle-line-field";
+        var varLbl = document.createElement("label");
+        varLbl.className = "modal-label";
+        varLbl.textContent = "Specific Variant *";
+        var varSel = document.createElement("select");
+        varSel.className = "booking-line-variant modal-input";
+        populateVariantSelectOptions(varSel, baseSel.value, variantLabelVal);
+        varField.appendChild(varLbl);
+        varField.appendChild(varSel);
+
+        var qtyField = document.createElement("div");
+        qtyField.className = "vehicle-line-field";
+        var qtyLbl = document.createElement("label");
+        qtyLbl.className = "modal-label";
+        qtyLbl.textContent = "Qty *";
         var qty = document.createElement("input");
         qty.type = "number";
         qty.className = "booking-line-qty modal-input";
@@ -1062,29 +1428,42 @@ document.addEventListener("DOMContentLoaded", async function () {
             : "10";
         qty.value = String(Math.max(1, Math.min(10, parseInt(qtyValue || 1, 10) || 1)));
         qty.setAttribute("aria-label", "Unit quantity");
+        qtyField.appendChild(qtyLbl);
+        qtyField.appendChild(qty);
 
         var rmBtn = document.createElement("button");
         rmBtn.type = "button";
         rmBtn.className = "btn btn-danger-outline btn-sm btn-remove-booking-line";
         rmBtn.textContent = "Remove";
 
-        sel.addEventListener("change", updateBuilderSummary);
+        var metaBadge = document.createElement("div");
+        metaBadge.className = "vehicle-line-meta-badge";
+
+        baseSel.addEventListener("change", function () {
+            populateVariantSelectOptions(varSel, baseSel.value, null);
+            updateBuilderSummary();
+        });
+        varSel.addEventListener("change", updateBuilderSummary);
         qty.addEventListener("input", function () {
             updateBuilderSummary();
             validateRequestedCapacity();
         });
         rmBtn.addEventListener("click", function () {
-            if (linesContainer.querySelectorAll(".vehicle-line-row").length <= 1) return;
-            row.remove();
+            if (linesContainer.querySelectorAll(".vehicle-line-card").length <= 1) return;
+            card.remove();
             syncRemoveButtonsState();
             updateBuilderSummary();
             validateRequestedCapacity();
         });
 
-        row.appendChild(sel);
-        row.appendChild(qty);
-        row.appendChild(rmBtn);
-        linesContainer.appendChild(row);
+        controls.appendChild(baseField);
+        controls.appendChild(varField);
+        controls.appendChild(qtyField);
+        controls.appendChild(rmBtn);
+        card.appendChild(controls);
+        card.appendChild(metaBadge);
+        linesContainer.appendChild(card);
+
         syncRemoveButtonsState();
         updateBuilderSummary();
         if (currentScheduleAvailability) {
@@ -1094,42 +1473,293 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     if (addLineBtn) {
         addLineBtn.addEventListener("click", function () {
-            appendVehicleLineRow("Nissan NV350 Urvan", 1);
+            appendVehicleLineRow("Nissan NV350 Urvan", null, 1);
         });
     }
-    if (pickupDateInputEl) {
-        pickupDateInputEl.addEventListener("change", function () {
+
+    [pickupHourSelectEl, pickupMinuteSelectEl, pickupPeriodSelectEl, returnHourSelectEl, returnMinuteSelectEl, returnPeriodSelectEl].forEach(function (sel) {
+        if (!sel) return;
+        sel.addEventListener("change", function () {
             updateBuilderSummary();
             scheduleAvailabilityEvaluation();
         });
-        pickupDateInputEl.addEventListener("input", scheduleAvailabilityEvaluation);
+    });
+
+    var pickupLocEl = document.getElementById("pickupLocationInput");
+    var destLocEl = document.getElementById("destinationInput");
+    var pickupAutocompleteHostEl = document.getElementById("pickupAutocompleteHost");
+    var destAutocompleteHostEl = document.getElementById("destinationAutocompleteHost");
+    var pickupSelectedReadoutEl = document.getElementById("pickupSelectedReadout");
+    var destSelectedReadoutEl = document.getElementById("destinationSelectedReadout");
+    var reservationRouteMapEl = document.getElementById("reservationRouteMap");
+    var estDistanceTextEl = document.getElementById("reservationEstDistanceText");
+    var estDurationTextEl = document.getElementById("reservationEstDurationText");
+
+    function updateRouteSummaryBar(distKm, durText) {
+        routeState.estimatedDistanceKm = (distKm !== null && distKm !== undefined && Number.isFinite(Number(distKm)))
+            ? Number(distKm) : null;
+        routeState.estimatedDurationText = durText ? String(durText).trim() : null;
+        if (estDistanceTextEl) {
+            estDistanceTextEl.textContent = routeState.estimatedDistanceKm !== null
+                ? (routeState.estimatedDistanceKm.toFixed(1) + " km")
+                : "-- km";
+        }
+        if (estDurationTextEl) {
+            estDurationTextEl.textContent = routeState.estimatedDurationText || "--";
+        }
     }
-    if (returnDateInputEl) {
-        returnDateInputEl.addEventListener("change", function () {
-            updateBuilderSummary();
-            scheduleAvailabilityEvaluation();
+
+    function syncReadoutText(which, text) {
+        var readoutEl = which === "pickup" ? pickupSelectedReadoutEl : destSelectedReadoutEl;
+        if (!readoutEl) return;
+        var clean = String(text || "").trim();
+        if (routeWidgetsReady && clean) {
+            readoutEl.textContent = "Selected: " + clean;
+            readoutEl.style.display = "block";
+        } else {
+            readoutEl.textContent = "";
+            readoutEl.style.display = "none";
+        }
+    }
+
+    function clearRouteVisuals() {
+        if (pickupRouteMarker && typeof pickupRouteMarker.setMap === "function") {
+            pickupRouteMarker.setMap(null);
+            pickupRouteMarker = null;
+        }
+        if (destRouteMarker && typeof destRouteMarker.setMap === "function") {
+            destRouteMarker.setMap(null);
+            destRouteMarker = null;
+        }
+        if (Array.isArray(reservationRoutePolylines)) {
+            reservationRoutePolylines.forEach(function (poly) {
+                if (poly && typeof poly.setMap === "function") poly.setMap(null);
+            });
+        }
+        reservationRoutePolylines = [];
+    }
+
+    async function placeOrMoveRouteMarker(which, lat, lng) {
+        if (!reservationRouteMap || !window.RoverMaps || !window.RoverMaps.hasValidCoords(lat, lng)) return;
+        var pos = { lat: Number(lat), lng: Number(lng) };
+        var isPickup = which === "pickup";
+        var existing = isPickup ? pickupRouteMarker : destRouteMarker;
+        if (existing) {
+            existing.setPosition(pos);
+            existing.setMap(reservationRouteMap);
+            return;
+        }
+        var markerWrap = await window.RoverMaps.createMarker(reservationRouteMap, {
+            position: pos,
+            title: isPickup ? "Pickup Location (A)" : "Destination (B)",
+            label: isPickup ? "A" : "B",
+            color: isPickup ? "#15803D" : "#B91C1C",
+            draggable: true
         });
-        returnDateInputEl.addEventListener("input", scheduleAvailabilityEvaluation);
+        markerWrap.addDragEndListener(async function (newPos) {
+            if (!newPos) return;
+            if (isPickup) {
+                routeState.pickupLat = newPos.lat;
+                routeState.pickupLng = newPos.lng;
+            } else {
+                routeState.destinationLat = newPos.lat;
+                routeState.destinationLng = newPos.lng;
+            }
+            var resolvedAddr = await window.RoverMaps.reverseGeocode(newPos.lat, newPos.lng);
+            if (resolvedAddr) {
+                if (isPickup && pickupLocEl) pickupLocEl.value = resolvedAddr;
+                if (!isPickup && destLocEl) destLocEl.value = resolvedAddr;
+                syncReadoutText(which, resolvedAddr);
+            }
+            await syncMapMarkersAndRoute(false);
+        });
+        if (isPickup) pickupRouteMarker = markerWrap;
+        else destRouteMarker = markerWrap;
+    }
+
+    async function syncMapMarkersAndRoute(recenterIfSingle) {
+        if (!window.RoverMaps) return;
+        var hasPickup = window.RoverMaps.hasValidCoords(routeState.pickupLat, routeState.pickupLng);
+        var hasDest = window.RoverMaps.hasValidCoords(routeState.destinationLat, routeState.destinationLng);
+
+        if (!reservationRouteMap) {
+            updateRouteSummaryBar(routeState.estimatedDistanceKm, routeState.estimatedDurationText);
+            return;
+        }
+
+        if (hasPickup) {
+            await placeOrMoveRouteMarker("pickup", routeState.pickupLat, routeState.pickupLng);
+        } else if (pickupRouteMarker) {
+            pickupRouteMarker.setMap(null);
+            pickupRouteMarker = null;
+        }
+
+        if (hasDest) {
+            await placeOrMoveRouteMarker("destination", routeState.destinationLat, routeState.destinationLng);
+        } else if (destRouteMarker) {
+            destRouteMarker.setMap(null);
+            destRouteMarker = null;
+        }
+
+        if (hasPickup && hasDest) {
+            try {
+                var routeInfo = await window.RoverMaps.computeAndDrawRoute(
+                    reservationRouteMap,
+                    reservationRoutePolylines,
+                    { lat: routeState.pickupLat, lng: routeState.pickupLng },
+                    { lat: routeState.destinationLat, lng: routeState.destinationLng }
+                );
+                reservationRoutePolylines = routeInfo.polylines || [];
+                updateRouteSummaryBar(routeInfo.distanceKm, routeInfo.durationText);
+            } catch (_routeErr) {
+                updateRouteSummaryBar(routeState.estimatedDistanceKm, routeState.estimatedDurationText);
+            }
+        } else {
+            if (Array.isArray(reservationRoutePolylines)) {
+                reservationRoutePolylines.forEach(function (poly) {
+                    if (poly && typeof poly.setMap === "function") poly.setMap(null);
+                });
+            }
+            reservationRoutePolylines = [];
+            updateRouteSummaryBar(null, null);
+            if (recenterIfSingle) {
+                if (hasPickup) {
+                    reservationRouteMap.setCenter({ lat: routeState.pickupLat, lng: routeState.pickupLng });
+                    reservationRouteMap.setZoom(14);
+                } else if (hasDest) {
+                    reservationRouteMap.setCenter({ lat: routeState.destinationLat, lng: routeState.destinationLng });
+                    reservationRouteMap.setZoom(14);
+                } else {
+                    reservationRouteMap.setCenter(window.RoverMaps.METRO_MANILA_CENTER);
+                    reservationRouteMap.setZoom(11);
+                }
+            }
+        }
+    }
+
+    async function ensureReservationRouteWidgets() {
+        if (!reservationRouteMapEl) return;
+        if (routeWidgetsReady && reservationRouteMap) {
+            if (window.google && window.google.maps && window.google.maps.event) {
+                window.google.maps.event.trigger(reservationRouteMap, "resize");
+            }
+            return;
+        }
+        if (routeWidgetsInitializing) return;
+        routeWidgetsInitializing = true;
+
+        try {
+            if (!window.RoverMaps || !window.RoverMaps.isConfigured()) {
+                if (window.RoverMaps) {
+                    window.RoverMaps.renderFallbackNotice(
+                        reservationRouteMapEl,
+                        "Google Maps API key not configured. Enter Pickup and Destination addresses directly in the fields above."
+                    );
+                }
+                return;
+            }
+
+            reservationRouteMap = await window.RoverMaps.createMap(reservationRouteMapEl, {
+                center: window.RoverMaps.METRO_MANILA_CENTER,
+                zoom: 11
+            });
+
+            if (pickupAutocompleteHostEl && destAutocompleteHostEl) {
+                await Promise.all([
+                    window.RoverMaps.createAutocomplete(
+                        pickupAutocompleteHostEl,
+                        "Search Philippine pickup address...",
+                        function (sel) {
+                            if (pickupLocEl) pickupLocEl.value = sel.address;
+                            routeState.pickupLat = sel.lat;
+                            routeState.pickupLng = sel.lng;
+                            syncReadoutText("pickup", sel.address);
+                            syncMapMarkersAndRoute(true);
+                        }
+                    ),
+                    window.RoverMaps.createAutocomplete(
+                        destAutocompleteHostEl,
+                        "Search Philippine destination address...",
+                        function (sel) {
+                            if (destLocEl) destLocEl.value = sel.address;
+                            routeState.destinationLat = sel.lat;
+                            routeState.destinationLng = sel.lng;
+                            syncReadoutText("destination", sel.address);
+                            syncMapMarkersAndRoute(true);
+                        }
+                    )
+                ]);
+                pickupAutocompleteHostEl.style.display = "block";
+                destAutocompleteHostEl.style.display = "block";
+                if (pickupLocEl) pickupLocEl.style.display = "none";
+                if (destLocEl) destLocEl.style.display = "none";
+                routeWidgetsReady = true;
+                syncReadoutText("pickup", pickupLocEl ? pickupLocEl.value : "");
+                syncReadoutText("destination", destLocEl ? destLocEl.value : "");
+            }
+        } catch (_mapsErr) {
+            routeWidgetsReady = false;
+            reservationRouteMap = null;
+            if (pickupAutocompleteHostEl) pickupAutocompleteHostEl.style.display = "none";
+            if (destAutocompleteHostEl) destAutocompleteHostEl.style.display = "none";
+            if (pickupLocEl) pickupLocEl.style.display = "";
+            if (destLocEl) destLocEl.style.display = "";
+            if (window.RoverMaps) {
+                window.RoverMaps.renderFallbackNotice(
+                    reservationRouteMapEl,
+                    "Interactive map preview is temporarily unavailable. Enter Pickup and Destination addresses directly."
+                );
+            }
+        } finally {
+            routeWidgetsInitializing = false;
+        }
     }
 
     function openModal() {
         currentEditId = null;
         availabilitySeq++;
+        closeAllCalendars();
         if (modalTitle) modalTitle.textContent = "New Reservation Request";
         if (submitBtn) submitBtn.textContent = "Submit Request";
         if (deleteBtn) deleteBtn.style.display = "none";
         if (errorDiv) errorDiv.style.display = "none";
         var form = document.getElementById("reservationForm");
         if (form) form.reset();
+
+        var tomorrow = getTomorrowLocalStart();
+        var defaultStart = new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 8, 0, 0, 0);
+        var defaultEnd = new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 18, 0, 0, 0);
+        setScheduleFromDate("pickup", defaultStart);
+        setScheduleFromDate("return", defaultEnd);
+
         clearElement(linesContainer);
         applyScheduleAvailabilityUi(null);
-        appendVehicleLineRow("Toyota HiAce Commuter", 1);
+        appendVehicleLineRow("Toyota HiAce", null, 1);
+
+        routeState = {
+            pickupLat: null,
+            pickupLng: null,
+            destinationLat: null,
+            destinationLng: null,
+            estimatedDistanceKm: null,
+            estimatedDurationText: null
+        };
+        clearRouteVisuals();
+        updateRouteSummaryBar(null, null);
+        syncReadoutText("pickup", "");
+        syncReadoutText("destination", "");
+
         if (modal) modal.style.display = "flex";
+        runScheduleAvailabilityCheck();
+        ensureReservationRouteWidgets().then(function () {
+            syncMapMarkersAndRoute(true);
+        });
     }
 
     function openModalForEdit(res) {
         currentEditId = res.id;
         availabilitySeq++;
+        closeAllCalendars();
         if (modalTitle) modalTitle.textContent = "Revise Reservation Request: " + res.displayId;
         if (submitBtn) submitBtn.textContent = res.statusCode === "needs_correction" ? "Resubmit Request" : "Save Changes";
         if (deleteBtn) {
@@ -1147,12 +1777,35 @@ document.addEventListener("DOMContentLoaded", async function () {
         var notes = document.getElementById("tripNotesInput");
         var disclaimer = document.getElementById("disclaimerCheckbox");
 
-        if (pickupDateInputEl) pickupDateInputEl.value = toLocalDatetimeInput(res.start_datetime);
-        if (returnDateInputEl) returnDateInputEl.value = toLocalDatetimeInput(res.end_datetime);
+        var startDt = res.start_datetime ? new Date(res.start_datetime) : getTomorrowLocalStart();
+        var endDt = res.end_datetime ? new Date(res.end_datetime) : getTomorrowLocalStart();
+        var tomorrow = getTomorrowLocalStart();
+        if (Number.isNaN(startDt.getTime()) || startDt.getTime() < tomorrow.getTime()) {
+            startDt = new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 8, 0, 0, 0);
+        }
+        if (Number.isNaN(endDt.getTime()) || endDt.getTime() <= startDt.getTime()) {
+            endDt = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate(), 18, 0, 0, 0);
+        }
+        setScheduleFromDate("pickup", startDt);
+        setScheduleFromDate("return", endDt);
+
         if (pickupLoc) pickupLoc.value = res.origin || "";
         if (destLoc) destLoc.value = res.destination || "";
         if (notes) notes.value = stripLegacyPreferencePrefix(res.notes || "");
         if (disclaimer) disclaimer.checked = true;
+
+        routeState = {
+            pickupLat: (window.RoverMaps && window.RoverMaps.hasValidCoords(res.pickup_lat, res.pickup_lng)) ? Number(res.pickup_lat) : null,
+            pickupLng: (window.RoverMaps && window.RoverMaps.hasValidCoords(res.pickup_lat, res.pickup_lng)) ? Number(res.pickup_lng) : null,
+            destinationLat: (window.RoverMaps && window.RoverMaps.hasValidCoords(res.destination_lat, res.destination_lng)) ? Number(res.destination_lat) : null,
+            destinationLng: (window.RoverMaps && window.RoverMaps.hasValidCoords(res.destination_lat, res.destination_lng)) ? Number(res.destination_lng) : null,
+            estimatedDistanceKm: (res.estimated_distance_km !== null && res.estimated_distance_km !== undefined) ? Number(res.estimated_distance_km) : null,
+            estimatedDurationText: res.estimated_duration_text || null
+        };
+        clearRouteVisuals();
+        updateRouteSummaryBar(routeState.estimatedDistanceKm, routeState.estimatedDurationText);
+        syncReadoutText("pickup", res.origin || "");
+        syncReadoutText("destination", res.destination || "");
 
         clearElement(linesContainer);
         applyScheduleAvailabilityUi(null);
@@ -1160,34 +1813,43 @@ document.addEventListener("DOMContentLoaded", async function () {
             return a.unitStatusCode !== "cancelled";
         }) : [];
 
-        if (allocs.length > 0) {
+        var cat = window.RoverVehicleCatalog;
+        if (allocs.length > 0 && cat) {
             var grouped = {};
             var order = [];
             allocs.forEach(function (a) {
-                var modelName = window.RoverDB.resolveCanonicalModel(a.requestedModel || a.vehicleModel) || "Toyota HiAce Commuter";
-                if (!grouped[modelName]) {
-                    grouped[modelName] = 0;
-                    order.push(modelName);
+                var resolved = cat.resolveSelectionFromStored(a.requestedModel || a.vehicleModel, a.dispatchNotes);
+                var key = resolved.baseModel + "::" + (resolved.variant ? resolved.variant.label : "");
+                if (!grouped[key]) {
+                    grouped[key] = { baseModel: resolved.baseModel, variantLabel: resolved.variant ? resolved.variant.label : null, count: 0 };
+                    order.push(key);
                 }
-                grouped[modelName] += 1;
+                grouped[key].count += 1;
             });
-            order.forEach(function (m) {
-                var remaining = grouped[m];
+            order.forEach(function (k) {
+                var entry = grouped[k];
+                var remaining = entry.count;
                 while (remaining > 0) {
                     var chunk = Math.min(10, remaining);
-                    appendVehicleLineRow(m, chunk);
+                    appendVehicleLineRow(entry.baseModel, entry.variantLabel, chunk);
                     remaining -= chunk;
                 }
             });
         } else {
-            appendVehicleLineRow("Toyota HiAce Commuter", 1);
+            appendVehicleLineRow("Toyota HiAce", null, 1);
         }
 
         if (modal) modal.style.display = "flex";
         runScheduleAvailabilityCheck();
+        ensureReservationRouteWidgets().then(function () {
+            syncReadoutText("pickup", res.origin || "");
+            syncReadoutText("destination", res.destination || "");
+            syncMapMarkersAndRoute(true);
+        });
     }
 
     function closeModal() {
+        closeAllCalendars();
         if (modal) modal.style.display = "none";
         var form = document.getElementById("reservationForm");
         if (form) form.reset();
@@ -1228,24 +1890,34 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (submitBtn) {
         submitBtn.addEventListener("click", async function () {
             if (errorDiv) errorDiv.style.display = "none";
-            var pickupDate = pickupDateInputEl ? pickupDateInputEl.value : "";
-            var returnDate = returnDateInputEl ? returnDateInputEl.value : "";
+            var pickupDt = composeScheduleDateTime("pickup");
+            var returnDt = composeScheduleDateTime("return");
             var pickupLoc = document.getElementById("pickupLocationInput") ? document.getElementById("pickupLocationInput").value.trim() : "";
             var destLoc = document.getElementById("destinationInput") ? document.getElementById("destinationInput").value.trim() : "";
-            var estimatedPax = parseInt(estimatedPaxInputEl ? estimatedPaxInputEl.value : "0", 10) || 14;
             var costCenter = document.getElementById("costCenterInput") ? document.getElementById("costCenterInput").value.trim() : "";
             var userNotes = stripLegacyPreferencePrefix(document.getElementById("tripNotesInput") ? document.getElementById("tripNotesInput").value.trim() : "");
             var disclaimer = document.getElementById("disclaimerCheckbox") ? document.getElementById("disclaimerCheckbox").checked : true;
 
             var summary = updateBuilderSummary();
 
-            if (!pickupDate || !returnDate || !pickupLoc || !destLoc || !disclaimer) {
+            if (!pickupDt || !returnDt || !pickupLoc || !destLoc || !disclaimer) {
                 if (errorDiv) {
-                    errorDiv.textContent = "Please complete all required route/time fields and accept the legal disclaimer.";
+                    errorDiv.textContent = "Please complete all required schedule, route fields, and accept the Master Service Agreement.";
                     errorDiv.style.display = "block";
                 }
                 return;
             }
+
+            try {
+                window.RoverDB.validateFutureScheduleWindow(pickupDt, returnDt);
+            } catch (schedErr) {
+                if (errorDiv) {
+                    errorDiv.textContent = window.RoverDB.sanitizeError(schedErr, "Invalid reservation schedule.");
+                    errorDiv.style.display = "block";
+                }
+                return;
+            }
+
             if (currentScheduleAvailability && (currentScheduleAvailability.is_full || Number(currentScheduleAvailability.remaining_capacity) <= 0)) {
                 if (errorDiv) {
                     errorDiv.textContent = "Fully Booked \u2014 0 Units Available for This Schedule.";
@@ -1254,13 +1926,6 @@ document.addEventListener("DOMContentLoaded", async function () {
                 return;
             }
             if (!validateRequestedCapacity()) {
-                return;
-            }
-            if (estimatedPax > summary.totalCap) {
-                if (errorDiv) {
-                    errorDiv.textContent = "Passenger count (" + estimatedPax + ") exceeds maximum fleet capacity (" + summary.totalCap + " PAX).";
-                    errorDiv.style.display = "block";
-                }
                 return;
             }
 
@@ -1278,9 +1943,16 @@ document.addEventListener("DOMContentLoaded", async function () {
                     var updated = await window.RoverDB.updateClientReservation(currentEditId, {
                         origin: pickupLoc,
                         destination: destLoc,
-                        start_datetime: pickupDate,
-                        end_datetime: returnDate,
+                        pickup_lat: routeState.pickupLat,
+                        pickup_lng: routeState.pickupLng,
+                        destination_lat: routeState.destinationLat,
+                        destination_lng: routeState.destinationLng,
+                        estimated_distance_km: routeState.estimatedDistanceKm,
+                        estimated_duration_text: routeState.estimatedDurationText,
+                        start_datetime: pickupDt.toISOString(),
+                        end_datetime: returnDt.toISOString(),
                         dispatch_notes: finalNotes,
+                        total_capacity: summary.totalCap,
                         vehicleLines: summary.lines
                     });
                     closeModal();
@@ -1290,9 +1962,16 @@ document.addEventListener("DOMContentLoaded", async function () {
                     var created = await window.RoverDB.createReservation({
                         origin: pickupLoc,
                         destination: destLoc,
-                        start_datetime: pickupDate,
-                        end_datetime: returnDate,
+                        pickup_lat: routeState.pickupLat,
+                        pickup_lng: routeState.pickupLng,
+                        destination_lat: routeState.destinationLat,
+                        destination_lng: routeState.destinationLng,
+                        estimated_distance_km: routeState.estimatedDistanceKm,
+                        estimated_duration_text: routeState.estimatedDurationText,
+                        start_datetime: pickupDt.toISOString(),
+                        end_datetime: returnDt.toISOString(),
                         dispatch_notes: finalNotes,
+                        total_capacity: summary.totalCap,
                         vehicleLines: summary.lines
                     });
                     closeModal();

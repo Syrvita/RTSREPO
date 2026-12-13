@@ -452,3 +452,12 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.admin-readonly-route-map {
+    width: 100%;
+    height: 180px;
+    border-radius: 6px;
+    border: 1px solid #E2E8F0;
+    overflow: hidden;
+    background: #F8FAFC;
+}

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://maps.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co https://maps.googleapis.com https://routes.googleapis.com https://places.googleapis.com; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://maps.gstatic.com https://maps.googleapis.com; object-src 'none'; base-uri 'self';">
     <title>ROVER | Fleet GPS Corridor Telemetry</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/manager.css">
@@ -158,93 +158,14 @@
                     </div>
 
                     <div class="corridor-map-grid">
-                        <!-- Left: 100% Local Deterministic SVG Corridor Map -->
+                        <!-- Left: Interactive Google Maps Fleet Corridor Map -->
                         <div class="corridor-map-stage" id="corridorMapStage">
-                            <svg id="corridorTelemetrySvg" class="corridor-svg" viewBox="0 0 800 480" role="img" aria-label="Metro Manila and Luzon Corridor GPS Map">
-                                <!-- Background & Grid -->
-                                <rect x="0" y="0" width="800" height="480" fill="#0F172A"></rect>
-                                <g stroke="#1E293B" stroke-width="1">
-                                    <line x1="100" y1="0" x2="100" y2="480"></line>
-                                    <line x1="200" y1="0" x2="200" y2="480"></line>
-                                    <line x1="300" y1="0" x2="300" y2="480"></line>
-                                    <line x1="400" y1="0" x2="400" y2="480"></line>
-                                    <line x1="500" y1="0" x2="500" y2="480"></line>
-                                    <line x1="600" y1="0" x2="600" y2="480"></line>
-                                    <line x1="700" y1="0" x2="700" y2="480"></line>
-                                    <line x1="0" y1="80" x2="800" y2="80"></line>
-                                    <line x1="0" y1="160" x2="800" y2="160"></line>
-                                    <line x1="0" y1="240" x2="800" y2="240"></line>
-                                    <line x1="0" y1="320" x2="800" y2="320"></line>
-                                    <line x1="0" y1="400" x2="800" y2="400"></line>
-                                </g>
-
-                                <!-- Water Bodies: Manila Bay (West) & Laguna de Bay (Southeast) -->
-                                <path d="M 0,190 Q 170,220 225,295 Q 255,360 190,480 L 0,480 Z" fill="#172554" opacity="0.65"></path>
-                                <path d="M 595,355 Q 690,320 790,380 L 800,480 L 575,480 Q 560,410 595,355 Z" fill="#172554" opacity="0.6"></path>
-                                <text x="72" y="345" fill="#64748B" font-size="11" font-weight="700" letter-spacing="2">MANILA BAY</text>
-                                <text x="645" y="445" fill="#64748B" font-size="10" font-weight="700" letter-spacing="1.5">LAGUNA DE BAY</text>
-
-                                <!-- Major Expressways: NLEX, SLEX, EDSA / C-5 -->
-                                <!-- NLEX (Clark -> Bocaue -> Manila Port) -->
-                                <path d="M 176,67 L 312,134 L 352,200 L 272,235" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 5" opacity="0.85"></path>
-                                <text x="206" y="108" fill="#7DD3FC" font-size="10" font-weight="700">NLEX NORTH CORRIDOR</text>
-
-                                <!-- EDSA & C-5 Loop (Manila Port -> Ortigas -> Makati -> BGC -> NAIA) -->
-                                <path d="M 272,235 L 400,288 L 536,230 L 544,307 L 400,288 L 344,355" fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" opacity="0.75"></path>
-                                <text x="435" y="218" fill="#CBD5E1" font-size="9.5" font-weight="700">EDSA / C-5 ARTERIAL</text>
-
-                                <!-- SLEX (Makati / BGC / NAIA -> Laguna Technopark) -->
-                                <path d="M 400,288 L 465,365 L 528,422" fill="none" stroke="#F59E0B" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 5" opacity="0.85"></path>
-                                <text x="405" y="405" fill="#FCD34D" font-size="10" font-weight="700">SLEX SOUTH CORRIDOR</text>
-
-                                <!-- 7 Hub Anchor Nodes -->
-                                <g class="svg-hub-nodes">
-                                    <!-- Clark Logistics Hub (22%, 14%) -->
-                                    <circle cx="176" cy="67" r="7" fill="#2C1E1E" stroke="#38BDF8" stroke-width="2"></circle>
-                                    <text x="190" y="63" fill="#F8FAFC" font-size="11" font-weight="700">Clark Logistics Hub</text>
-                                    <text x="190" y="76" fill="#94A3B8" font-size="9">15.1859°N, 120.5600°E</text>
-
-                                    <!-- NLEX Bocaue Toll (39%, 28%) -->
-                                    <circle cx="312" cy="134" r="5" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5"></circle>
-                                    <text x="324" y="138" fill="#94A3B8" font-size="9.5" font-weight="600">NLEX Km 42 • Bocaue</text>
-
-                                    <!-- Manila Port Area (34%, 49%) -->
-                                    <circle cx="272" cy="235" r="7" fill="#2C1E1E" stroke="#10B981" stroke-width="2"></circle>
-                                    <text x="145" y="232" fill="#F8FAFC" font-size="11" font-weight="700">Manila Port Area</text>
-                                    <text x="165" y="245" fill="#94A3B8" font-size="9">Pier 15 / Hub</text>
-
-                                    <!-- Ortigas Hub (67%, 48%) -->
-                                    <circle cx="536" cy="230" r="7" fill="#2C1E1E" stroke="#10B981" stroke-width="2"></circle>
-                                    <text x="550" y="228" fill="#F8FAFC" font-size="11" font-weight="700">Ortigas Hub</text>
-                                    <text x="550" y="241" fill="#94A3B8" font-size="9">Pasig / C-5</text>
-
-                                    <!-- Makati CBD (50%, 60%) -->
-                                    <circle cx="400" cy="288" r="7" fill="#2C1E1E" stroke="#D32F2F" stroke-width="2"></circle>
-                                    <text x="392" y="275" fill="#F8FAFC" font-size="11" font-weight="700">Makati CBD</text>
-
-                                    <!-- BGC Taguig (68%, 64%) -->
-                                    <circle cx="544" cy="307" r="7" fill="#2C1E1E" stroke="#F59E0B" stroke-width="2"></circle>
-                                    <text x="558" y="305" fill="#F8FAFC" font-size="11" font-weight="700">BGC Taguig</text>
-                                    <text x="558" y="318" fill="#94A3B8" font-size="9">High Street South</text>
-
-                                    <!-- NAIA Terminal (43%, 74%) -->
-                                    <circle cx="344" cy="355" r="7" fill="#2C1E1E" stroke="#10B981" stroke-width="2"></circle>
-                                    <text x="238" y="358" fill="#F8FAFC" font-size="11" font-weight="700">NAIA Terminal 3</text>
-
-                                    <!-- Laguna Technopark (66%, 88%) -->
-                                    <circle cx="528" cy="422" r="7" fill="#2C1E1E" stroke="#F59E0B" stroke-width="2"></circle>
-                                    <text x="542" y="420" fill="#F8FAFC" font-size="11" font-weight="700">Laguna Technopark</text>
-                                    <text x="542" y="433" fill="#94A3B8" font-size="9">SLEX South Hub</text>
-                                </g>
-                            </svg>
-
-                            <!-- Dynamic Vehicle Marker Overlay (Populated via js/manager.js using textContent) -->
-                            <div id="corridorMapMarkers" class="corridor-markers-layer"></div>
+                            <div id="managerCorridorGoogleMap" class="manager-google-map" aria-label="Metro Manila and Luzon Google Maps Corridor Telemetry"></div>
 
                             <!-- Map Watermark / Coordinate Scale -->
                             <div class="map-hud-badge">
-                                <span>ROVER LOCAL GPS MESH &bull; LUZON CORRIDOR</span>
-                                <span id="mapVisibleUnitCount">31 Units Plotted</span>
+                                <span>ROVER CORRIDOR TELEMETRY &bull; LUZON</span>
+                                <span id="mapVisibleUnitCount">0 Units Plotted</span>
                             </div>
                         </div>
 
@@ -293,7 +214,7 @@
                         <strong>Rover Corridor Telemetry Mesh</strong>
                     </div>
                     <div class="banner-right">
-                        <span>100% Local Offline-Safe SVG Map</span>
+                        <span>Google Maps Platform &bull; Live Corridor View</span>
                         <span>Synced with Driver Terminal</span>
                     </div>
                 </div>
@@ -359,6 +280,15 @@
                     </div>
                 </div>
 
+                <!-- Live Google Maps Route / Unit Telemetry Preview -->
+                <div class="telemetry-map-card">
+                    <div class="section-label-row">
+                        <span class="section-label">UNIT POSITION &amp; DISPATCH ROUTE MAP</span>
+                        <span class="section-rule-hint" id="modalTelemetryRouteMeta">Metro Manila &amp; Luzon Corridor</span>
+                    </div>
+                    <div id="modalTelemetryRouteMap" class="modal-telemetry-map" aria-label="Unit GPS location and dispatch route map"></div>
+                </div>
+
                 <!-- Active Assignment / Readiness Block -->
                 <div class="telemetry-assignment-card" id="modalTelemetryAssignmentCard">
                     <div class="section-label-row">
@@ -399,6 +329,8 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/maps-config.js"></script>
+    <script src="js/maps-service.js"></script>
     <script src="js/manager.js"></script>
 </body>
 </html>

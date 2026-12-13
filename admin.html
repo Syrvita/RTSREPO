@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://maps.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co https://maps.googleapis.com https://routes.googleapis.com https://places.googleapis.com; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://maps.gstatic.com https://maps.googleapis.com; object-src 'none'; base-uri 'self';">
     <title>ROVER | Admin Portal</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/admin-portal.css">
@@ -371,6 +371,8 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/maps-config.js"></script>
+    <script src="js/maps-service.js"></script>
     <script src="js/admin-portal.js"></script>
 </body>
 </html>

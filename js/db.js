@@ -156,6 +156,144 @@
         return { type: "Passenger Van", shortName: "Van", capacity: 14, dailyRatePhp: 5500 };
     }
 
+    var VEHICLE_CATALOG_MAP = {
+        "Toyota HiAce": {
+            canonicalModel: "Toyota HiAce Commuter",
+            variants: [
+                { id: "hiace-commuter", label: "Commuter (Standard \u2014 15 Seats)", trim: "Commuter", tier: "Standard", capacity: 15, dailyRatePhp: 5500 },
+                { id: "hiace-commuter-deluxe", label: "Commuter Deluxe (Corporate \u2014 15 Seats)", trim: "Commuter Deluxe", tier: "Corporate", capacity: 15, dailyRatePhp: 6000 },
+                { id: "hiace-gl-grandia", label: "GL Grandia (Business \u2014 12 Seats)", trim: "GL Grandia", tier: "Business", capacity: 12, dailyRatePhp: 6500 },
+                { id: "hiace-gl-grandia-tourer", label: "GL Grandia Tourer (Business High-Roof \u2014 14 Seats)", trim: "GL Grandia Tourer", tier: "Business High-Roof", capacity: 14, dailyRatePhp: 7000 },
+                { id: "hiace-super-grandia-elite", label: "Super Grandia Elite (Luxury \u2014 10 Seats)", trim: "Super Grandia Elite", tier: "Luxury", capacity: 10, dailyRatePhp: 7500 }
+            ]
+        },
+        "Nissan NV350 Urvan": {
+            canonicalModel: "Nissan NV350 Urvan",
+            variants: [
+                { id: "nv350-15", label: "Standard 15-Seater (Standard \u2014 15 Seats)", trim: "Standard 15-Seater", tier: "Standard", capacity: 15, dailyRatePhp: 5200 },
+                { id: "nv350-18", label: "Standard 18-Seater (High-Capacity \u2014 18 Seats)", trim: "Standard 18-Seater", tier: "High-Capacity", capacity: 18, dailyRatePhp: 5800 },
+                { id: "nv350-premium", label: "Premium High-Roof (Business \u2014 15 Seats)", trim: "Premium High-Roof", tier: "Business", capacity: 15, dailyRatePhp: 6600 }
+            ]
+        },
+        "Hyundai Grand Starex / Staria": {
+            canonicalModel: "Hyundai Grand Starex",
+            variants: [
+                { id: "starex-gl-super", label: "Grand Starex GL Super Express (Standard \u2014 18 Seats)", trim: "Grand Starex GL Super Express", tier: "Standard", capacity: 18, dailyRatePhp: 6200 },
+                { id: "starex-gls-urban", label: "Grand Starex GLS Urban (Business \u2014 11 Seats)", trim: "Grand Starex GLS Urban", tier: "Business", capacity: 11, dailyRatePhp: 6800 },
+                { id: "staria-commuter", label: "Staria Commuter (Standard \u2014 11 Seats)", trim: "Staria Commuter", tier: "Standard", capacity: 11, dailyRatePhp: 6800 },
+                { id: "staria-gls-plus", label: "Staria GLS+ (Business \u2014 11 Seats)", trim: "Staria GLS+", tier: "Business", capacity: 11, dailyRatePhp: 7600 },
+                { id: "staria-premium-plus", label: "Staria Premium+ (Luxury \u2014 9 Seats)", trim: "Staria Premium+", tier: "Luxury", capacity: 9, dailyRatePhp: 8500 }
+            ]
+        },
+        "Mitsubishi L300": {
+            canonicalModel: "Mitsubishi L300 FB",
+            variants: [
+                { id: "l300-fb-dual-ac", label: "L300 FB Body Dual AC (Utility Shuttle \u2014 14 Seats)", trim: "L300 FB Body Dual AC", tier: "Utility Shuttle", capacity: 14, dailyRatePhp: 4200 },
+                { id: "l300-utility-van", label: "L300 Utility Van (Cargo \u2014 3 Cab Seats)", trim: "L300 Utility Van", tier: "Cargo", capacity: 3, dailyRatePhp: 3800 }
+            ]
+        },
+        "Isuzu Traviz": {
+            canonicalModel: "Isuzu Traviz",
+            variants: [
+                { id: "traviz-s", label: "Traviz S Short Wheelbase (Utility Van \u2014 3 Cab Seats)", trim: "Traviz S Short Wheelbase", tier: "Utility Van", capacity: 3, dailyRatePhp: 4300 },
+                { id: "traviz-l", label: "Traviz L Long Wheelbase (Extended Utility \u2014 3 Cab Seats)", trim: "Traviz L Long Wheelbase", tier: "Extended Utility", capacity: 3, dailyRatePhp: 4700 }
+            ]
+        }
+    };
+
+    var BASE_MODEL_ORDER = [
+        "Toyota HiAce",
+        "Nissan NV350 Urvan",
+        "Hyundai Grand Starex / Staria",
+        "Mitsubishi L300",
+        "Isuzu Traviz"
+    ];
+
+    function baseModelFromInput(inputName) {
+        var raw = String(inputName || "").trim();
+        if (!raw) return "Toyota HiAce";
+        if (VEHICLE_CATALOG_MAP[raw]) return raw;
+        var lower = raw.toLowerCase();
+        if (lower.includes("hiace") || lower.includes("grandia")) return "Toyota HiAce";
+        if (lower.includes("nv350") || lower.includes("urvan")) return "Nissan NV350 Urvan";
+        if (lower.includes("starex") || lower.includes("staria")) return "Hyundai Grand Starex / Staria";
+        if (lower.includes("l300")) return "Mitsubishi L300";
+        if (lower.includes("traviz")) return "Isuzu Traviz";
+        return "Toyota HiAce";
+    }
+
+    var RoverVehicleCatalog = {
+        getBaseModels: function () {
+            return BASE_MODEL_ORDER.slice();
+        },
+        getCanonicalModel: function (baseModel) {
+            var key = baseModelFromInput(baseModel);
+            return VEHICLE_CATALOG_MAP[key] ? VEHICLE_CATALOG_MAP[key].canonicalModel : "Toyota HiAce Commuter";
+        },
+        getVariants: function (baseModel) {
+            var key = baseModelFromInput(baseModel);
+            var group = VEHICLE_CATALOG_MAP[key];
+            if (!group) return [];
+            return group.variants.map(function (v) {
+                return Object.assign({}, v, {
+                    baseModel: key,
+                    canonicalModel: group.canonicalModel,
+                    fullLabel: key + " \u2014 " + v.label
+                });
+            });
+        },
+        findVariant: function (baseModel, variantLabelOrId) {
+            var list = this.getVariants(baseModel);
+            var target = String(variantLabelOrId || "").trim();
+            if (!target) return list[0] || null;
+            var lowerTarget = target.toLowerCase();
+            var match = list.find(function (v) {
+                return v.label === target ||
+                    v.id === target ||
+                    v.trim === target ||
+                    target.indexOf(v.trim) !== -1 ||
+                    v.label.toLowerCase().indexOf(lowerTarget) !== -1;
+            });
+            return match || list[0] || null;
+        },
+        resolveSelectionFromStored: function (requestedModel, dispatchNotes) {
+            var notes = String(dispatchNotes || "").trim();
+            var m = notes.match(/Variant:\s*([^|;\n]+)/i);
+            if (m && m[1]) {
+                var rawVar = m[1].trim();
+                var parts = rawVar.split(/\s+\u2014\s+|\s+-\s+/);
+                var baseGuess = baseModelFromInput(parts[0] || requestedModel);
+                var restLabel = parts.slice(1).join(" \u2014 ").trim() || rawVar;
+                var found = this.findVariant(baseGuess, restLabel);
+                if (found) return { baseModel: baseGuess, variant: found };
+            }
+            var fallbackBase = baseModelFromInput(requestedModel);
+            return { baseModel: fallbackBase, variant: this.getVariants(fallbackBase)[0] || null };
+        }
+    };
+
+    if (typeof window !== "undefined") {
+        window.RoverVehicleCatalog = RoverVehicleCatalog;
+    }
+
+    function validateFutureScheduleWindow(startDt, endDt) {
+        if (!startDt || !endDt || Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
+            throw makeSafeError("Valid pickup and return date and time values are required.");
+        }
+        var now = new Date();
+        var tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+        if (startDt.getTime() < tomorrowStart.getTime()) {
+            throw makeSafeError("Pickup date must be tomorrow or later. Past and same-day bookings are not allowed.");
+        }
+        if (startDt.getMinutes() % 10 !== 0 || endDt.getMinutes() % 10 !== 0) {
+            throw makeSafeError("Pickup and return times must use strict 10-minute intervals (00, 10, 20, 30, 40, or 50).");
+        }
+        if (endDt.getTime() <= startDt.getTime()) {
+            throw makeSafeError("Return date and time must be later than the pickup date and time.");
+        }
+        return true;
+    }
+
     function formatUnitSummary(allocations) {
         var list = Array.isArray(allocations) ? allocations.filter(function (a) {
             return String(a.unitStatusCode || a.unit_status || "").toLowerCase() !== "cancelled";
@@ -1108,6 +1246,18 @@
             totalOdoEnd = firstAlloc.endOdometerKm;
         }
 
+        var pickupLat = (r.pickup_lat !== null && r.pickup_lat !== undefined && r.pickup_lat !== "" && Number.isFinite(Number(r.pickup_lat)))
+            ? Number(r.pickup_lat) : null;
+        var pickupLng = (r.pickup_lng !== null && r.pickup_lng !== undefined && r.pickup_lng !== "" && Number.isFinite(Number(r.pickup_lng)))
+            ? Number(r.pickup_lng) : null;
+        var destLat = (r.destination_lat !== null && r.destination_lat !== undefined && r.destination_lat !== "" && Number.isFinite(Number(r.destination_lat)))
+            ? Number(r.destination_lat) : null;
+        var destLng = (r.destination_lng !== null && r.destination_lng !== undefined && r.destination_lng !== "" && Number.isFinite(Number(r.destination_lng)))
+            ? Number(r.destination_lng) : null;
+        var estDistanceKm = (r.estimated_distance_km !== null && r.estimated_distance_km !== undefined && r.estimated_distance_km !== "" && Number.isFinite(Number(r.estimated_distance_km)))
+            ? Number(r.estimated_distance_km) : null;
+        var estDurationText = r.estimated_duration_text ? String(r.estimated_duration_text).trim() : null;
+
         return Object.assign({}, r, {
             id: r.id,
             displayId: displayId,
@@ -1123,6 +1273,18 @@
             pickup: r.origin || "Metro Manila Hub",
             destination: r.destination || "Destination Terminal",
             route: (r.origin || "Origin") + " \u2192 " + (r.destination || "Destination"),
+            pickup_lat: pickupLat,
+            pickup_lng: pickupLng,
+            destination_lat: destLat,
+            destination_lng: destLng,
+            estimated_distance_km: estDistanceKm,
+            estimated_duration_text: estDurationText,
+            pickupLat: pickupLat,
+            pickupLng: pickupLng,
+            destinationLat: destLat,
+            destinationLng: destLng,
+            estimatedDistanceKm: estDistanceKm,
+            estimatedDurationText: estDurationText,
             startTime: r.start_datetime,
             endTime: r.end_datetime,
             billableDays: billableDays,
@@ -1342,6 +1504,7 @@
     var RoverDBObj = {
         APPROVED_VEHICLE_MODELS: APPROVED_VEHICLE_MODELS,
         VEHICLE_SPECS: VEHICLE_SPECS,
+        VEHICLE_CATALOG: RoverVehicleCatalog,
         PLATE_REGEX: PLATE_REGEX,
         ALLOWED_KYC_MIMES: ALLOWED_KYC_MIMES,
         MAX_KYC_BYTES: MAX_KYC_BYTES,
@@ -1351,6 +1514,7 @@
         sanitizeError: sanitizeError,
         validateKycFile: validateKycFile,
         validatePaymentProofFile: validatePaymentProofFile,
+        validateFutureScheduleWindow: validateFutureScheduleWindow,
         isClientCancellableStatus: isClientCancellableStatus,
         evaluateCancellationEligibility: evaluateCancellationEligibility,
         validateVehiclePayload: validateVehiclePayload,
@@ -1463,11 +1627,16 @@
             var privacyConsentAt = (payload && payload.privacy_consent_at) || new Date().toISOString();
             var files = Array.isArray(payload && payload.files) ? payload.files : [];
 
-            if (!email || !password || !fullName || !companyName) {
-                throw makeSafeError("Please fill in company name, authorized representative, corporate email, and password.");
+            if (!email || !password || !fullName || !companyName || !contactNumber) {
+                throw makeSafeError("Please complete all required corporate registration fields.");
             }
-            if (password.length < 8) {
-                throw makeSafeError("Password must be at least 8 characters.");
+            var hasValidComplexity = password.length >= 8 &&
+                /[A-Z]/.test(password) &&
+                /[a-z]/.test(password) &&
+                /[0-9]/.test(password) &&
+                /[!@#$%^&*()_+\-=\[\]{}|;:'",.<>\/?]/.test(password);
+            if (!hasValidComplexity) {
+                throw makeSafeError("Password must be at least 8 characters and include uppercase, lowercase, number, and special character.");
             }
             if (files.length === 0) {
                 throw makeSafeError("Please attach at least one regulatory KYC document (SEC/DTI Certificate or BIR Form 2303).");
@@ -2125,17 +2294,15 @@
             if (!origin || !destination || !startDt || !endDt || Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
                 throw makeSafeError("Origin, destination, pickup time, and return time are required.");
             }
-            if (endDt.getTime() <= startDt.getTime()) {
-                throw makeSafeError("Return date and time must be later than the pickup date and time.");
-            }
+            validateFutureScheduleWindow(startDt, endDt);
 
             var rawLines = Array.isArray(payload && payload.vehicleLines) && payload.vehicleLines.length > 0
                 ? payload.vehicleLines
                 : [{ model: (payload && payload.requested_model) || "Toyota HiAce Commuter", quantity: Number((payload && payload.unitQuantity) || 1) }];
 
-            var expandedModels = [];
+            var expandedSlots = [];
             rawLines.forEach(function (line) {
-                var canonical = resolveCanonicalModel(line && line.model);
+                var canonical = resolveCanonicalModel((line && (line.canonicalModel || line.baseModel || line.model)) || "");
                 if (!canonical) {
                     throw makeSafeError("Select an approved commercial vehicle model for each shuttle line.");
                 }
@@ -2143,17 +2310,42 @@
                 if (!Number.isFinite(qty) || qty < 1 || qty > 10) {
                     throw makeSafeError("Each vehicle line quantity must be between 1 and 10 units.");
                 }
+                var variantLabel = String((line && (line.variantFullLabel || line.variantLabel)) || "").trim();
                 for (var i = 0; i < qty; i++) {
-                    expandedModels.push(canonical);
+                    expandedSlots.push({
+                        canonicalModel: canonical,
+                        variantNote: variantLabel ? ("Variant: " + variantLabel) : null
+                    });
                 }
             });
 
-            if (expandedModels.length === 0 || expandedModels.length > 30) {
+            if (expandedSlots.length === 0 || expandedSlots.length > 30) {
                 throw makeSafeError("Reservations must request between 1 and 30 fleet units.");
             }
 
             var insertedRes = null;
             var candidateId = await nextPrefixedId("reservations", "RQ-", 4, 1001);
+            var routeMetaPatch = {};
+            if (payload && Number.isFinite(Number(payload.pickup_lat)) && payload.pickup_lat !== null && payload.pickup_lat !== "") {
+                routeMetaPatch.pickup_lat = Number(payload.pickup_lat);
+            }
+            if (payload && Number.isFinite(Number(payload.pickup_lng)) && payload.pickup_lng !== null && payload.pickup_lng !== "") {
+                routeMetaPatch.pickup_lng = Number(payload.pickup_lng);
+            }
+            if (payload && Number.isFinite(Number(payload.destination_lat)) && payload.destination_lat !== null && payload.destination_lat !== "") {
+                routeMetaPatch.destination_lat = Number(payload.destination_lat);
+            }
+            if (payload && Number.isFinite(Number(payload.destination_lng)) && payload.destination_lng !== null && payload.destination_lng !== "") {
+                routeMetaPatch.destination_lng = Number(payload.destination_lng);
+            }
+            if (payload && Number.isFinite(Number(payload.estimated_distance_km)) && payload.estimated_distance_km !== null && payload.estimated_distance_km !== "") {
+                routeMetaPatch.estimated_distance_km = Number(payload.estimated_distance_km);
+            }
+            if (payload && payload.estimated_duration_text) {
+                routeMetaPatch.estimated_duration_text = String(payload.estimated_duration_text).trim();
+            }
+
+            var includeRouteCols = Object.keys(routeMetaPatch).length > 0;
             for (var attempt = 0; attempt < 4; attempt++) {
                 var insertObj = {
                     id: candidateId,
@@ -2167,10 +2359,17 @@
                     status: (payload && payload.status) || "submitted",
                     dispatch_notes: String((payload && payload.dispatch_notes) || "").trim() || null
                 };
+                if (includeRouteCols) {
+                    Object.assign(insertObj, routeMetaPatch);
+                }
                 var res = await sb.from("reservations").insert(insertObj).select().single();
                 if (!res.error && res.data) {
                     insertedRes = res.data;
                     break;
+                }
+                if (res.error && includeRouteCols && (String(res.error.code || "") === "42703" || String(res.error.code || "") === "PGRST204")) {
+                    includeRouteCols = false;
+                    continue;
                 }
                 if (res.error && String(res.error.code || "") === "23505" && attempt < 3) {
                     candidateId = "RQ-" + String(Math.floor(1000 + Math.random() * 9000));
@@ -2179,14 +2378,15 @@
                 throw makeSafeError(res.error, "Failed to submit reservation request.");
             }
 
-            var allocInserts = expandedModels.map(function (modelName, idx) {
+            var allocInserts = expandedSlots.map(function (slotSpec, idx) {
                 return {
                     reservation_id: insertedRes.id,
                     slot_number: idx + 1,
-                    requested_model: modelName,
+                    requested_model: slotSpec.canonicalModel,
                     vehicle_id: null,
                     driver_id: null,
-                    unit_status: "pending_vehicle"
+                    unit_status: "pending_vehicle",
+                    dispatch_notes: slotSpec.variantNote
                 };
             });
 
@@ -2212,8 +2412,8 @@
             var destination = String((payload && payload.destination) || "").trim();
             var startDt = payload && payload.start_datetime ? new Date(payload.start_datetime) : null;
             var endDt = payload && payload.end_datetime ? new Date(payload.end_datetime) : null;
-            if (startDt && endDt && endDt.getTime() <= startDt.getTime()) {
-                throw makeSafeError("Return date and time must be later than the pickup date and time.");
+            if (startDt && endDt) {
+                validateFutureScheduleWindow(startDt, endDt);
             }
 
             var patch = {
@@ -2225,24 +2425,60 @@
             if (startDt && !Number.isNaN(startDt.getTime())) patch.start_datetime = startDt.toISOString();
             if (endDt && !Number.isNaN(endDt.getTime())) patch.end_datetime = endDt.toISOString();
             if (payload.dispatch_notes !== undefined) patch.dispatch_notes = String(payload.dispatch_notes || "").trim() || null;
+            if (payload && payload.pickup_lat !== undefined) {
+                patch.pickup_lat = (payload.pickup_lat !== null && payload.pickup_lat !== "" && Number.isFinite(Number(payload.pickup_lat)))
+                    ? Number(payload.pickup_lat) : null;
+            }
+            if (payload && payload.pickup_lng !== undefined) {
+                patch.pickup_lng = (payload.pickup_lng !== null && payload.pickup_lng !== "" && Number.isFinite(Number(payload.pickup_lng)))
+                    ? Number(payload.pickup_lng) : null;
+            }
+            if (payload && payload.destination_lat !== undefined) {
+                patch.destination_lat = (payload.destination_lat !== null && payload.destination_lat !== "" && Number.isFinite(Number(payload.destination_lat)))
+                    ? Number(payload.destination_lat) : null;
+            }
+            if (payload && payload.destination_lng !== undefined) {
+                patch.destination_lng = (payload.destination_lng !== null && payload.destination_lng !== "" && Number.isFinite(Number(payload.destination_lng)))
+                    ? Number(payload.destination_lng) : null;
+            }
+            if (payload && payload.estimated_distance_km !== undefined) {
+                patch.estimated_distance_km = (payload.estimated_distance_km !== null && payload.estimated_distance_km !== "" && Number.isFinite(Number(payload.estimated_distance_km)))
+                    ? Number(payload.estimated_distance_km) : null;
+            }
+            if (payload && payload.estimated_duration_text !== undefined) {
+                patch.estimated_duration_text = payload.estimated_duration_text ? String(payload.estimated_duration_text).trim() : null;
+            }
             if (st === "needs_correction") {
                 patch.status = "submitted";
             }
 
             var res = await sb.from("reservations").update(patch).eq("id", reservationId).select().single();
+            if (res.error && (String(res.error.code || "") === "42703" || String(res.error.code || "") === "PGRST204")) {
+                delete patch.pickup_lat;
+                delete patch.pickup_lng;
+                delete patch.destination_lat;
+                delete patch.destination_lng;
+                delete patch.estimated_distance_km;
+                delete patch.estimated_duration_text;
+                res = await sb.from("reservations").update(patch).eq("id", reservationId).select().single();
+            }
             if (res.error) throw makeSafeError(res.error, "Failed to update reservation.");
 
             if (Array.isArray(payload && payload.vehicleLines) && payload.vehicleLines.length > 0) {
-                var expandedModels = [];
+                var expandedSlots = [];
                 payload.vehicleLines.forEach(function (line) {
-                    var canonical = resolveCanonicalModel(line && line.model);
+                    var canonical = resolveCanonicalModel((line && (line.canonicalModel || line.baseModel || line.model)) || "");
                     if (!canonical) throw makeSafeError("Select an approved commercial vehicle model for each shuttle line.");
                     var qty = Math.floor(Number(line && line.quantity));
                     if (!Number.isFinite(qty) || qty < 1 || qty > 10) {
                         throw makeSafeError("Each vehicle line quantity must be between 1 and 10 units.");
                     }
+                    var variantLabel = String((line && (line.variantFullLabel || line.variantLabel)) || "").trim();
                     for (var i = 0; i < qty; i++) {
-                        expandedModels.push(canonical);
+                        expandedSlots.push({
+                            canonicalModel: canonical,
+                            variantNote: variantLabel ? ("Variant: " + variantLabel) : null
+                        });
                     }
                 });
 
@@ -2252,14 +2488,15 @@
                     throw makeSafeError(delRes.error, "Failed to reset previous vehicle allocations.");
                 }
 
-                var newSlots = expandedModels.map(function (modelName, idx) {
+                var newSlots = expandedSlots.map(function (slotSpec, idx) {
                     return {
                         reservation_id: reservationId,
                         slot_number: idx + 1,
-                        requested_model: modelName,
+                        requested_model: slotSpec.canonicalModel,
                         vehicle_id: null,
                         driver_id: null,
-                        unit_status: "pending_vehicle"
+                        unit_status: "pending_vehicle",
+                        dispatch_notes: slotSpec.variantNote
                     };
                 });
                 var insRes = await sb.from("reservation_allocations").insert(newSlots);
@@ -2827,6 +3064,18 @@
                             route: res.route,
                             origin: res.origin,
                             destination: res.destination,
+                            pickup_lat: res.pickup_lat,
+                            pickup_lng: res.pickup_lng,
+                            destination_lat: res.destination_lat,
+                            destination_lng: res.destination_lng,
+                            estimated_distance_km: res.estimated_distance_km,
+                            estimated_duration_text: res.estimated_duration_text,
+                            pickupLat: res.pickupLat,
+                            pickupLng: res.pickupLng,
+                            destinationLat: res.destinationLat,
+                            destinationLng: res.destinationLng,
+                            estimatedDistanceKm: res.estimatedDistanceKm,
+                            estimatedDurationText: res.estimatedDurationText,
                             startTime: res.startTime,
                             endTime: res.endTime,
                             schedule: res.schedule,
@@ -3701,6 +3950,7 @@
     if (typeof module !== "undefined" && module.exports) {
         module.exports = {
             RoverFormat: RoverFormat,
+            RoverVehicleCatalog: RoverVehicleCatalog,
             RoverPagination: RoverPagination,
             RoverAvailability: RoverAvailability,
             RoverDB: RoverDBObj,

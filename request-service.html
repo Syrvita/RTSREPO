@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://maps.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co https://maps.googleapis.com https://routes.googleapis.com https://places.googleapis.com; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://maps.gstatic.com https://maps.googleapis.com; object-src 'none'; base-uri 'self';">
     <title>ROVER | Client Reservation Gateway</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/client-gateway.css">
@@ -203,82 +203,183 @@
     </div>
 
     <!-- New / Revise Multi-Vehicle Reservation Modal -->
-    <div id="reservationModal" class="modal-overlay rover-modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 1000; justify-content: center; align-items: center;">
-        <div class="rover-modal-window" style="background: #FFFFFF; border-radius: 10px; width: 720px; max-width: min(92vw, 720px); max-height: 92vh; overflow: hidden; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25); position: relative; box-sizing: border-box; display: flex; flex-direction: column;">
-            <div class="rover-modal-header" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 24px; background: #2C1E1E; color: #FFFFFF;">
+    <div id="reservationModal" class="modal-overlay rover-modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 1000; justify-content: center; align-items: center; padding: 20px;">
+        <div class="rover-modal-window res-modal-window">
+            <div class="rover-modal-header">
                 <div>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <h3 id="reservationModalTitle" style="margin: 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">New Reservation Request</h3>
-                    </div>
-                    <div style="font-size: 0.75rem; color: #CBD5E1; margin-top: 4px;">Multi-Unit Corporate Passenger Shuttle &amp; Express Route Booking</div>
+                    <h3 id="reservationModalTitle">New Reservation Request</h3>
+                    <p class="rover-modal-subtitle">Multi-Unit Corporate Passenger Shuttle &amp; Express Route Booking</p>
                 </div>
                 <button type="button" id="closeReservationModalBtn" class="btn-icon-close" style="color: #FFFFFF;" aria-label="Close modal">&times;</button>
             </div>
-            <div class="rover-modal-body" style="padding: 20px 24px; overflow-y: auto; overflow-x: hidden; flex: 1;">
-            <form id="reservationForm" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                <div>
-                    <label class="modal-label" for="pickupDateTimeInput">Pickup Date &amp; Time *</label>
-                    <input type="datetime-local" id="pickupDateTimeInput" required class="modal-input">
-                </div>
-                <div>
-                    <label class="modal-label" for="returnDateTimeInput">Return Date &amp; Time *</label>
-                    <input type="datetime-local" id="returnDateTimeInput" required class="modal-input">
-                </div>
-                <div id="scheduleAvailabilityStrip" class="schedule-availability-strip" style="grid-column: span 2; display: none;" role="status" aria-live="polite"></div>
-                <div>
-                    <label class="modal-label" for="pickupLocationInput">Pickup Location *</label>
-                    <input type="text" id="pickupLocationInput" placeholder="e.g. Makati CBD (Ayala Tower 1)" required class="modal-input">
-                </div>
-                <div>
-                    <label class="modal-label" for="destinationInput">Destination *</label>
-                    <input type="text" id="destinationInput" placeholder="e.g. Clark Logistics Hub Terminal 2" required class="modal-input">
-                </div>
 
-                <!-- Dynamic Multi-Vehicle Fleet Builder -->
-                <div class="vehicle-builder-box">
-                    <div class="vehicle-builder-header">
-                        <div>
-                            <div class="modal-label" style="margin-bottom: 2px;">Shuttle Fleet Requirements *</div>
-                            <div class="field-helper">Add one or more approved commercial van lines (1-10 units per line).</div>
+            <div class="rover-modal-body" style="background: #FFFFFF;">
+                <form id="reservationForm" class="res-sections-stack">
+                    <div class="res-required-legend">
+                        <span class="res-required-star" aria-hidden="true">*</span> Indicates a required field
+                    </div>
+
+                    <!-- Section 1: Schedule & Route -->
+                    <section class="res-section-card" aria-labelledby="resSectionScheduleTitle">
+                        <div class="res-section-header">
+                            <div>
+                                <h4 id="resSectionScheduleTitle" class="res-section-title">1. Schedule &amp; Route</h4>
+                                <div class="res-section-sub">Bookings must be scheduled starting tomorrow or later in 10-minute intervals.</div>
+                            </div>
                         </div>
-                        <button type="button" id="btnAddBookingVehicleLine" class="btn-ghost">+ Add Vehicle Line</button>
-                    </div>
-                    <div id="bookingVehicleLinesContainer" class="vehicle-builder-rows">
-                        <!-- Dynamic vehicle lines injected by js/client-gateway.js -->
-                    </div>
-                    <div id="bookingBuilderSummary" class="vehicle-builder-summary">
-                        <strong id="bookingTotalUnitsLabel">Total Requested: 1 Unit</strong>
-                        <span id="bookingEstRateLabel" class="tabular-nums">Est. Base Rate: &#8369;5,500.00 / charter</span>
-                    </div>
-                </div>
 
-                <div>
-                    <label class="modal-label" for="estimatedPaxInput">Estimated Total Passengers</label>
-                    <input type="number" id="estimatedPaxInput" min="1" value="14" class="modal-input">
-                </div>
-                <div>
-                    <label class="modal-label" for="costCenterInput">Department / Cost Center</label>
-                    <input type="text" id="costCenterInput" placeholder="e.g. APX-LOG-OPS-2026" class="modal-input">
-                </div>
-                <div style="grid-column: span 2;">
-                    <label class="modal-label" for="tripNotesInput">Trip Notes / Gate Pass Instructions</label>
-                    <textarea id="tripNotesInput" rows="3" placeholder="Specify passenger pickup notes, gate pass numbers, or dispatch preferences..." class="modal-input"></textarea>
-                </div>
-                <div style="grid-column: span 2; display: flex; align-items: flex-start; gap: 8px; margin-top: 4px;">
-                    <input type="checkbox" id="disclaimerCheckbox" required style="height: auto; width: auto; margin-top: 3px; cursor: pointer;">
-                    <label for="disclaimerCheckbox" style="font-size: 0.8125rem; color: #64748B; cursor: pointer; line-height: 1.4;">
-                        I acknowledge that requested fleet units are subject to availability and administrative dispatch confirmation under Master Service Agreement.
-                    </label>
-                </div>
-                <div id="reservationModalError" style="grid-column: span 2; color: #D32F2F; font-size: 0.8125rem; font-weight: 600; display: none;">
-                    Please complete all required fields and accept the legal disclaimer.
-                </div>
-                <div class="modal-actions rover-modal-footer" style="grid-column: span 2; justify-content: flex-end; margin-top: 8px; padding: 14px 0 0 0; border-top: 1px solid #E2E8F0; background: transparent;">
-                    <button type="button" id="modalDeleteResBtn" class="btn btn-danger-outline" style="margin-right: auto; display: none;">Cancel Reservation</button>
-                    <button type="button" id="cancelReservationBtn" class="btn btn-secondary">Cancel</button>
-                    <button type="button" id="submitReservationBtn" class="btn btn-primary">Submit Request</button>
-                </div>
-            </form>
+                        <div class="res-grid-2">
+                            <!-- Pickup Composite Control -->
+                            <div class="schedule-composite-group">
+                                <label class="modal-label" for="pickupDateTrigger">Pickup Date &amp; Time <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <button type="button" id="pickupDateTrigger" class="date-trigger-btn" aria-expanded="false" aria-controls="pickupCalendarPopover">
+                                    <span id="pickupDateDisplay">Select pickup date</span>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                </button>
+                                <input type="hidden" id="pickupDateValue">
+                                <div id="pickupCalendarPopover" class="rover-cal-popover" style="display: none;" role="dialog" aria-label="Pickup date calendar"></div>
+                                <div class="time-select-row">
+                                    <select id="pickupHourSelect" class="modal-input" aria-label="Pickup hour">
+                                        <option value="01">01</option><option value="02">02</option><option value="03">03</option>
+                                        <option value="04">04</option><option value="05">05</option><option value="06">06</option>
+                                        <option value="07">07</option><option value="08" selected>08</option><option value="09">09</option>
+                                        <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                                    </select>
+                                    <select id="pickupMinuteSelect" class="modal-input" aria-label="Pickup minute">
+                                        <option value="00" selected>00</option>
+                                        <option value="10">10</option>
+                                        <option value="20">20</option>
+                                        <option value="30">30</option>
+                                        <option value="40">40</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                    <select id="pickupPeriodSelect" class="modal-input" aria-label="Pickup AM or PM">
+                                        <option value="AM" selected>AM</option>
+                                        <option value="PM">PM</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Return Composite Control -->
+                            <div class="schedule-composite-group">
+                                <label class="modal-label" for="returnDateTrigger">Return Date &amp; Time <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <button type="button" id="returnDateTrigger" class="date-trigger-btn" aria-expanded="false" aria-controls="returnCalendarPopover">
+                                    <span id="returnDateDisplay">Select return date</span>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                </button>
+                                <input type="hidden" id="returnDateValue">
+                                <div id="returnCalendarPopover" class="rover-cal-popover cal-align-right" style="display: none;" role="dialog" aria-label="Return date calendar"></div>
+                                <div class="time-select-row">
+                                    <select id="returnHourSelect" class="modal-input" aria-label="Return hour">
+                                        <option value="01">01</option><option value="02">02</option><option value="03">03</option>
+                                        <option value="04">04</option><option value="05">05</option><option value="06" selected>06</option>
+                                        <option value="07">07</option><option value="08">08</option><option value="09">09</option>
+                                        <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                                    </select>
+                                    <select id="returnMinuteSelect" class="modal-input" aria-label="Return minute">
+                                        <option value="00" selected>00</option>
+                                        <option value="10">10</option>
+                                        <option value="20">20</option>
+                                        <option value="30">30</option>
+                                        <option value="40">40</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                    <select id="returnPeriodSelect" class="modal-input" aria-label="Return AM or PM">
+                                        <option value="AM">AM</option>
+                                        <option value="PM" selected>PM</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="scheduleAvailabilityStrip" class="schedule-availability-strip" style="display: none;" role="status" aria-live="polite"></div>
+
+                        <div class="res-grid-2">
+                            <div class="rover-location-field">
+                                <label class="modal-label" for="pickupLocationInput">Pickup Location <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <div id="pickupAutocompleteHost" class="rover-autocomplete-host" style="display: none;"></div>
+                                <input type="text" id="pickupLocationInput" placeholder="e.g. Makati CBD (Ayala Tower 1)" required class="modal-input">
+                                <div id="pickupSelectedReadout" class="rover-selected-address" style="display: none;"></div>
+                            </div>
+                            <div class="rover-location-field">
+                                <label class="modal-label" for="destinationInput">Destination <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <div id="destinationAutocompleteHost" class="rover-autocomplete-host" style="display: none;"></div>
+                                <input type="text" id="destinationInput" placeholder="e.g. Clark Logistics Hub Terminal 2" required class="modal-input">
+                                <div id="destinationSelectedReadout" class="rover-selected-address" style="display: none;"></div>
+                            </div>
+                        </div>
+
+                        <div class="rover-route-map-wrap">
+                            <div id="reservationRouteMap" class="rover-route-map" aria-label="Interactive pickup and destination route map"></div>
+                            <div id="reservationRouteSummary" class="rover-route-summary-bar">
+                                <span>Estimated Distance: <strong id="reservationEstDistanceText">-- km</strong> &bull; Estimated Drive Time: <strong id="reservationEstDurationText">--</strong></span>
+                                <span class="rover-route-hint">Drag markers A or B to fine-tune pin coordinates</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Section 2: Fleet & Variant Selection -->
+                    <section class="res-section-card vehicle-builder-box" aria-labelledby="resSectionFleetTitle" style="grid-column: auto;">
+                        <div class="res-section-header">
+                            <div>
+                                <h4 id="resSectionFleetTitle" class="res-section-title">2. Fleet &amp; Variant Selection <span class="res-required-star" aria-hidden="true">*</span></h4>
+                                <div class="res-section-sub">Choose base vehicle model, specific trim variant, and unit quantity (1-10 per line).</div>
+                            </div>
+                            <button type="button" id="btnAddBookingVehicleLine" class="btn btn-secondary btn-sm">+ Add Vehicle Line</button>
+                        </div>
+
+                        <div id="bookingVehicleLinesContainer" class="vehicle-builder-rows">
+                            <!-- Dynamic vehicle line cards injected by js/client-gateway.js -->
+                        </div>
+
+                        <div id="bookingBuilderSummary" class="res-summary-bar">
+                            <div class="res-summary-item">
+                                <span class="res-summary-label">Total Units</span>
+                                <span id="bookingTotalUnitsLabel" class="res-summary-value">1 Unit</span>
+                            </div>
+                            <div class="res-summary-item">
+                                <span class="res-summary-label">Total Seat Capacity</span>
+                                <span id="bookingTotalCapacityLabel" class="res-summary-value">15 Seats</span>
+                            </div>
+                            <div class="res-summary-item">
+                                <span class="res-summary-label">Estimated Charter Rate</span>
+                                <span id="bookingEstRateLabel" class="res-summary-value">&#8369;5,500.00 (1 day charter)</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Section 3: Reference & Authorization -->
+                    <section class="res-section-card" aria-labelledby="resSectionAuthTitle">
+                        <h4 id="resSectionAuthTitle" class="res-section-title">3. Reference &amp; Authorization</h4>
+
+                        <div>
+                            <label class="modal-label" for="costCenterInput">Department / Cost Center (Optional)</label>
+                            <input type="text" id="costCenterInput" placeholder="e.g., APX-LOG-OPS-2026 — for internal billing chargeback" class="modal-input">
+                        </div>
+
+                        <div>
+                            <label class="modal-label" for="tripNotesInput">Trip Notes / Gate Pass Instructions (Optional)</label>
+                            <textarea id="tripNotesInput" rows="2" placeholder="Specify passenger pickup notes, gate pass numbers, or dispatch preferences..." class="modal-input"></textarea>
+                        </div>
+
+                        <div style="display: flex; align-items: flex-start; gap: 8px; margin-top: 2px;">
+                            <input type="checkbox" id="disclaimerCheckbox" required style="height: auto; width: auto; margin-top: 3px; cursor: pointer;">
+                            <label for="disclaimerCheckbox" style="font-size: 0.8125rem; color: #475569; cursor: pointer; line-height: 1.4;">
+                                I acknowledge that requested fleet units are subject to availability and administrative dispatch confirmation under Master Service Agreement. <span class="res-required-star" aria-hidden="true">*</span>
+                            </label>
+                        </div>
+                    </section>
+
+                    <div id="reservationModalError" class="rover-callout-danger" style="display: none;">
+                        Please complete all required fields and accept the legal disclaimer.
+                    </div>
+                </form>
+            </div>
+
+            <div class="rover-modal-footer">
+                <button type="button" id="modalDeleteResBtn" class="btn btn-danger-outline" style="margin-right: auto; display: none;">Cancel Reservation</button>
+                <button type="button" id="cancelReservationBtn" class="btn btn-danger-outline btn-res-cancel">Cancel</button>
+                <button type="button" id="submitReservationBtn" class="btn btn-res-submit">Submit Request</button>
             </div>
         </div>
     </div>
@@ -322,6 +423,8 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/maps-config.js"></script>
+    <script src="js/maps-service.js"></script>
     <script src="js/client-gateway.js"></script>
 </body>
 </html>

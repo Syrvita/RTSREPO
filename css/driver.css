@@ -860,6 +860,25 @@
     line-height: 1.45;
 }
 
+.driver-route-preview-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.driver-trip-route-map {
+    width: 100%;
+    height: 200px;
+    border-radius: 6px;
+    border: 1px solid #E2E8F0;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+
 /* Sequential Status Progression Panel */
 .status-progression-panel,
 .audit-history-panel {

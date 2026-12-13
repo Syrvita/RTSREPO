@@ -380,12 +380,59 @@ document.addEventListener("DOMContentLoaded", async function () {
     var saveNewVehicleBtn = document.getElementById("saveNewVehicleBtn");
     var addVehicleForm = document.getElementById("addVehicleForm");
     var newVehicleModel = document.getElementById("newVehicleModel");
+    var newVehicleVariant = document.getElementById("newVehicleVariant");
+    var newVehicleVariantRateHint = document.getElementById("newVehicleVariantRateHint");
     var newVehicleCapacity = document.getElementById("newVehicleCapacity");
     var newVehiclePlate = document.getElementById("newVehiclePlate");
     var newVehicleHub = document.getElementById("newVehicleHub");
     var newVehicleStatus = document.getElementById("newVehicleStatus");
 
-    function openAddModal() { if (addVehicleModal) addVehicleModal.style.display = "flex"; }
+    function syncFleetVariantDetails() {
+        var cat = window.RoverVehicleCatalog;
+        if (!cat || !newVehicleModel) return;
+        var baseVal = newVehicleModel.value || "Toyota HiAce";
+        var variantVal = newVehicleVariant ? newVehicleVariant.value : "";
+        var v = cat.findVariant(baseVal, variantVal);
+        if (v) {
+            if (newVehicleCapacity) newVehicleCapacity.value = String(v.capacity);
+            if (newVehicleVariantRateHint && window.RoverFormat) {
+                newVehicleVariantRateHint.textContent = "Est. Daily Charter Rate: " + window.RoverFormat.formatCurrencyPhp(v.dailyRatePhp) + " / day (" + v.tier + " \u2022 " + v.capacity + " Seats)";
+            }
+        }
+    }
+
+    function populateFleetVariantsForModel(baseModel) {
+        var cat = window.RoverVehicleCatalog;
+        if (!cat || !newVehicleVariant) return;
+        clearElement(newVehicleVariant);
+        cat.getVariants(baseModel).forEach(function (v) {
+            var opt = document.createElement("option");
+            opt.value = v.label;
+            opt.textContent = v.label;
+            newVehicleVariant.appendChild(opt);
+        });
+        syncFleetVariantDetails();
+    }
+
+    function initFleetCatalogDropdowns() {
+        var cat = window.RoverVehicleCatalog;
+        if (!cat || !newVehicleModel) return;
+        clearElement(newVehicleModel);
+        cat.getBaseModels().forEach(function (bm) {
+            var opt = document.createElement("option");
+            opt.value = bm;
+            opt.textContent = bm;
+            newVehicleModel.appendChild(opt);
+        });
+        populateFleetVariantsForModel(newVehicleModel.value);
+    }
+
+    initFleetCatalogDropdowns();
+
+    function openAddModal() {
+        initFleetCatalogDropdowns();
+        if (addVehicleModal) addVehicleModal.style.display = "flex";
+    }
     function closeAddModal() { if (addVehicleModal) addVehicleModal.style.display = "none"; }
 
     if (openAddVehicleModalBtn) {
@@ -401,18 +448,24 @@ document.addEventListener("DOMContentLoaded", async function () {
             if (e.target === addVehicleModal) closeAddModal();
         });
     }
-    if (newVehicleModel && newVehicleCapacity) {
+    if (newVehicleModel) {
         newVehicleModel.addEventListener("change", function () {
-            var selectedOpt = this.options[this.selectedIndex];
-            var cap = selectedOpt ? (selectedOpt.getAttribute("data-capacity") || "14") : "14";
-            newVehicleCapacity.value = cap;
+            populateFleetVariantsForModel(this.value);
         });
+    }
+    if (newVehicleVariant) {
+        newVehicleVariant.addEventListener("change", syncFleetVariantDetails);
     }
 
     if (saveNewVehicleBtn) {
         saveNewVehicleBtn.addEventListener("click", async function (e) {
             e.preventDefault();
-            var modelVal = newVehicleModel ? newVehicleModel.value : "";
+            var cat = window.RoverVehicleCatalog;
+            var baseModelVal = newVehicleModel ? newVehicleModel.value : "Toyota HiAce";
+            var variantVal = newVehicleVariant ? newVehicleVariant.value : "";
+            var variant = cat ? cat.findVariant(baseModelVal, variantVal) : null;
+            var canonicalModel = variant ? variant.canonicalModel : window.RoverDB.resolveCanonicalModel(baseModelVal);
+            var dailyRate = variant ? variant.dailyRatePhp : 5500;
             var plateVal = newVehiclePlate ? newVehiclePlate.value.trim().toUpperCase() : "";
             var rawHub = newVehicleHub ? newVehicleHub.value : "Manila Port Area";
             var hubZone = rawHub.toLowerCase().includes("clark") ? "Clark Logistics Hub" : "Manila Port Area";
@@ -425,7 +478,8 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             try {
                 var created = await window.RoverDB.createVehicle({
-                    model: modelVal,
+                    model: canonicalModel,
+                    daily_rate_php: dailyRate,
                     plate_number: plateVal,
                     gps_hub: rawHub || hubZone,
                     condition_status: isMaint ? "maintenance" : "operational",
@@ -436,7 +490,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 await loadFleetData();
                 closeAddModal();
                 if (addVehicleForm) addVehicleForm.reset();
-                if (newVehicleCapacity) newVehicleCapacity.value = "14";
+                initFleetCatalogDropdowns();
                 notify("Asset " + created.displayId + " (" + created.plate + ") registered to Supabase Fleet Registry.", "success");
             } catch (err) {
                 notify(window.RoverDB.sanitizeError(err, "Unable to register fleet vehicle."), "error");

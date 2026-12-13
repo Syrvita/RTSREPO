@@ -18,6 +18,121 @@
     let currentPage = 1;
     let currentGatePassReservationId = null;
     let adminManualRows = [];
+    const gatePassMapState = { map: null, markers: [], polylines: [] };
+    const tripDetailsMapState = { map: null, markers: [], polylines: [] };
+
+    function clearAdminMapOverlays(stateObj) {
+        stateObj.markers.forEach((m) => { if (m && typeof m.setMap === 'function') m.setMap(null); });
+        stateObj.markers = [];
+        stateObj.polylines.forEach((p) => { if (p && typeof p.setMap === 'function') p.setMap(null); });
+        stateObj.polylines = [];
+    }
+
+    async function renderAdminReadOnlyRouteMap(sectionEl, mapEl, metaEl, stateObj, r, hideWhenMissingCoords) {
+        if (!mapEl) return;
+        const hasCoords = Boolean(
+            r &&
+            window.RoverMaps &&
+            window.RoverMaps.hasValidCoords(r.pickup_lat, r.pickup_lng) &&
+            window.RoverMaps.hasValidCoords(r.destination_lat, r.destination_lng)
+        );
+
+        const parts = [];
+        if (r && r.estimated_distance_km !== null && r.estimated_distance_km !== undefined) {
+            parts.push(Number(r.estimated_distance_km).toFixed(1) + ' km');
+        }
+        if (r && r.estimated_duration_text) {
+            parts.push(r.estimated_duration_text);
+        }
+        if (metaEl) {
+            metaEl.textContent = parts.length > 0
+                ? (parts.join(' \u2022 '))
+                : (hasCoords ? 'Saved route coordinates available' : 'Route coordinates unavailable');
+        }
+
+        if (sectionEl && hideWhenMissingCoords && !hasCoords && parts.length === 0) {
+            sectionEl.style.display = 'none';
+            return;
+        }
+        if (sectionEl) sectionEl.style.display = 'flex';
+
+        if (!hasCoords) {
+            stateObj.map = null;
+            clearAdminMapOverlays(stateObj);
+            if (window.RoverMaps) {
+                window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    'Saved pickup and destination GPS coordinates are unavailable for this booking.'
+                );
+            }
+            return;
+        }
+
+        if (!window.RoverMaps || !window.RoverMaps.isConfigured()) {
+            stateObj.map = null;
+            clearAdminMapOverlays(stateObj);
+            if (window.RoverMaps) {
+                window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    'Configure a valid Google Maps API key in js/maps-config.js to preview the corridor route.'
+                );
+            }
+            return;
+        }
+
+        try {
+            const originPos = { lat: Number(r.pickup_lat), lng: Number(r.pickup_lng) };
+            const destPos = { lat: Number(r.destination_lat), lng: Number(r.destination_lng) };
+
+            if (!stateObj.map) {
+                stateObj.map = await window.RoverMaps.createMap(mapEl, {
+                    center: originPos,
+                    zoom: 12,
+                    disableDefaultUI: true,
+                    draggable: false,
+                    zoomControl: false,
+                    scrollwheel: false,
+                    gestureHandling: 'none'
+                });
+            } else if (window.google && window.google.maps && window.google.maps.event) {
+                window.google.maps.event.trigger(stateObj.map, 'resize');
+            }
+
+            clearAdminMapOverlays(stateObj);
+            const [pMarker, dMarker] = await Promise.all([
+                window.RoverMaps.createMarker(stateObj.map, {
+                    position: originPos,
+                    title: 'Pickup: ' + r.origin,
+                    label: 'A',
+                    color: '#15803D'
+                }),
+                window.RoverMaps.createMarker(stateObj.map, {
+                    position: destPos,
+                    title: 'Destination: ' + r.destination,
+                    label: 'B',
+                    color: '#B91C1C'
+                })
+            ]);
+            stateObj.markers.push(pMarker, dMarker);
+
+            const routeRes = await window.RoverMaps.computeAndDrawRoute(
+                stateObj.map,
+                stateObj.polylines,
+                originPos,
+                destPos
+            );
+            stateObj.polylines = routeRes.polylines || [];
+            if (metaEl && routeRes.distanceKm !== null) {
+                metaEl.textContent = routeRes.distanceKm.toFixed(1) + ' km \u2022 ' + (routeRes.durationText || '--');
+            }
+        } catch (_err) {
+            stateObj.map = null;
+            window.RoverMaps.renderFallbackNotice(
+                mapEl,
+                'Unable to render Google Maps route preview right now.'
+            );
+        }
+    }
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -340,6 +455,14 @@
         }
 
         document.getElementById('gatePassModal').style.display = 'flex';
+        renderAdminReadOnlyRouteMap(
+            document.getElementById('gatePassRouteSection'),
+            document.getElementById('gatePassRouteMap'),
+            document.getElementById('gatePassRouteMeta'),
+            gatePassMapState,
+            r,
+            false
+        );
     }
 
     async function handleConfirmGatePass() {
@@ -667,6 +790,14 @@
         }
 
         document.getElementById('tripDetailsModal').style.display = 'flex';
+        renderAdminReadOnlyRouteMap(
+            document.getElementById('tripDetailsRouteSection'),
+            document.getElementById('tripDetailsRouteMap'),
+            document.getElementById('tripDetailsRouteMeta'),
+            tripDetailsMapState,
+            r,
+            true
+        );
     }
 
     function exportAdminCsv() {

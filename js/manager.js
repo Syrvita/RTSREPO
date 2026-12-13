@@ -73,6 +73,80 @@
         var telemetryPage = 1;
         var selectedUnitId = null;
 
+        var corridorMap = null;
+        var corridorInfoWindow = null;
+        var corridorMarkers = [];
+        var corridorPolylines = [];
+        var modalMap = null;
+        var modalMarkers = [];
+        var modalPolylines = [];
+
+        function getCategoryPinColor(category) {
+            if (category === "intransit") return "#0284C7";
+            if (category === "staged") return "#D97706";
+            if (category === "maintenance") return "#D32F2F";
+            return "#10B981";
+        }
+
+        function buildVehicleInfoNode(u) {
+            var wrap = document.createElement("div");
+            wrap.className = "rover-map-infowindow";
+
+            var title = document.createElement("div");
+            title.className = "rover-map-iw-title";
+            title.textContent = u.displayId + " (" + u.plate + ")";
+            wrap.appendChild(title);
+
+            var line1 = document.createElement("div");
+            line1.className = "rover-map-iw-meta";
+            line1.textContent = u.model + " \u2022 " + u.operationalStatus;
+            wrap.appendChild(line1);
+
+            var line2 = document.createElement("div");
+            line2.className = "rover-map-iw-meta";
+            line2.textContent = u.corridor + " \u2022 " + u.speedKmh + " km/h";
+            wrap.appendChild(line2);
+
+            var line3 = document.createElement("div");
+            line3.className = "rover-map-iw-meta";
+            line3.textContent = "Driver: " + u.driverDisplay;
+            wrap.appendChild(line3);
+
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-table-action btn-sm";
+            btn.style.marginTop = "6px";
+            btn.textContent = "Inspect Telemetry";
+            btn.addEventListener("click", function () {
+                selectedUnitId = u.id;
+                openTelemetryModal(u.id);
+            });
+            wrap.appendChild(btn);
+            return wrap;
+        }
+
+        function clearCorridorMapOverlays() {
+            corridorMarkers.forEach(function (m) {
+                if (m && typeof m.setMap === "function") m.setMap(null);
+            });
+            corridorMarkers = [];
+            corridorPolylines.forEach(function (p) {
+                if (p && typeof p.setMap === "function") p.setMap(null);
+            });
+            corridorPolylines = [];
+        }
+
+        function clearModalMapOverlays() {
+            modalMarkers.forEach(function (m) {
+                if (m && typeof m.setMap === "function") m.setMap(null);
+            });
+            modalMarkers = [];
+            modalPolylines.forEach(function (p) {
+                if (p && typeof p.setMap === "function") p.setMap(null);
+            });
+            modalPolylines = [];
+        }
+
         function setText(id, val) {
             var el = document.getElementById(id);
             if (el) el.textContent = val === null || val === undefined ? "" : String(val);
@@ -150,30 +224,96 @@
             setText("kpiMaintenanceSub", kpis.maintenanceCount === 0 ? "Zero Signal Loss" : (kpis.maintenanceCount + " Flagged"));
         }
 
+        async function renderGoogleCorridorMap(filteredUnits) {
+            var mapEl = document.getElementById("managerCorridorGoogleMap");
+            if (!mapEl) return;
+
+            if (!window.RoverMaps || !window.RoverMaps.isConfigured()) {
+                corridorMap = null;
+                window.RoverMaps && window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Google Maps API key not configured in js/maps-config.js. Vehicle telemetry rows below remain fully active."
+                );
+                return;
+            }
+
+            try {
+                if (!corridorMap) {
+                    corridorMap = await window.RoverMaps.createMap(mapEl, {
+                        center: window.RoverMaps.METRO_MANILA_CENTER,
+                        zoom: 10
+                    });
+                    if (window.google && window.google.maps && window.google.maps.InfoWindow) {
+                        corridorInfoWindow = new window.google.maps.InfoWindow();
+                    }
+                }
+                clearCorridorMapOverlays();
+
+                var validUnits = filteredUnits.filter(function (u) {
+                    return window.RoverMaps.hasValidCoords(u.lat, u.lng);
+                });
+
+                for (var i = 0; i < validUnits.length; i++) {
+                    (function (unit) {
+                        return window.RoverMaps.createMarker(corridorMap, {
+                            position: { lat: Number(unit.lat), lng: Number(unit.lng) },
+                            title: unit.displayId + " (" + unit.plate + ")",
+                            label: String(unit.plate || unit.displayId).slice(-2),
+                            color: getCategoryPinColor(unit.telemetryCategory),
+                            scale: selectedUnitId === unit.id ? 13 : 10
+                        }).then(function (mw) {
+                            mw.addClickListener(function () {
+                                selectedUnitId = unit.id;
+                                if (corridorInfoWindow) {
+                                    corridorInfoWindow.setContent(buildVehicleInfoNode(unit));
+                                    corridorInfoWindow.open({ map: corridorMap, anchor: mw.raw });
+                                }
+                                drawSelectedTripPolylineOnCorridor(unit);
+                            });
+                            corridorMarkers.push(mw);
+                        });
+                    })(validUnits[i]);
+                }
+
+                var selectedUnit = selectedUnitId ? validUnits.find(function (x) { return x.id === selectedUnitId; }) : null;
+                if (selectedUnit) {
+                    await drawSelectedTripPolylineOnCorridor(selectedUnit);
+                }
+            } catch (_err) {
+                corridorMap = null;
+                window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Unable to initialize Google Maps corridor view. Telemetry table remains active."
+                );
+            }
+        }
+
+        async function drawSelectedTripPolylineOnCorridor(unit) {
+            if (!corridorMap || !window.RoverMaps || !unit || !unit.activeTrip) return;
+            var trip = unit.activeTrip;
+            if (!window.RoverMaps.hasValidCoords(trip.pickup_lat, trip.pickup_lng) ||
+                !window.RoverMaps.hasValidCoords(trip.destination_lat, trip.destination_lng)) {
+                return;
+            }
+            try {
+                var res = await window.RoverMaps.computeAndDrawRoute(
+                    corridorMap,
+                    corridorPolylines,
+                    { lat: Number(trip.pickup_lat), lng: Number(trip.pickup_lng) },
+                    { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) }
+                );
+                corridorPolylines = res.polylines || [];
+            } catch (_e) {
+                // Keep vehicle markers intact if route lookup fails
+            }
+        }
+
         function renderCorridorMap(filteredUnits) {
-            var markerLayer = document.getElementById("corridorMapMarkers");
             var rosterList = document.getElementById("telemetryMapRosterList");
             setText("mapVisibleUnitCount", filteredUnits.length + (filteredUnits.length === 1 ? " Unit Plotted" : " Units Plotted"));
             setText("rosterCountBadge", filteredUnits.length + " Units");
 
-            if (markerLayer) {
-                markerLayer.textContent = "";
-                filteredUnits.forEach(function (u) {
-                    var pin = document.createElement("button");
-                    pin.type = "button";
-                    pin.className = "map-vehicle-pin pin-" + u.telemetryCategory + (selectedUnitId === u.id ? " selected" : "");
-                    pin.style.left = u.mapX + "%";
-                    pin.style.top = u.mapY + "%";
-                    pin.title = u.displayId + " (" + u.plate + ") \u2014 " + u.corridor + " \u2022 " + u.speedKmh + " km/h";
-                    pin.setAttribute("data-unit-id", u.id);
-                    pin.textContent = u.plate.slice(-3);
-                    pin.addEventListener("click", function () {
-                        selectedUnitId = u.id;
-                        openTelemetryModal(u.id);
-                    });
-                    markerLayer.appendChild(pin);
-                });
-            }
+            renderGoogleCorridorMap(filteredUnits);
 
             if (rosterList) {
                 rosterList.textContent = "";
@@ -410,6 +550,114 @@
 
             var modal = document.getElementById("gpsTelemetryModal");
             if (modal) modal.classList.add("active");
+            renderTelemetryModalMap(u);
+        }
+
+        async function renderTelemetryModalMap(u) {
+            var mapEl = document.getElementById("modalTelemetryRouteMap");
+            var metaEl = document.getElementById("modalTelemetryRouteMeta");
+            if (!mapEl) return;
+
+            var trip = u.activeTrip;
+            var hasRouteCoords = Boolean(
+                trip &&
+                window.RoverMaps &&
+                window.RoverMaps.hasValidCoords(trip.pickup_lat, trip.pickup_lng) &&
+                window.RoverMaps.hasValidCoords(trip.destination_lat, trip.destination_lng)
+            );
+            var hasUnitCoords = Boolean(window.RoverMaps && window.RoverMaps.hasValidCoords(u.lat, u.lng));
+
+            if (metaEl) {
+                if (hasRouteCoords && trip.estimated_distance_km) {
+                    metaEl.textContent = trip.estimated_distance_km + " km \u2022 " + (trip.estimated_duration_text || "Active Route");
+                } else if (trip) {
+                    metaEl.textContent = trip.route + " (Saved route coordinates unavailable)";
+                } else {
+                    metaEl.textContent = u.gpsHub + " (" + Number(u.lat).toFixed(4) + ", " + Number(u.lng).toFixed(4) + ")";
+                }
+            }
+
+            if (!window.RoverMaps || !window.RoverMaps.isConfigured()) {
+                modalMap = null;
+                window.RoverMaps && window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Configure a Google Maps API key in js/maps-config.js to display the live unit map."
+                );
+                return;
+            }
+
+            if (!hasUnitCoords && !hasRouteCoords) {
+                modalMap = null;
+                window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Coordinates unavailable for this unit or dispatch record."
+                );
+                return;
+            }
+
+            try {
+                var center = hasUnitCoords
+                    ? { lat: Number(u.lat), lng: Number(u.lng) }
+                    : window.RoverMaps.METRO_MANILA_CENTER;
+
+                if (!modalMap) {
+                    modalMap = await window.RoverMaps.createMap(mapEl, {
+                        center: center,
+                        zoom: 13
+                    });
+                } else {
+                    if (window.google && window.google.maps && window.google.maps.event) {
+                        window.google.maps.event.trigger(modalMap, "resize");
+                    }
+                    modalMap.setCenter(center);
+                    modalMap.setZoom(13);
+                }
+
+                clearModalMapOverlays();
+
+                if (hasUnitCoords) {
+                    var unitMarker = await window.RoverMaps.createMarker(modalMap, {
+                        position: center,
+                        title: u.displayId + " (" + u.plate + ")",
+                        label: "U",
+                        color: getCategoryPinColor(u.telemetryCategory)
+                    });
+                    modalMarkers.push(unitMarker);
+                }
+
+                if (hasRouteCoords) {
+                    var pMarker = await window.RoverMaps.createMarker(modalMap, {
+                        position: { lat: Number(trip.pickup_lat), lng: Number(trip.pickup_lng) },
+                        title: "Pickup: " + trip.origin,
+                        label: "A",
+                        color: "#15803D"
+                    });
+                    var dMarker = await window.RoverMaps.createMarker(modalMap, {
+                        position: { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) },
+                        title: "Destination: " + trip.destination,
+                        label: "B",
+                        color: "#B91C1C"
+                    });
+                    modalMarkers.push(pMarker, dMarker);
+
+                    var routeRes = await window.RoverMaps.computeAndDrawRoute(
+                        modalMap,
+                        modalPolylines,
+                        { lat: Number(trip.pickup_lat), lng: Number(trip.pickup_lng) },
+                        { lat: Number(trip.destination_lat), lng: Number(trip.destination_lng) }
+                    );
+                    modalPolylines = routeRes.polylines || [];
+                    if (metaEl && routeRes.distanceKm !== null) {
+                        metaEl.textContent = routeRes.distanceKm + " km \u2022 " + (routeRes.durationText || "--");
+                    }
+                }
+            } catch (_err) {
+                modalMap = null;
+                window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Unable to render unit location map right now."
+                );
+            }
         }
 
         function closeTelemetryModal() {

@@ -56,6 +56,131 @@
         var currentSearch = "";
         var driverPage = 1;
         var activeModalAllocationId = null;
+        var driverRouteMap = null;
+        var driverRouteMarkers = [];
+        var driverRoutePolylines = [];
+
+        function clearDriverMapOverlays() {
+            driverRouteMarkers.forEach(function (m) {
+                if (m && typeof m.setMap === "function") m.setMap(null);
+            });
+            driverRouteMarkers = [];
+            driverRoutePolylines.forEach(function (p) {
+                if (p && typeof p.setMap === "function") p.setMap(null);
+            });
+            driverRoutePolylines = [];
+        }
+
+        async function renderDriverTripRoutePreview(alloc) {
+            var mapEl = document.getElementById("driverTripRouteMap");
+            var metaEl = document.getElementById("driverRouteMetaText");
+            var openLink = document.getElementById("driverOpenGoogleMapsLink");
+            if (!alloc) return;
+
+            var hasCoords = Boolean(
+                window.RoverMaps &&
+                window.RoverMaps.hasValidCoords(alloc.pickup_lat, alloc.pickup_lng) &&
+                window.RoverMaps.hasValidCoords(alloc.destination_lat, alloc.destination_lng)
+            );
+
+            if (openLink && window.RoverMaps) {
+                openLink.href = window.RoverMaps.buildGoogleMapsDirectionsUrl(
+                    alloc.pickup_lat,
+                    alloc.pickup_lng,
+                    alloc.destination_lat,
+                    alloc.destination_lng,
+                    alloc.origin,
+                    alloc.destination
+                );
+            }
+
+            if (metaEl) {
+                var parts = [];
+                if (alloc.estimated_distance_km !== null && alloc.estimated_distance_km !== undefined) {
+                    parts.push(Number(alloc.estimated_distance_km).toFixed(1) + " km");
+                }
+                if (alloc.estimated_duration_text) {
+                    parts.push(alloc.estimated_duration_text);
+                }
+                metaEl.textContent = parts.length > 0
+                    ? ("Estimated: " + parts.join(" \u2022 "))
+                    : (hasCoords ? "Route coordinates verified" : "Coordinates unavailable for this trip");
+            }
+
+            if (!mapEl) return;
+
+            if (!hasCoords) {
+                driverRouteMap = null;
+                clearDriverMapOverlays();
+                window.RoverMaps && window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Saved pickup and destination coordinates are unavailable for this trip. Use Open in Google Maps for address navigation."
+                );
+                return;
+            }
+
+            if (!window.RoverMaps || !window.RoverMaps.isConfigured()) {
+                driverRouteMap = null;
+                window.RoverMaps && window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Interactive route preview requires a Google Maps API key in js/maps-config.js. Use Open in Google Maps above."
+                );
+                return;
+            }
+
+            try {
+                var originPos = { lat: Number(alloc.pickup_lat), lng: Number(alloc.pickup_lng) };
+                var destPos = { lat: Number(alloc.destination_lat), lng: Number(alloc.destination_lng) };
+
+                if (!driverRouteMap) {
+                    driverRouteMap = await window.RoverMaps.createMap(mapEl, {
+                        center: originPos,
+                        zoom: 12,
+                        disableDefaultUI: true,
+                        draggable: false,
+                        zoomControl: false,
+                        scrollwheel: false,
+                        gestureHandling: "none"
+                    });
+                } else {
+                    if (window.google && window.google.maps && window.google.maps.event) {
+                        window.google.maps.event.trigger(driverRouteMap, "resize");
+                    }
+                }
+
+                clearDriverMapOverlays();
+                var pMarker = await window.RoverMaps.createMarker(driverRouteMap, {
+                    position: originPos,
+                    title: "Pickup: " + alloc.origin,
+                    label: "A",
+                    color: "#15803D"
+                });
+                var dMarker = await window.RoverMaps.createMarker(driverRouteMap, {
+                    position: destPos,
+                    title: "Destination: " + alloc.destination,
+                    label: "B",
+                    color: "#B91C1C"
+                });
+                driverRouteMarkers.push(pMarker, dMarker);
+
+                var routeRes = await window.RoverMaps.computeAndDrawRoute(
+                    driverRouteMap,
+                    driverRoutePolylines,
+                    originPos,
+                    destPos
+                );
+                driverRoutePolylines = routeRes.polylines || [];
+                if (metaEl && routeRes.distanceKm !== null) {
+                    metaEl.textContent = "Estimated: " + routeRes.distanceKm + " km \u2022 " + (routeRes.durationText || "--");
+                }
+            } catch (_err) {
+                driverRouteMap = null;
+                window.RoverMaps.renderFallbackNotice(
+                    mapEl,
+                    "Unable to render route map preview. Use Open in Google Maps above for directions."
+                );
+            }
+        }
 
         function setText(id, value) {
             var el = document.getElementById(id);
@@ -486,6 +611,7 @@
 
             var modal = document.getElementById("driverTripUpdateModal");
             if (modal) modal.classList.add("active");
+            renderDriverTripRoutePreview(alloc);
         }
 
         function closeTripModal() {
