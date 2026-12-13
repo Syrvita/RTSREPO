@@ -1452,6 +1452,27 @@
         }
         initials = initials.toUpperCase();
 
+        function applyAvatarNode(el, avatarUrl, fallbackInitials, isAdmin) {
+            if (!el) return;
+            if (isAdmin) el.style.backgroundColor = "#D32F2F";
+            var cleanUrl = avatarUrl ? String(avatarUrl).trim() : "";
+            el.textContent = "";
+            if (cleanUrl && /^https?:\/\//i.test(cleanUrl)) {
+                el.style.overflow = "hidden";
+                el.style.padding = "0";
+                var img = document.createElement("img");
+                img.src = cleanUrl;
+                img.alt = "Profile avatar";
+                img.style.cssText = "width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;";
+                img.addEventListener("error", function () {
+                    el.textContent = fallbackInitials;
+                });
+                el.appendChild(img);
+            } else {
+                el.textContent = fallbackInitials;
+            }
+        }
+
         var el;
         el = document.getElementById("userFullName");
         if (el) el.textContent = displayName;
@@ -1463,17 +1484,8 @@
             else el.textContent = formatLabel(roleLower).toUpperCase();
         }
 
-        el = document.getElementById("userAvatarInitials");
-        if (el) {
-            el.textContent = initials;
-            if (roleLower === "admin") el.style.backgroundColor = "#D32F2F";
-        }
-
-        el = document.getElementById("topNavAvatar");
-        if (el) {
-            el.textContent = initials;
-            if (roleLower === "admin") el.style.backgroundColor = "#D32F2F";
-        }
+        applyAvatarNode(document.getElementById("userAvatarInitials"), profile.avatar_url, initials, roleLower === "admin");
+        applyAvatarNode(document.getElementById("topNavAvatar"), profile.avatar_url, initials, roleLower === "admin");
 
         el = document.getElementById("clientNameWelcomeDisplay");
         if (el) el.textContent = displayName;
@@ -1485,6 +1497,9 @@
         if (el && profile.company_name) el.textContent = profile.company_name;
 
         el = document.getElementById("driverName");
+        if (el) el.textContent = (driver && driver.full_name) ? driver.full_name : displayName;
+
+        el = document.getElementById("topDriverName");
         if (el) el.textContent = (driver && driver.full_name) ? driver.full_name : displayName;
     }
 
@@ -1540,6 +1555,19 @@
 
         getCurrentContext: function () {
             return activeSessionCache;
+        },
+
+        updateCachedProfile: function (patch) {
+            if (!activeSessionCache || !activeSessionCache.profile) return null;
+            if (patch && typeof patch === "object") {
+                Object.assign(activeSessionCache.profile, patch);
+                if (patch.full_name && activeSessionCache.driver) {
+                    activeSessionCache.driver.full_name = patch.full_name;
+                    activeSessionCache.driver.name = patch.full_name;
+                }
+            }
+            syncHeaderUserIdentity(activeSessionCache);
+            return activeSessionCache.profile;
         },
 
         // =====================================================================
@@ -1774,7 +1802,7 @@
                 var user = userRes.data.user;
                 var profRes = await sb
                     .from("profiles")
-                    .select("id, email, full_name, role, account_status, company_name, contact_number, privacy_consent_at, created_at")
+                    .select("*")
                     .eq("id", user.id)
                     .single();
 

@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     // 1. Zero-Trust Server-Verified RBAC (Admin only)
     var sessionCtx = await window.RoverDB.requireAuth("admin");
     if (!sessionCtx) return;
+    if (window.RoverProfileSettings) window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
 
     function notify(msg, type) {
         if (window.ROVER_UI && typeof window.ROVER_UI.showToast === "function") {

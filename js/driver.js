@@ -47,6 +47,7 @@
     document.addEventListener("DOMContentLoaded", async function () {
         var sessionCtx = await window.RoverDB.requireAuth("driver");
         if (!sessionCtx) return;
+        if (window.RoverProfileSettings) window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
 
         var driverRecord = sessionCtx.driver;
         var profile = sessionCtx.profile;

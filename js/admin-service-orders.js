@@ -899,6 +899,7 @@
         try {
             currentSession = await window.RoverDB.requireAuth(['admin']);
             if (!currentSession) return;
+            if (window.RoverProfileSettings) window.RoverProfileSettings.init(currentSession.profile, currentSession.driver);
 
             updateClock();
             setInterval(updateClock, 30000);

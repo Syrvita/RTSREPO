@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     // 1. Server-Verified RBAC Route Protection (Client only)
     var sessionCtx = await window.RoverDB.requireAuth("client");
     if (!sessionCtx) return;
+    if (window.RoverProfileSettings) window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
 
     var reservationsCache = [];
     var notificationsCache = [];

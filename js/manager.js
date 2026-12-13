@@ -38,6 +38,7 @@
         // 1. Server-Verified RBAC (Manager or Admin)
         var sessionCtx = await window.RoverDB.requireAuth(["manager", "admin"]);
         if (!sessionCtx) return;
+        if (window.RoverProfileSettings) window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
 
         // Adapt sidebar safely for Admin oversight
         if (sessionCtx.profile.role === "admin") {
