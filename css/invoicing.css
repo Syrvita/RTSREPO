@@ -894,6 +894,136 @@
     margin-top: 4px;
 }
 
+.trip-summary-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 18px;
+}
+
+.trip-summary-meta-wide {
+    grid-column: 1 / -1;
+}
+
+.trip-multi-unit-list {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #E2E8F0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.trip-multi-unit-list[hidden] {
+    display: none;
+}
+
+.calc-disclosure-box {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    margin-top: 10px;
+    overflow: hidden;
+}
+
+.calc-toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #1E293B;
+    user-select: none;
+}
+
+.calc-toggle-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #15803D;
+    margin: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.calc-accordion-btn {
+    width: 100%;
+    height: auto;
+    min-height: 40px;
+    padding: 10px 12px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #1E293B;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease;
+}
+
+.calc-accordion-btn:hover {
+    background: #F1F5F9;
+}
+
+.calc-accordion-caret {
+    font-size: 0.85rem;
+    color: #475569;
+    transition: transform 0.15s ease;
+    display: inline-block;
+}
+
+.calc-accordion-btn[aria-expanded="true"] .calc-accordion-caret {
+    transform: rotate(180deg);
+}
+
+.calc-disclosure-body {
+    padding: 12px;
+    border-top: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.calc-disclosure-body[hidden] {
+    display: none;
+}
+
+.calc-disclosure-body .calc-row-2col,
+.calc-disclosure-body .calc-row-3col {
+    margin-bottom: 0;
+}
+
+.breakdown-line[hidden] {
+    display: none;
+}
+
+.discount-reason-note {
+    font-size: 0.78rem;
+    color: #475569;
+    margin-top: -4px;
+}
+
+.discount-reason-note[hidden] {
+    display: none;
+}
+
+.invoicing-cancel-btn {
+    border-color: #DC2626;
+    color: #DC2626;
+}
+
+.invoicing-cancel-btn:hover:not(:disabled) {
+    background-color: #FEF2F2;
+    border-color: #DC2626;
+    color: #B91C1C;
+}
+
 .modal-alert-box {
     margin-top: 10px;
     padding: 10px 12px;
@@ -1008,6 +1138,7 @@
 @media (max-width: 768px) {
     .invoicing-view .metrics-grid,
     .trip-detail-grid,
+    .trip-summary-meta,
     .calc-row-2col,
     .calc-row-3col {
         grid-template-columns: 1fr;

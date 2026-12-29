@@ -325,9 +325,15 @@
             if (!box) return;
             box.textContent = "";
 
+            if (!tel || tel.unitCount <= 1) {
+                box.hidden = true;
+                return;
+            }
+
+            box.hidden = false;
             var head = document.createElement("div");
-            head.style.cssText = "font-size:0.75rem;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.5rem;";
-            head.textContent = "Allocated Fleet Units Cross-Check (" + tel.unitCount + (tel.unitCount === 1 ? " Unit)" : " Units)");
+            head.style.cssText = "font-size:0.75rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.5rem;";
+            head.textContent = "Allocated Fleet Units (" + tel.unitCount + " Units)";
             box.appendChild(head);
 
             tel.unitDetails.forEach(function (u) {
@@ -379,10 +385,19 @@
             activeModalInvoiceId = inv.id;
             isModalReadOnly = row.category !== "pending";
 
-            setText("modalAuditInvoiceId", inv.invoiceId);
+            setText("modalAuditTitle", "Invoice Review \u2014 " + inv.invoiceId);
             setText("modalAuditBookingId", inv.reservationId);
             setText("modalAuditClient", inv.clientName);
             setText("modalAuditVehicle", tel.unitCount > 1 ? (tel.model + " (" + tel.unitCount + " Units)") : (tel.unitId + " \u2022 " + tel.model + " (" + tel.plate + ")"));
+            var uniqueDrivers = [];
+            (tel.unitDetails || []).forEach(function (u) {
+                var dn = String(u.driverName || "").trim();
+                if (dn && uniqueDrivers.indexOf(dn) === -1) uniqueDrivers.push(dn);
+            });
+            var driverDisplay = uniqueDrivers.length === 0
+                ? "Unassigned Driver"
+                : (uniqueDrivers.length <= 2 ? uniqueDrivers.join(", ") : (uniqueDrivers.length + " Drivers Assigned"));
+            setText("modalAuditDriver", driverDisplay);
             setText("modalAuditRoute", inv.route);
 
             var completionLabel = tel.completionTimestamp
@@ -409,10 +424,12 @@
             setText("auditLineTolls", formatPHP(inv.tollFees));
             setText("auditLineOvertime", formatPHP(inv.overtimeSurcharge));
             setText("auditLineGross", formatPHP(inv.grossSubtotal));
-            var hasDisc = inv.discountAmount > 0 || inv.discountValue > 0;
+            var hasDisc = Number(inv.discountAmount || 0) > 0 || Number(inv.discountValue || 0) > 0;
+            var discRowEl = document.getElementById("auditLineDiscountRow");
+            if (discRowEl) discRowEl.hidden = !hasDisc;
             var discLabelText = hasDisc
                 ? ("Corporate Discount (" + (inv.discountType === "percentage" ? ("Percentage: " + inv.discountValue + "%") : ("Fixed Amount: " + formatPHP(inv.discountValue))) + ")")
-                : "Corporate / Contractual Discount";
+                : "Corporate Discount";
             setText("auditLineDiscountLabel", discLabelText);
             setText("auditLineDiscount", "-" + formatPHP(inv.discountAmount));
 

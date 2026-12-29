@@ -102,6 +102,7 @@
                     slotLabel: alloc.slotLabel,
                     vehicleId: alloc.vehicle ? alloc.vehicle.displayId : "UNIT",
                     model: alloc.vehicleModel,
+                    variantModel: alloc.assignedVariantFullLabel || alloc.requestedVariantFullLabel || alloc.vehicleModel,
                     plate: alloc.vehiclePlate || "Unassigned",
                     driverName: alloc.driverName || "Unassigned Driver",
                     dailyRate: rate,
@@ -131,6 +132,7 @@
                 slotLabel: "Unit 1 of 1",
                 vehicleId: vehicle ? vehicle.displayId : "UNIT",
                 model: vehicleModel,
+                variantModel: vehicle ? (vehicle.variantFullLabel || vehicle.model) : vehicleModel,
                 plate: plate || "Unassigned",
                 driverName: res.driverName || "Unassigned Driver",
                 dailyRate: dailyRate,
@@ -490,30 +492,55 @@
             });
         }
 
+        function formatScheduleWindow12h(res) {
+            if (!res || !res.start_datetime) return (res && res.schedule) || "\u2014";
+            var st = new Date(res.start_datetime);
+            if (Number.isNaN(st.getTime())) return res.schedule || "\u2014";
+            var dateOpts = { month: "short", day: "2-digit", year: "numeric" };
+            var timeOpts = { hour: "2-digit", minute: "2-digit", hour12: true };
+            var startDateStr = st.toLocaleDateString("en-PH", dateOpts);
+            var startTimeStr = st.toLocaleTimeString("en-PH", timeOpts);
+            if (!res.end_datetime) return startDateStr + " \u2022 " + startTimeStr;
+            var en = new Date(res.end_datetime);
+            if (Number.isNaN(en.getTime())) return startDateStr + " \u2022 " + startTimeStr;
+            var endDateStr = en.toLocaleDateString("en-PH", dateOpts);
+            var endTimeStr = en.toLocaleTimeString("en-PH", timeOpts);
+            if (startDateStr === endDateStr) {
+                return startDateStr + " \u2022 " + startTimeStr + " \u2013 " + endTimeStr;
+            }
+            return startDateStr + " \u2022 " + startTimeStr + " \u2013 " + endDateStr + " \u2022 " + endTimeStr;
+        }
+
         function renderUnitBreakdownBox(tel) {
             var box = document.getElementById("modalInvUnitsBreakdown");
             if (!box) return;
             box.textContent = "";
 
+            if (!tel || tel.units <= 1) {
+                box.hidden = true;
+                return;
+            }
+
+            box.hidden = false;
             var header = document.createElement("div");
-            header.style.cssText = "font-size:0.75rem;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.5rem;";
-            header.textContent = "Per-Unit Charter & Odometer Breakdown (" + tel.units + (tel.units === 1 ? " Unit)" : " Units)");
+            header.style.cssText = "font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:2px;";
+            header.textContent = "Per-Unit Breakdown (" + tel.units + " Units)";
             box.appendChild(header);
 
             tel.unitBreakdowns.forEach(function (u) {
                 var row = document.createElement("div");
-                row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:0.45rem 0.625rem;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;margin-bottom:0.375rem;gap:0.75rem;flex-wrap:wrap;font-size:0.8125rem;";
+                row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:0.45rem 0.625rem;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;gap:0.75rem;flex-wrap:wrap;font-size:0.8125rem;";
 
                 var left = document.createElement("div");
                 left.style.cssText = "color:#1E293B;font-weight:600;";
-                left.textContent = u.slotLabel + ": " + u.model + " (" + u.plate + ")";
+                left.textContent = u.slotLabel + ": " + (u.variantModel || u.model) + " (" + u.plate + ")";
 
                 var mid = document.createElement("div");
                 mid.style.cssText = "color:#475569;font-size:0.75rem;";
                 var odoSpan = (u.startOdo !== null && u.endOdo !== null)
-                    ? (u.startOdo.toLocaleString() + " -> " + u.endOdo.toLocaleString() + " km (" + u.odoDelta + " km)")
+                    ? (u.startOdo.toLocaleString() + " \u2192 " + u.endOdo.toLocaleString() + " km (" + u.odoDelta + " km)")
                     : (u.odoDelta + " km logged");
-                mid.textContent = formatPHP(u.dailyRate) + "/day x " + u.billableDays + "d • " + odoSpan;
+                mid.textContent = formatPHP(u.dailyRate) + "/day \u00D7 " + u.billableDays + "d \u2022 " + odoSpan;
 
                 var right = document.createElement("div");
                 right.style.cssText = "font-weight:700;color:#1E293B;";
@@ -542,6 +569,8 @@
         }
 
         function readModalInputs() {
+            var discToggle = document.getElementById("toggleCorporateDiscount");
+            var discountEnabled = Boolean(discToggle && discToggle.checked);
             return {
                 baseRate: document.getElementById("calcBaseRateInput").value,
                 odometerDeltaKm: document.getElementById("calcOdometerDeltaInput").value,
@@ -549,9 +578,10 @@
                 excessKmRate: document.getElementById("calcExcessKmRateInput").value,
                 tollFees: document.getElementById("calcTollFeesInput").value,
                 overtimeSurcharge: document.getElementById("calcOvertimeInput").value,
-                discountMode: document.getElementById("calcDiscountModeSelect").value,
-                discountValue: document.getElementById("calcDiscountValueInput").value,
-                discountReason: document.getElementById("calcDiscountReasonInput").value,
+                discountEnabled: discountEnabled,
+                discountMode: discountEnabled ? document.getElementById("calcDiscountModeSelect").value : "fixed",
+                discountValue: discountEnabled ? document.getElementById("calcDiscountValueInput").value : 0,
+                discountReason: discountEnabled ? document.getElementById("calcDiscountReasonInput").value : "",
                 vatMode: document.getElementById("calcVatModeSelect").value
             };
         }
@@ -565,6 +595,10 @@
             setText("sumTollFees", formatPHP(totals.tollFees));
             setText("sumOvertime", formatPHP(totals.overtimeSurcharge));
             setText("sumGrossSubtotal", formatPHP(totals.grossSubtotal));
+            var discRowEl = document.getElementById("sumDiscountRow");
+            if (discRowEl) {
+                discRowEl.hidden = !(totals.discountAmount > 0);
+            }
             setText(
                 "sumDiscountLabel",
                 totals.discountAmount > 0
@@ -602,19 +636,23 @@
                  existingInv.billingStatusCode === "confirmed_released")
             );
 
-            setText("modalInvBookingId", res.displayId);
-            setText("modalInvNumberPreview", existingInv ? existingInv.invoiceId : "NEW-INVOICE");
+            var bookingTag = String(res.displayId || res.id || "").replace(/^#+/, "");
+            setText("modalInvoiceTitle", "Generate Invoice \u2014 #" + bookingTag);
             setText("modalInvClientName", res.client);
-            setText("modalInvVehicle", tel.units > 1 ? (res.unitSummary + " (" + tel.units + " Units)") : (tel.vehicleId + " \u2022 " + tel.vehicleModel + " (" + tel.plate + ")"));
-            setText("modalInvRoute", res.route);
+            setText("modalInvRoute", (res.origin && res.destination) ? (res.origin + " \u2192 " + res.destination) : res.route);
+            setText("modalInvWindow", formatScheduleWindow12h(res));
 
-            var actualNote = tel.overtimeHours > 0 ? (" (Actual: +" + tel.overtimeHours + "h late return)") : " (Actual: On-Time)";
-            setText("modalInvWindow", res.schedule + actualNote);
-
-            var odoText = (tel.units === 1 && tel.odoStart !== null && tel.odoEnd !== null)
-                ? (tel.odoStart.toLocaleString() + " \u2192 " + tel.odoEnd.toLocaleString() + " km (" + tel.odometerDeltaKm + " km)")
-                : (tel.odometerDeltaKm + " km total across " + tel.units + (tel.units === 1 ? " unit" : " units"));
-            setText("modalInvOdometer", odoText);
+            var vehOdoText;
+            if (tel.units === 1) {
+                var u0 = tel.unitBreakdowns[0];
+                var odoSeg = (u0.startOdo !== null && u0.endOdo !== null)
+                    ? (u0.startOdo.toLocaleString() + " \u2192 " + u0.endOdo.toLocaleString() + " km (" + u0.odoDelta + " km)")
+                    : (u0.odoDelta + " km logged");
+                vehOdoText = u0.vehicleId + " \u2022 " + (u0.variantModel || u0.model) + " (" + u0.plate + ") \u2022 " + odoSeg;
+            } else {
+                vehOdoText = tel.units + " Units (" + res.unitSummary + ") \u2022 " + tel.odometerDeltaKm + " km total";
+            }
+            setText("modalInvVehicleOdometer", vehOdoText);
 
             renderUnitBreakdownBox(tel);
 
@@ -649,6 +687,25 @@
                 : 0;
             document.getElementById("calcDiscountReasonInput").value = existingInv ? (existingInv.discountNotes || existingInv.discountReason || "") : "";
             document.getElementById("calcVatModeSelect").value = inferInvoiceVatMode(existingInv);
+
+            var hasSavedDiscount = Boolean(
+                existingInv &&
+                (Number(existingInv.discountAmount || 0) > 0 || Number(existingInv.discountValue || 0) > 0)
+            );
+            var discToggle = document.getElementById("toggleCorporateDiscount");
+            var discContainer = document.getElementById("discountFieldsContainer");
+            if (discToggle) {
+                discToggle.checked = hasSavedDiscount;
+                discToggle.disabled = isModalReadOnly;
+            }
+            if (discContainer) {
+                discContainer.hidden = !hasSavedDiscount;
+            }
+
+            var overrideBtn = document.getElementById("toggleRateOverridesBtn");
+            var overrideContainer = document.getElementById("rateOverridesContainer");
+            if (overrideBtn) overrideBtn.setAttribute("aria-expanded", "false");
+            if (overrideContainer) overrideContainer.hidden = true;
 
             setText("calcBaseRateHint", tel.units + " unit(s) \u00D7 " + tel.billableDays + " charter day(s) = " + formatPHP(tel.suggestedBaseRate));
             setText("calcOvertimeHint", tel.overtimeHours > 0
@@ -710,7 +767,7 @@
             var totals = calculateInvoiceTotals(inputs);
             var discountReason = String(inputs.discountReason || "").trim();
 
-            if ((Number(inputs.discountValue || 0) > 0 || totals.discountAmount > 0) && !discountReason) {
+            if (inputs.discountEnabled && (Number(inputs.discountValue || 0) > 0 || totals.discountAmount > 0) && !discountReason) {
                 if (alertEl) {
                     alertEl.hidden = false;
                     alertEl.textContent = "Discount Remarks are mandatory whenever a discount is applied (e.g. Corporate Volume Agreement).";
@@ -762,7 +819,8 @@
         [
             "calcBaseRateInput", "calcOdometerDeltaInput", "calcIncludedKmInput",
             "calcExcessKmRateInput", "calcTollFeesInput", "calcOvertimeInput",
-            "calcDiscountModeSelect", "calcDiscountValueInput", "calcVatModeSelect"
+            "calcDiscountModeSelect", "calcDiscountValueInput", "calcDiscountReasonInput",
+            "calcVatModeSelect"
         ].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) {
@@ -770,6 +828,37 @@
                 el.addEventListener("change", updateLiveBreakdown);
             }
         });
+
+        var toggleDiscountEl = document.getElementById("toggleCorporateDiscount");
+        if (toggleDiscountEl) {
+            toggleDiscountEl.addEventListener("change", function () {
+                var container = document.getElementById("discountFieldsContainer");
+                if (container) container.hidden = !this.checked;
+                if (!this.checked) {
+                    var valEl = document.getElementById("calcDiscountValueInput");
+                    var reasonEl = document.getElementById("calcDiscountReasonInput");
+                    if (valEl) valEl.value = "0";
+                    if (reasonEl) reasonEl.value = "";
+                    var alertEl = document.getElementById("invoiceValidationAlert");
+                    if (alertEl && !alertEl.hidden && alertEl.textContent.indexOf("Discount Remarks") !== -1) {
+                        alertEl.hidden = true;
+                        alertEl.textContent = "";
+                    }
+                }
+                updateLiveBreakdown();
+            });
+        }
+
+        var toggleRateOverridesBtn = document.getElementById("toggleRateOverridesBtn");
+        if (toggleRateOverridesBtn) {
+            toggleRateOverridesBtn.addEventListener("click", function () {
+                var container = document.getElementById("rateOverridesContainer");
+                if (!container) return;
+                var nextExpanded = container.hidden;
+                container.hidden = !nextExpanded;
+                this.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
+            });
+        }
 
         document.querySelectorAll("#billingFilterTabs .filter-btn").forEach(function (btn) {
             btn.addEventListener("click", function () {

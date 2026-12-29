@@ -186,13 +186,35 @@
     }
 
     function formatWindowDisplay(startIso, endIso) {
+        if (window.RoverFormat && typeof window.RoverFormat.formatScheduleRange === 'function') {
+            return window.RoverFormat.formatScheduleRange(startIso, endIso);
+        }
         if (!startIso) return '--';
         if (!endIso) return formatTs(startIso);
-        return formatTs(startIso) + ' to ' + formatTs(endIso);
+        return formatTs(startIso) + ' \u2013 ' + formatTs(endIso);
     }
 
     function getGatePassRef(r) {
         return r && r.confirmed_at ? ('GP-' + r.bareDisplayId) : null;
+    }
+
+    function isGatePassUnlocked(r) {
+        if (!r) return false;
+        const code = String(r.statusCode || '').toLowerCase();
+        if (['cancelled', 'submitted', 'needs_correction', 'pending_dispatch'].includes(code)) {
+            return false;
+        }
+        const activeSlots = Array.isArray(r.allocations)
+            ? r.allocations.filter((s) => s && s.unitStatusCode !== 'cancelled')
+            : [];
+        const requestedUnits = activeSlots.length > 0 ? activeSlots.length : Number(r.unitCount || 0);
+        const assignedUnits = activeSlots.length > 0
+            ? activeSlots.filter((s) => Boolean(s.vehicleId && s.driverId)).length
+            : Number(r.fullyAssignedCount || 0);
+        if (!(requestedUnits > 0 && assignedUnits >= requestedUnits)) {
+            return false;
+        }
+        return ['confirmed', 'dispatched', 'en_route', 'in_transit', 'completed'].includes(code) || Boolean(r.confirmed_at);
     }
 
     function updateClock() {
@@ -292,7 +314,7 @@
         if (!pageState.pageItems.length) {
             const tr = el('tr');
             const td = el('td', '', 'No dispatch orders match the selected filter criteria.');
-            td.colSpan = 6;
+            td.colSpan = 5;
             td.style.cssText = 'text-align:center;padding:2rem;color:#475569;';
             tr.appendChild(td);
             tbody.appendChild(tr);
@@ -305,81 +327,83 @@
             const gpRef = getGatePassRef(r);
 
             const tdRef = el('td');
-            const refEl = el('div', '', r.displayId);
+            const refEl = el('div', 'gate-cell-truncate', r.displayId);
             refEl.style.cssText = 'font-weight:700;color:#1E293B;';
-            const gateEl = el('div', 'cell-sub-text', gpRef ? 'Gate Pass: ' + gpRef : 'Gate Pass Pending');
+            refEl.title = r.displayId;
+            const gateEl = el('div', 'cell-sub-text gate-cell-truncate', gpRef ? 'Gate Pass: ' + gpRef : 'Gate Pass Pending');
             tdRef.appendChild(refEl);
             tdRef.appendChild(gateEl);
 
             const tdClient = el('td');
-            const orgEl = el('div', '', r.client);
+            const orgEl = el('div', 'gate-cell-truncate', r.client);
             orgEl.style.cssText = 'font-weight:600;color:#1E293B;';
-            const routeEl = el('div', 'cell-sub-text', r.route);
-            const winEl = el('div', 'cell-sub-text', formatWindowDisplay(r.startTime, r.endTime));
+            orgEl.title = r.client || '';
+            const routeEl = el('div', 'cell-sub-text gate-cell-truncate', r.route);
+            routeEl.title = r.route || '';
+            const winEl = el('div', 'cell-sub-text gate-cell-truncate', formatWindowDisplay(r.startTime, r.endTime));
+            winEl.title = winEl.textContent;
             tdClient.appendChild(orgEl);
             tdClient.appendChild(routeEl);
             tdClient.appendChild(winEl);
 
             const tdReq = el('td');
-            const sumEl = el('div', '', r.unitSummary);
+            const sumEl = el('div', 'gate-cell-truncate', r.unitSummary);
             sumEl.style.cssText = 'font-weight:600;color:#1E293B;';
+            sumEl.title = r.unitSummary || '';
             const progEl = el('div', 'cell-sub-text', (r.assignmentProgressText || '0 / 1 Units Assigned').trim());
             tdReq.appendChild(sumEl);
             tdReq.appendChild(progEl);
-
-            const tdAlloc = el('td');
-            const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
-            if (!activeSlots.length || activeSlots.every((s) => !s.vehicleId && !s.driverId)) {
-                tdAlloc.appendChild(el('span', 'badge badge-neutral', 'Unstaged'));
-            } else {
-                const stack = el('div', '');
-                stack.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
-                activeSlots.slice(0, 3).forEach((s) => {
-                    const plateStr = s.vehiclePlate !== 'Unassigned' ? s.vehiclePlate : 'No Unit';
-                    const line = el('div', 'cell-subtext', ('Unit ' + s.slotNumber + ': ' + plateStr + ' \u2014 ' + (s.driverName || 'Unassigned Driver')).trim());
-                    line.style.color = '#1E293B';
-                    stack.appendChild(line);
-                });
-                if (activeSlots.length > 3) {
-                    const extra = el('div', 'cell-sub-text', '+' + (activeSlots.length - 3) + ' more unit(s)');
-                    stack.appendChild(extra);
-                }
-                tdAlloc.appendChild(stack);
+            const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled' && (s.vehicleId || s.driverId));
+            activeSlots.slice(0, 2).forEach((s) => {
+                const plateStr = s.vehiclePlate && s.vehiclePlate !== 'Unassigned' ? s.vehiclePlate : 'No Unit';
+                const txt = ('U' + s.slotNumber + ': ' + plateStr + ' \u2014 ' + (s.driverName || 'Unassigned Driver')).trim();
+                const line = el('div', 'cell-sub-text gate-cell-truncate', txt);
+                line.title = txt;
+                tdReq.appendChild(line);
+            });
+            if (activeSlots.length > 2) {
+                tdReq.appendChild(el('div', 'cell-sub-text', '+' + (activeSlots.length - 2) + ' more unit(s)'));
             }
 
             const tdStatus = el('td');
             const statusText = gpRef && r.statusCode === 'driver_assigned'
                 ? 'Gate Pass Cleared'
                 : window.RoverFormat.formatLabel(r.statusCode);
-            tdStatus.appendChild(el('span', formatBadgeClass(r.statusCode, r.confirmed_at), statusText));
+            tdStatus.appendChild(el('span', formatBadgeClass(r.statusCode, r.confirmed_at) + ' gate-status-pill', statusText));
 
             const tdActions = el('td');
             tdActions.style.textAlign = 'right';
-            const btns = el('div', '');
-            btns.style.cssText = 'display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;';
+            const btns = el('div', 'gate-actions-cell');
 
-            if (['driver_assigned', 'pending_dispatch', 'submitted'].includes(r.statusCode)) {
-                const btnLabel = gpRef
-                    ? 'Gate Pass Details'
-                    : (r.statusCode === 'driver_assigned' ? 'Issue Gate Pass' : 'Review Staging');
-                const cls = gpRef ? 'btn btn-secondary btn-sm' : 'btn btn-table-action btn-sm';
-                const btnGate = el('button', cls, btnLabel);
-                btnGate.type = 'button';
-                btnGate.addEventListener('click', () => openGatePassModal(r.id));
-                btns.appendChild(btnGate);
+            const btnReview = el('button', 'btn btn-table-action btn-sm btn-gate-review', 'Review');
+            btnReview.type = 'button';
+            btnReview.addEventListener('click', () => openGatePassModal(r.id));
+            btns.appendChild(btnReview);
+
+            const gatePassUnlocked = isGatePassUnlocked(r);
+            const btnGatePass = el('button', 'btn btn-secondary btn-sm btn-gate-pass', 'Gate Pass');
+            btnGatePass.type = 'button';
+            if (!gatePassUnlocked) {
+                btnGatePass.disabled = true;
+                btnGatePass.setAttribute('aria-disabled', 'true');
+                btnGatePass.classList.add('btn-gate-pass-locked');
+                btnGatePass.title = 'Available after fleet assignment and gate clearance';
+            } else {
+                btnGatePass.disabled = false;
+                btnGatePass.setAttribute('aria-disabled', 'false');
+                btnGatePass.title = 'Open printable Gate Pass & Manifest';
             }
-
-            const btnManifest = el('button', 'btn btn-secondary btn-sm', 'Manifest');
-            btnManifest.type = 'button';
-            btnManifest.addEventListener('click', () => openTripDetailsModal(r.id));
-            btns.appendChild(btnManifest);
+            btnGatePass.addEventListener('click', () => {
+                if (!gatePassUnlocked || btnGatePass.disabled) return;
+                openTripDetailsModal(r.id);
+            });
+            btns.appendChild(btnGatePass);
 
             tdActions.appendChild(btns);
 
             tr.appendChild(tdRef);
             tr.appendChild(tdClient);
             tr.appendChild(tdReq);
-            tr.appendChild(tdAlloc);
             tr.appendChild(tdStatus);
             tr.appendChild(tdActions);
             tbody.appendChild(tr);
@@ -850,7 +874,7 @@
 
     function openTripDetailsModal(reservationId) {
         const r = allReservations.find((x) => x.id === reservationId);
-        if (!r) return;
+        if (!r || !isGatePassUnlocked(r)) return;
         const gpRef = getGatePassRef(r);
 
         document.getElementById('tripModalBookingId').textContent = r.displayId;

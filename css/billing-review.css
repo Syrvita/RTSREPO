@@ -788,6 +788,36 @@
     gap: 10px 18px;
 }
 
+.crosscheck-item-wide {
+    grid-column: 1 / -1;
+}
+
+.allocation-breakdown-box {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+
+.allocation-breakdown-box[hidden] {
+    display: none;
+}
+
+.ledger-row[hidden] {
+    display: none;
+}
+
+.billing-return-btn {
+    border-color: #DC2626;
+    color: #DC2626;
+}
+
+.billing-return-btn:hover:not(:disabled) {
+    background-color: #FEF2F2;
+    border-color: #DC2626;
+    color: #B91C1C;
+}
+
 .crosscheck-item {
     display: flex;
     flex-direction: column;

@@ -339,6 +339,16 @@
         return cleaned || base || "document";
     }
 
+    function formatTime12h(d) {
+        var rawH = d.getHours();
+        var ampm = rawH >= 12 ? "PM" : "AM";
+        var h12 = rawH % 12;
+        if (h12 === 0) h12 = 12;
+        var hh = h12 < 10 ? ("0" + h12) : String(h12);
+        var mm = d.getMinutes() < 10 ? ("0" + d.getMinutes()) : String(d.getMinutes());
+        return hh + ":" + mm + " " + ampm;
+    }
+
     function formatScheduleTimestamp(isoStr) {
         if (!isoStr) return "Not Set";
         var d = new Date(isoStr);
@@ -347,13 +357,23 @@
         var mo = months[d.getMonth()];
         var day = d.getDate() < 10 ? ("0" + d.getDate()) : String(d.getDate());
         var yr = d.getFullYear();
-        var rawH = d.getHours();
-        var ampm = rawH >= 12 ? "PM" : "AM";
-        var h12 = rawH % 12;
-        if (h12 === 0) h12 = 12;
-        var hh = h12 < 10 ? ("0" + h12) : String(h12);
-        var mm = d.getMinutes() < 10 ? ("0" + d.getMinutes()) : String(d.getMinutes());
-        return mo + " " + day + ", " + yr + " \u2022 " + hh + ":" + mm + " " + ampm;
+        return mo + " " + day + ", " + yr + " \u2022 " + formatTime12h(d);
+    }
+
+    function formatScheduleRange(startIso, endIso) {
+        if (!startIso) return "--";
+        var s = new Date(startIso);
+        if (Number.isNaN(s.getTime())) return String(startIso);
+        if (!endIso) return formatScheduleTimestamp(startIso);
+        var e = new Date(endIso);
+        if (Number.isNaN(e.getTime())) return formatScheduleTimestamp(startIso);
+        var sameDay = s.getFullYear() === e.getFullYear() &&
+            s.getMonth() === e.getMonth() &&
+            s.getDate() === e.getDate();
+        if (sameDay) {
+            return formatScheduleTimestamp(startIso) + " \u2013 " + formatTime12h(e);
+        }
+        return formatScheduleTimestamp(startIso) + " \u2013 " + formatScheduleTimestamp(endIso);
     }
 
     var RoverFormat = {
@@ -364,6 +384,7 @@
         formatIgnitionLabel: formatIgnitionLabel,
         formatCurrencyPhp: formatCurrencyPhp,
         formatScheduleTimestamp: formatScheduleTimestamp,
+        formatScheduleRange: formatScheduleRange,
         cleanFileName: cleanFileName
     };
 

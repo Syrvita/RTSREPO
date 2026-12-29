@@ -161,20 +161,26 @@
                     </div>
 
                     <div style="overflow-x: auto;">
-                        <table class="data-table">
+                        <table class="data-table gate-clearance-table">
+                            <colgroup>
+                                <col class="col-ref">
+                                <col class="col-client">
+                                <col class="col-fleet">
+                                <col class="col-status">
+                                <col class="col-actions">
+                            </colgroup>
                             <thead>
                                 <tr>
                                     <th>Reference</th>
                                     <th>Client &amp; Corridor</th>
                                     <th>Fleet Requirements</th>
-                                    <th>Staged Allocation</th>
                                     <th>Status</th>
-                                    <th style="text-align: right;">Governance Action</th>
+                                    <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="adminDispatchTableBody">
                                 <tr>
-                                    <td colspan="6" style="text-align: center; padding: 2rem; color: #475569;">Loading dispatch clearance queue...</td>
+                                    <td colspan="5" style="text-align: center; padding: 2rem; color: #475569;">Loading dispatch clearance queue...</td>
                                 </tr>
                             </tbody>
                         </table>

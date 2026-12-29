@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://*.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Trip Fee, Surcharge &amp; Invoice Calculation Engine</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/invoicing.css">
@@ -188,13 +188,7 @@
                         </svg>
                     </div>
                     <div>
-                        <h3 id="modalInvoiceTitle">Trip Fee, Surcharge &amp; Invoice Calculation Engine</h3>
-                        <div class="modal-header-sub">
-                            <span>TARGET BOOKING:</span>
-                            <strong id="modalInvBookingId">#RQ-0000</strong>
-                            <span>&bull;</span>
-                            <strong id="modalInvNumberPreview">INV-NEW</strong>
-                        </div>
+                        <h3 id="modalInvoiceTitle">Generate Invoice &mdash; #RQ-0000</h3>
                     </div>
                 </div>
                 <div class="modal-header-right">
@@ -204,106 +198,114 @@
 
             <!-- Modal Body -->
             <div class="modal-body-content">
-                <!-- Read-Only Trip & Telemetry Summary -->
+                <!-- Single Compact Trip & Telemetry Summary Strip -->
                 <div class="trip-summary-card">
                     <div class="trip-summary-top">
-                        <div>
-                            <span class="summary-eyebrow">COMPLETED TRIP &amp; TELEMETRY SUMMARY</span>
-                            <div class="summary-client-title" id="modalInvClientName">—</div>
-                        </div>
-                        <span class="pill-status" id="modalInvStatusPill">—</span>
+                        <div class="summary-client-title" id="modalInvClientName">&mdash;</div>
+                        <span class="pill-status" id="modalInvStatusPill">&mdash;</span>
                     </div>
-                    <div class="trip-detail-grid">
+                    <div class="trip-summary-meta">
                         <div class="trip-detail-item">
-                            <span class="detail-label">COMMERCIAL UNIT &amp; LTO PLATE</span>
-                            <span class="detail-value" id="modalInvVehicle">—</span>
+                            <span class="detail-label">ROUTE</span>
+                            <span class="detail-value" id="modalInvRoute">&mdash;</span>
                         </div>
                         <div class="trip-detail-item">
-                            <span class="detail-label">ROUTE CORRIDOR</span>
-                            <span class="detail-value" id="modalInvRoute">—</span>
+                            <span class="detail-label">SCHEDULE WINDOW</span>
+                            <span class="detail-value" id="modalInvWindow">&mdash;</span>
                         </div>
-                        <div class="trip-detail-item">
-                            <span class="detail-label">SCHEDULED VS. ACTUAL WINDOW</span>
-                            <span class="detail-value" id="modalInvWindow">—</span>
-                        </div>
-                        <div class="trip-detail-item">
-                            <span class="detail-label">ODOMETER TELEMETRY</span>
-                            <span class="detail-value mono-value" id="modalInvOdometer">—</span>
+                        <div class="trip-detail-item trip-summary-meta-wide">
+                            <span class="detail-label">VEHICLE &amp; ODOMETER</span>
+                            <span class="detail-value mono-value" id="modalInvVehicleOdometer">&mdash;</span>
                         </div>
                     </div>
+                    <div id="modalInvUnitsBreakdown" class="trip-multi-unit-list" hidden></div>
                 </div>
-                <div id="modalInvUnitsBreakdown" class="allocation-breakdown-box"></div>
 
                 <!-- Interactive Line-Item Fee & Surcharge Calculator -->
                 <div class="calculator-grid">
-                    <!-- Left Column: Inputs -->
+                    <!-- Left Column: Inputs with Progressive Disclosure -->
                     <div class="calculator-inputs-card">
                         <div class="section-label-row">
-                            <span class="section-label">ITEMIZED FEE &amp; SURCHARGE INPUTS (PHP)</span>
+                            <span class="section-label">FEE &amp; SURCHARGE INPUTS (PHP)</span>
                             <span class="section-rule-hint" id="modalEditModeHint">Live Recalculation</span>
                         </div>
 
+                        <!-- Primary Visible Inputs -->
                         <div class="calc-row-2col">
                             <div class="form-field-group">
-                                <label for="calcBaseRateInput" class="field-label">Base Vehicle Rental Rate (&#8369;)</label>
-                                <input type="number" id="calcBaseRateInput" class="field-input mono-value" min="0" step="0.01">
-                                <span class="field-helper" id="calcBaseRateHint">Auto-populated by van tier &amp; charter days</span>
-                            </div>
-                            <div class="form-field-group">
-                                <label for="calcTollFeesInput" class="field-label">Expressways &amp; Toll Fees (&#8369;)</label>
+                                <label for="calcTollFeesInput" class="field-label">EXPRESSWAYS &amp; TOLL FEES (&#8369;)</label>
                                 <input type="number" id="calcTollFeesInput" class="field-input mono-value" min="0" step="0.01">
                                 <span class="field-helper">NLEX / SLEX / Skyway / NAIAX pass-through</span>
                             </div>
-                        </div>
-
-                        <div class="calc-row-3col">
                             <div class="form-field-group">
-                                <label for="calcOdometerDeltaInput" class="field-label">Total Distance (km)</label>
-                                <input type="number" id="calcOdometerDeltaInput" class="field-input mono-value" min="0" step="1">
-                            </div>
-                            <div class="form-field-group">
-                                <label for="calcIncludedKmInput" class="field-label">Base Allowance (km)</label>
-                                <input type="number" id="calcIncludedKmInput" class="field-input mono-value" min="0" step="1" value="80">
-                            </div>
-                            <div class="form-field-group">
-                                <label for="calcExcessKmRateInput" class="field-label">Excess Rate (&#8369;/km)</label>
-                                <input type="number" id="calcExcessKmRateInput" class="field-input mono-value" min="0" step="1" value="35">
-                            </div>
-                        </div>
-
-                        <div class="calc-row-2col">
-                            <div class="form-field-group">
-                                <label for="calcOvertimeInput" class="field-label">Overtime / Standby / Late Surcharge (&#8369;)</label>
+                                <label for="calcOvertimeInput" class="field-label">OVERTIME / STANDBY SURCHARGE (&#8369;)</label>
                                 <input type="number" id="calcOvertimeInput" class="field-input mono-value" min="0" step="0.01">
                                 <span class="field-helper" id="calcOvertimeHint">Computed from late drop-off or manual entry</span>
                             </div>
-                            <div class="form-field-group">
-                                <label for="calcVatModeSelect" class="field-label">12% Philippine VAT Handling</label>
-                                <select id="calcVatModeSelect" class="field-select">
-                                    <option value="exclusive">VAT Exclusive (+12% Added)</option>
-                                    <option value="inclusive">VAT Inclusive (12% Included)</option>
-                                </select>
+                        </div>
+
+                        <!-- Collapsible Toggle 1: Corporate Discount -->
+                        <div class="calc-disclosure-box">
+                            <label class="calc-toggle-label" for="toggleCorporateDiscount">
+                                <input type="checkbox" id="toggleCorporateDiscount">
+                                <span>Apply Corporate Discount</span>
+                            </label>
+                            <div id="discountFieldsContainer" class="calc-disclosure-body" hidden>
+                                <div class="calc-row-2col">
+                                    <div class="form-field-group">
+                                        <label for="calcDiscountModeSelect" class="field-label">DISCOUNT TYPE</label>
+                                        <select id="calcDiscountModeSelect" class="field-select">
+                                            <option value="fixed">Fixed Amount (PHP)</option>
+                                            <option value="percentage">Percentage (%)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-field-group">
+                                        <label for="calcDiscountValueInput" class="field-label">DISCOUNT VALUE</label>
+                                        <input type="number" id="calcDiscountValueInput" class="field-input mono-value" min="0" step="0.01" value="0">
+                                    </div>
+                                </div>
+                                <div class="form-field-group">
+                                    <label for="calcDiscountReasonInput" class="field-label">DISCOUNT REMARKS <span class="required-if-discount">(Required if Discount Value &gt; 0)</span></label>
+                                    <input type="text" id="calcDiscountReasonInput" class="field-input" placeholder="e.g. Corporate Volume Agreement">
+                                </div>
                             </div>
                         </div>
 
-                        <!-- Corporate / Contractual Discount Section -->
-                        <div class="discount-box">
-                            <div class="calc-row-2col">
-                                <div class="form-field-group">
-                                    <label for="calcDiscountModeSelect" class="field-label">Discount Type</label>
-                                    <select id="calcDiscountModeSelect" class="field-select">
-                                        <option value="fixed">Fixed Amount (PHP)</option>
-                                        <option value="percentage">Percentage (%)</option>
-                                    </select>
+                        <!-- Collapsible Toggle 2: Override Standard Rates & VAT -->
+                        <div class="calc-disclosure-box">
+                            <button type="button" id="toggleRateOverridesBtn" class="calc-accordion-btn" aria-expanded="false" aria-controls="rateOverridesContainer">
+                                <span>Override Standard Rates &amp; VAT</span>
+                                <span class="calc-accordion-caret" aria-hidden="true">&#9662;</span>
+                            </button>
+                            <div id="rateOverridesContainer" class="calc-disclosure-body" hidden>
+                                <div class="calc-row-2col">
+                                    <div class="form-field-group">
+                                        <label for="calcBaseRateInput" class="field-label">BASE VEHICLE RENTAL RATE (&#8369;)</label>
+                                        <input type="number" id="calcBaseRateInput" class="field-input mono-value" min="0" step="0.01">
+                                        <span class="field-helper" id="calcBaseRateHint">Auto-populated by van tier &amp; charter days</span>
+                                    </div>
+                                    <div class="form-field-group">
+                                        <label for="calcVatModeSelect" class="field-label">12% PHILIPPINE VAT HANDLING</label>
+                                        <select id="calcVatModeSelect" class="field-select">
+                                            <option value="exclusive">VAT Exclusive (+12% Added)</option>
+                                            <option value="inclusive">VAT Inclusive (12% Included)</option>
+                                        </select>
+                                    </div>
                                 </div>
-                                <div class="form-field-group">
-                                    <label for="calcDiscountValueInput" class="field-label">Discount Value</label>
-                                    <input type="number" id="calcDiscountValueInput" class="field-input mono-value" min="0" step="0.01" value="0">
+                                <div class="calc-row-3col">
+                                    <div class="form-field-group">
+                                        <label for="calcOdometerDeltaInput" class="field-label">TOTAL DISTANCE (KM)</label>
+                                        <input type="number" id="calcOdometerDeltaInput" class="field-input mono-value" min="0" step="1">
+                                    </div>
+                                    <div class="form-field-group">
+                                        <label for="calcIncludedKmInput" class="field-label">BASE ALLOWANCE (KM)</label>
+                                        <input type="number" id="calcIncludedKmInput" class="field-input mono-value" min="0" step="1" value="80">
+                                    </div>
+                                    <div class="form-field-group">
+                                        <label for="calcExcessKmRateInput" class="field-label">EXCESS RATE (&#8369;/KM)</label>
+                                        <input type="number" id="calcExcessKmRateInput" class="field-input mono-value" min="0" step="1" value="35">
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="form-field-group">
-                                <label for="calcDiscountReasonInput" class="field-label">Discount Remarks <span class="required-if-discount">(Required if Discount Value &gt; 0)</span></label>
-                                <input type="text" id="calcDiscountReasonInput" class="field-input" placeholder="e.g. Corporate Volume Agreement">
                             </div>
                         </div>
 
@@ -338,7 +340,7 @@
                                 <span>Gross Subtotal</span>
                                 <strong class="mono-value" id="sumGrossSubtotal">&#8369;0.00</strong>
                             </div>
-                            <div class="breakdown-line discount-line">
+                            <div class="breakdown-line discount-line" id="sumDiscountRow" hidden>
                                 <span id="sumDiscountLabel">Corporate Discount</span>
                                 <strong class="mono-value" id="sumDiscount">-&#8369;0.00</strong>
                             </div>
@@ -364,9 +366,9 @@
                     Generated invoices forward directly to Admin Review.
                 </div>
                 <div class="footer-action-buttons">
-                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="cancelInvoiceModalBtn">Cancel</button>
-                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="saveDraftInvoiceBtn">Save Draft</button>
-                    <button type="button" class="btn btn-primary btn-primary-crimson" id="submitInvoiceAdminBtn">Generate &amp; Submit Invoice for Admin Review</button>
+                    <button type="button" class="btn btn-danger-outline invoicing-cancel-btn" id="cancelInvoiceModalBtn">Cancel</button>
+                    <button type="button" class="btn btn-secondary" id="saveDraftInvoiceBtn">Save Draft</button>
+                    <button type="button" class="btn btn-success" id="submitInvoiceAdminBtn">Submit Invoice</button>
                 </div>
             </div>
         </div>

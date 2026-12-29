@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://*.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Admin Billing Review &amp; Client Release Gate</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/billing-review.css">
@@ -182,11 +182,7 @@
                         </svg>
                     </div>
                     <div>
-                        <h3 id="modalAuditTitle">Admin Billing Report Review &amp; Client Release Gate</h3>
-                        <div class="modal-header-sub">
-                            <span>AUDIT TARGET:</span>
-                            <strong id="modalAuditInvoiceId">INV-2026-0000</strong>
-                        </div>
+                        <h3 id="modalAuditTitle">Invoice Review &mdash; INV-2026-0000</h3>
                     </div>
                 </div>
                 <div class="modal-header-right">
@@ -196,46 +192,50 @@
 
             <!-- Modal Body -->
             <div class="modal-body-content">
-                <!-- Source Telemetry & Reservation Cross-Check Block -->
+                <!-- Trip & Submission Summary Card -->
                 <div class="crosscheck-summary-card">
                     <div class="crosscheck-top">
                         <div>
-                            <span class="summary-eyebrow">SOURCE TELEMETRY &amp; RESERVATION CROSS-CHECK</span>
+                            <span class="summary-eyebrow">Trip &amp; Submission Summary</span>
                             <div class="summary-client-name">
                                 <span id="modalAuditBookingId">#RQ-0000</span>
                                 <span>&bull;</span>
-                                <span id="modalAuditClient">—</span>
+                                <span id="modalAuditClient">&mdash;</span>
                             </div>
                         </div>
-                        <span class="pill-status" id="modalAuditStatusPill">—</span>
+                        <span class="pill-status" id="modalAuditStatusPill">&mdash;</span>
                     </div>
                     <div class="crosscheck-detail-grid">
                         <div class="crosscheck-item">
-                            <span class="detail-label">COMMERCIAL VEHICLE &amp; LTO PLATE</span>
-                            <span class="detail-value" id="modalAuditVehicle">—</span>
+                            <span class="detail-label">VEHICLE &amp; LTO PLATE</span>
+                            <span class="detail-value" id="modalAuditVehicle">&mdash;</span>
+                        </div>
+                        <div class="crosscheck-item">
+                            <span class="detail-label">ASSIGNED DRIVER</span>
+                            <span class="detail-value" id="modalAuditDriver">&mdash;</span>
                         </div>
                         <div class="crosscheck-item">
                             <span class="detail-label">ROUTE CORRIDOR</span>
-                            <span class="detail-value" id="modalAuditRoute">—</span>
+                            <span class="detail-value" id="modalAuditRoute">&mdash;</span>
                         </div>
                         <div class="crosscheck-item">
-                            <span class="detail-label">TRIP COMPLETION &amp; ODOMETER DELTA</span>
-                            <span class="detail-value mono-value" id="modalAuditTelemetry">—</span>
+                            <span class="detail-label">ODOMETER DELTA</span>
+                            <span class="detail-value mono-value" id="modalAuditTelemetry">&mdash;</span>
                         </div>
-                        <div class="crosscheck-item">
+                        <div class="crosscheck-item crosscheck-item-wide">
                             <span class="detail-label">MANAGER SUBMISSION</span>
-                            <span class="detail-value" id="modalAuditSubmittedMeta">—</span>
+                            <span class="detail-value" id="modalAuditSubmittedMeta">&mdash;</span>
                         </div>
                     </div>
                 </div>
-                <div id="modalAuditUnitsBreakdown" class="allocation-breakdown-box"></div>
+                <div id="modalAuditUnitsBreakdown" class="allocation-breakdown-box" hidden></div>
 
                 <!-- Two-Column Audit Breakdown & Admin Decision -->
                 <div class="audit-workspace-grid">
-                    <!-- Left: Read-Only Itemized Financial Breakdown Ledger -->
+                    <!-- Left: Read-Only Billing Breakdown -->
                     <div class="audit-ledger-card">
                         <div class="section-label-row">
-                            <span class="section-label">ITEMIZED FINANCIAL BREAKDOWN LEDGER (PHP)</span>
+                            <span class="section-label">Billing Breakdown</span>
                             <span class="section-rule-hint">Read-Only Audit View</span>
                         </div>
                         <div class="ledger-rows">
@@ -260,8 +260,8 @@
                                 <span>Gross Subtotal</span>
                                 <strong class="mono-value" id="auditLineGross">&#8369;0.00</strong>
                             </div>
-                            <div class="ledger-row discount-row">
-                                <span id="auditLineDiscountLabel">Corporate / Contractual Discount</span>
+                            <div class="ledger-row discount-row" id="auditLineDiscountRow" hidden>
+                                <span id="auditLineDiscountLabel">Corporate Discount</span>
                                 <strong class="mono-value" id="auditLineDiscount">-&#8369;0.00</strong>
                             </div>
                             <div class="discount-reason-note" id="auditLineDiscountReason" hidden></div>
@@ -277,10 +277,10 @@
                         </div>
                     </div>
 
-                    <!-- Right: Admin Audit Decision & Remarks Controls -->
+                    <!-- Right: Admin Sign-Off -->
                     <div class="audit-decision-card">
                         <div class="section-label-row">
-                            <span class="section-label">ADMIN AUDIT DECISION &amp; SIGN-OFF</span>
+                            <span class="section-label">Admin Sign-Off</span>
                             <span class="section-rule-hint" id="auditDecisionModeTag">Gate Action Required</span>
                         </div>
 
@@ -305,9 +305,9 @@
                     Confirming releases invoice to Client Portal and triggers a client notification.
                 </div>
                 <div class="footer-action-buttons">
-                    <button type="button" class="btn btn-secondary btn-secondary-outline" id="cancelBillingAuditModalBtn">Cancel</button>
-                    <button type="button" class="btn btn-danger-outline" id="returnInvoiceRevisionBtn">Return for Revision</button>
-                    <button type="button" class="btn btn-primary btn-primary-crimson" id="confirmReleaseInvoiceBtn">Confirm &amp; Release to Client</button>
+                    <button type="button" class="btn btn-secondary" id="cancelBillingAuditModalBtn">Cancel</button>
+                    <button type="button" class="btn btn-danger-outline billing-return-btn" id="returnInvoiceRevisionBtn">Return for Revision</button>
+                    <button type="button" class="btn btn-success" id="confirmReleaseInvoiceBtn">Confirm &amp; Release to Client</button>
                 </div>
             </div>
         </div>

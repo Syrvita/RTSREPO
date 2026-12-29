@@ -553,6 +553,85 @@
     cursor: not-allowed;
 }
 
+/* Admin Gate Clearance Table — Fixed Layout & Single-Line Actions */
+.service-orders-view .gate-clearance-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.service-orders-view .gate-clearance-table th,
+.service-orders-view .gate-clearance-table td {
+    padding: 12px 14px;
+    overflow-wrap: break-word;
+}
+
+.service-orders-view .gate-clearance-table .col-ref {
+    width: 13%;
+}
+
+.service-orders-view .gate-clearance-table .col-client {
+    width: 31%;
+}
+
+.service-orders-view .gate-clearance-table .col-fleet {
+    width: 18%;
+}
+
+.service-orders-view .gate-clearance-table .col-status {
+    width: 14%;
+}
+
+.service-orders-view .gate-clearance-table .col-actions {
+    width: 24%;
+    text-align: right;
+}
+
+.service-orders-view .gate-cell-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.service-orders-view .gate-status-pill {
+    min-width: 112px;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+.service-orders-view .gate-actions-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: nowrap;
+    width: 100%;
+}
+
+.service-orders-view .gate-actions-cell .btn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.service-orders-view .gate-actions-cell .btn-gate-review {
+    min-width: 72px;
+    justify-content: center;
+}
+
+.service-orders-view .gate-actions-cell .btn-gate-pass {
+    min-width: 88px;
+    justify-content: center;
+}
+
+.service-orders-view .gate-actions-cell .btn-gate-pass-locked:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: auto;
+}
+
 @media (max-width: 640px) {
     .dispatch-meta-grid {
         grid-template-columns: minmax(0, 1fr);
