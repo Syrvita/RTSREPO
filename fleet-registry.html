@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://*.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Fleet Asset Registry</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/fleet-registry.css">
@@ -149,81 +149,170 @@
         </main>
     </div>
 
-    <!-- MODAL 1: REGISTER NEW ASSET (#addVehicleModal) -->
+    <!-- MODAL 1: REGISTER / EDIT FLEET ASSET (#addVehicleModal) -->
     <div id="addVehicleModal" class="modal-backdrop rover-modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="modal-window rover-modal-window" style="background: #FFFFFF; width: 620px; max-width: min(92vw, 620px); max-height: 90vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
+        <div class="modal-window rover-modal-window fleet-modal-wide" style="background: #FFFFFF; max-height: 92vh; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25); border: 1px solid #E2E8F0;">
             <!-- Header -->
             <div class="rover-modal-header" style="padding: 18px 24px; display: flex; justify-content: space-between; align-items: flex-start; background: #2C1E1E; color: #FFFFFF;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #FFFFFF;">Register New Fleet Asset</h2>
-                        <span style="background: rgba(255, 255, 255, 0.12); color: #F8FAFC; border: 1px solid rgba(255, 255, 255, 0.22); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">FLEET INTAKE</span>
+                        <h2 id="addVehicleModalTitle" style="margin: 0; font-size: 18px; font-weight: 800; color: #FFFFFF;">Register New Fleet Asset</h2>
+                        <span id="addVehicleModalBadge" style="background: rgba(255, 255, 255, 0.12); color: #F8FAFC; border: 1px solid rgba(255, 255, 255, 0.22); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.5px;">FLEET INTAKE</span>
                     </div>
-                    <p style="margin: 4px 0 0; font-size: 12px; color: #CBD5E1;">Enroll a Philippine commercial van into the active operational roster.</p>
+                    <p id="addVehicleModalSubtitle" style="margin: 4px 0 0; font-size: 13px; color: #CBD5E1;">Enroll a Philippine commercial van into the active operational roster.</p>
                 </div>
-                <button type="button" id="closeAddVehicleModalTopBtn" style="background: none; border: none; font-size: 24px; color: #FFFFFF; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal">&times;</button>
+                <button type="button" id="closeAddVehicleModalTopBtn" style="background: none; border: none; font-size: 24px; color: #FFFFFF; cursor: pointer; padding: 4px 8px; line-height: 1;" title="Close Modal" aria-label="Close modal">&times;</button>
             </div>
 
             <!-- Form Body -->
-            <form id="addVehicleForm" style="padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #FAFAFA; margin: 0;">
-                <div style="display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px;">
-                    <div>
-                        <label for="newVehicleModel" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Base Vehicle Model *</label>
-                        <select id="newVehicleModel" required style="width: 100%;"></select>
+            <form id="addVehicleForm" class="fleet-modal-form" novalidate>
+                <!-- Section 1: Vehicle Classification & Identity -->
+                <section class="fleet-section-card" aria-labelledby="fleetSec1Title">
+                    <h3 id="fleetSec1Title" class="fleet-section-title">1. Vehicle Classification &amp; Identity</h3>
+                    <div class="fleet-form-grid-model">
+                        <div>
+                            <label for="newVehicleModel" class="fleet-field-label">Base Vehicle Model *</label>
+                            <select id="newVehicleModel" required style="width: 100%;"></select>
+                        </div>
+                        <div>
+                            <label for="newVehicleVariant" class="fleet-field-label">Specific Variant *</label>
+                            <select id="newVehicleVariant" required style="width: 100%;"></select>
+                        </div>
                     </div>
-                    <div>
-                        <label for="newVehicleVariant" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Specific Variant *</label>
-                        <select id="newVehicleVariant" required style="width: 100%;"></select>
-                    </div>
-                </div>
-                <div id="newVehicleVariantRateHint" style="font-size: 0.8125rem; color: #475569; margin-top: -8px;">Est. Daily Charter Rate: &#8369;5,500.00 / day</div>
+                    <div id="newVehicleVariantRateHint" class="fleet-rate-badge">Est. Daily Charter Rate: &#8369;5,500.00 / day</div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-                    <div>
-                        <label for="newVehicleCapacity" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Seating Capacity (PAX) *</label>
-                        <input type="number" id="newVehicleCapacity" value="15" min="3" max="20" required style="width: 100%;">
+                    <div class="fleet-form-grid-2">
+                        <div>
+                            <label for="newVehicleCapacity" class="fleet-field-label">Seating Capacity (PAX) *</label>
+                            <input type="number" id="newVehicleCapacity" value="15" min="3" max="20" required style="width: 100%;">
+                        </div>
+                        <div>
+                            <label for="newVehiclePlate" class="fleet-field-label">LTO Plate Number *</label>
+                            <input type="text" id="newVehiclePlate" placeholder="ABC-1234" required pattern="^[A-Za-z]{3}-[0-9]{4}$" style="width: 100%; text-transform: uppercase;">
+                            <span style="font-size: 0.75rem; color: #475569; margin-top: 3px; display: block;">Format: ABC-1234</span>
+                        </div>
                     </div>
-                    <div>
-                        <label for="newVehiclePlate" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">LTO Plate Number *</label>
-                        <input type="text" id="newVehiclePlate" placeholder="NVA-1234" required pattern="^[A-Za-z]{3}-[0-9]{4}$" style="width: 100%; text-transform: uppercase;">
-                        <span style="font-size: 0.75rem; color: #64748B; margin-top: 3px; display: block;">Format: ABC-1234</span>
-                    </div>
-                </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-                    <div>
-                        <label for="newVehicleHub" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Assigned Operational Hub *</label>
-                        <select id="newVehicleHub" required style="width: 100%;">
-                            <option value="Manila Port Area">Manila Port Area</option>
-                            <option value="Makati CBD">Makati CBD</option>
-                            <option value="Ortigas Hub">Ortigas Hub</option>
-                            <option value="BGC Taguig">BGC Taguig</option>
-                            <option value="NAIA Terminal">NAIA Terminal</option>
-                            <option value="Clark Logistics Hub">Clark Logistics Hub</option>
-                            <option value="Laguna Technopark">Laguna Technopark</option>
-                        </select>
+                    <div class="fleet-form-grid-2">
+                        <div>
+                            <label for="newVehicleHub" class="fleet-field-label">Assigned Operational Hub *</label>
+                            <select id="newVehicleHub" required style="width: 100%;">
+                                <option value="Manila Port Area">Manila Port Area</option>
+                                <option value="Makati CBD">Makati CBD</option>
+                                <option value="Ortigas Hub">Ortigas Hub</option>
+                                <option value="BGC Taguig">BGC Taguig</option>
+                                <option value="NAIA Terminal">NAIA Terminal</option>
+                                <option value="Clark Logistics Hub">Clark Logistics Hub</option>
+                                <option value="Laguna Technopark">Laguna Technopark</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="newVehicleStatus" class="fleet-field-label">Initial Status *</label>
+                            <select id="newVehicleStatus" required style="width: 100%;">
+                                <option value="Available">Available / Idle</option>
+                                <option value="Maintenance">Under Maintenance</option>
+                            </select>
+                        </div>
                     </div>
-                    <div>
-                        <label for="newVehicleStatus" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Initial Status *</label>
-                        <select id="newVehicleStatus" required style="width: 100%;">
-                            <option value="Available">Available / Idle</option>
-                            <option value="Maintenance">Under Maintenance</option>
-                        </select>
-                    </div>
-                </div>
+                </section>
 
-                <div>
-                    <label for="newVehicleRFID" style="display: block; font-size: 0.75rem; font-weight: 600; color: #64748B; margin-bottom: 6px; text-transform: uppercase;">Tollway RFID Systems</label>
-                    <input type="text" id="newVehicleRFID" value="Autosweep &amp; Easytrip Installed" style="width: 100%;">
-                </div>
+                <!-- Section 2: Installed Tollway RFID & Fleet Systems -->
+                <section class="fleet-section-card" aria-labelledby="fleetSec2Title">
+                    <h3 id="fleetSec2Title" class="fleet-section-title">2. Installed Tollway RFID &amp; Fleet Systems</h3>
+                    <p class="fleet-section-desc">Select all operational transponders, tollway tags, and safety equipment installed on this unit.</p>
+                    <div class="fleet-checkbox-grid" id="vehicleInstalledFeaturesGrid">
+                        <label class="fleet-feature-card">
+                            <input type="checkbox" name="installedFeatures" value="Autosweep RFID" checked>
+                            <span>Autosweep RFID</span>
+                        </label>
+                        <label class="fleet-feature-card">
+                            <input type="checkbox" name="installedFeatures" value="Easytrip RFID" checked>
+                            <span>Easytrip RFID</span>
+                        </label>
+                        <label class="fleet-feature-card">
+                            <input type="checkbox" name="installedFeatures" value="GPS Telemetry Unit">
+                            <span>GPS Telemetry Unit</span>
+                        </label>
+                        <label class="fleet-feature-card">
+                            <input type="checkbox" name="installedFeatures" value="Dual-Channel Dashcam">
+                            <span>Dual-Channel Dashcam</span>
+                        </label>
+                        <label class="fleet-feature-card">
+                            <input type="checkbox" name="installedFeatures" value="Fire Extinguisher &amp; First-Aid Kit">
+                            <span>Fire Extinguisher &amp; First-Aid Kit</span>
+                        </label>
+                        <label class="fleet-feature-card">
+                            <input type="checkbox" name="installedFeatures" value="Rearview / Parking Camera">
+                            <span>Rearview / Parking Camera</span>
+                        </label>
+                    </div>
+                </section>
+
+                <!-- Section 3: Vehicle Photo & Preview Framing -->
+                <section class="fleet-section-card" aria-labelledby="fleetSec3Title">
+                    <h3 id="fleetSec3Title" class="fleet-section-title">3. Vehicle Photo &amp; Preview Framing</h3>
+                    <p class="fleet-section-desc">Upload a landscape vehicle photo and adjust zoom or focal position for registry thumbnails.</p>
+
+                    <div class="vehicle-photo-actions">
+                        <input type="file" id="vehiclePhotoInput" accept=".jpg,.jpeg,.png,.webp" hidden>
+                        <button type="button" id="uploadVehiclePhotoBtn" class="btn btn-secondary">Upload Vehicle Photo</button>
+                        <button type="button" id="removeVehiclePhotoBtn" class="btn btn-danger-outline fleet-modal-cancel-btn" style="display: none;">Remove Photo</button>
+                        <span class="vehicle-photo-hint">JPG, PNG, or WEBP &bull; Max 5 MB</span>
+                    </div>
+
+                    <div id="vehiclePhotoError" class="rover-callout-danger" style="display: none;" role="alert"></div>
+
+                    <div class="vehicle-photo-editor-grid">
+                        <div id="vehiclePhotoPreviewViewport" class="vehicle-photo-viewport is-empty">
+                            <img id="vehiclePhotoPreviewImg" alt="Vehicle photo preview" draggable="false" hidden>
+                            <div id="vehiclePhotoPlaceholder" class="vehicle-photo-placeholder">
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                    <polyline points="21 15 16 10 5 21"></polyline>
+                                </svg>
+                                <span>No vehicle photo uploaded</span>
+                            </div>
+                            <span id="vehiclePhotoDragHint" class="vehicle-photo-drag-hint" hidden>Drag image to reposition</span>
+                        </div>
+
+                        <div id="vehicleFramingControls" class="vehicle-framing-controls is-disabled">
+                            <div class="framing-slider-row">
+                                <div class="framing-slider-head">
+                                    <label for="vehiclePhotoZoom">ZOOM</label>
+                                    <span id="vehiclePhotoZoomVal" class="tabular-nums">1.00x</span>
+                                </div>
+                                <input type="range" id="vehiclePhotoZoom" min="1.0" max="2.0" step="0.05" value="1.0" disabled>
+                            </div>
+
+                            <div class="framing-slider-row">
+                                <div class="framing-slider-head">
+                                    <label for="vehiclePhotoPosX">HORIZONTAL POSITION</label>
+                                    <span id="vehiclePhotoPosXVal" class="tabular-nums">50%</span>
+                                </div>
+                                <input type="range" id="vehiclePhotoPosX" min="0" max="100" step="1" value="50" disabled>
+                            </div>
+
+                            <div class="framing-slider-row">
+                                <div class="framing-slider-head">
+                                    <label for="vehiclePhotoPosY">VERTICAL POSITION</label>
+                                    <span id="vehiclePhotoPosYVal" class="tabular-nums">50%</span>
+                                </div>
+                                <input type="range" id="vehiclePhotoPosY" min="0" max="100" step="1" value="50" disabled>
+                            </div>
+
+                            <div style="padding-top: 2px;">
+                                <button type="button" id="resetVehicleFramingBtn" class="btn btn-secondary btn-sm" disabled>Reset Framing</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </form>
 
             <!-- Footer -->
             <div class="rover-modal-footer" style="padding: 16px 24px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
-                <button type="button" id="closeAddVehicleModalBtn" class="btn btn-secondary">Cancel</button>
-                <button type="button" id="saveNewVehicleBtn" class="btn btn-primary">
-                    Save Asset to Registry &rarr;
-                </button>
+                <button type="button" id="closeAddVehicleModalBtn" class="btn btn-danger-outline fleet-modal-cancel-btn">Cancel</button>
+                <button type="button" id="saveNewVehicleBtn" class="btn btn-success">Save Asset to Registry</button>
             </div>
         </div>
     </div>
@@ -278,6 +367,7 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/profile-settings.js"></script>
     <script src="js/fleet-registry.js"></script>
 </body>
 </html>

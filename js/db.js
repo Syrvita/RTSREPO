@@ -1070,6 +1070,83 @@
         };
     }
 
+    var ALLOWED_VEHICLE_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"];
+    var MAX_VEHICLE_IMAGE_BYTES = 5 * 1024 * 1024;
+    var VEHICLE_OPTIONAL_COLUMNS = ["rfid_systems", "tollway_rfid", "installed_features", "image_url", "image_transform", "variant"];
+
+    function normalizeImageTransform(raw) {
+        var obj = (raw && typeof raw === "object") ? raw : {};
+        var scale = Number(obj.scale);
+        var x = Number(obj.x);
+        var y = Number(obj.y);
+        if (!Number.isFinite(scale)) scale = 1;
+        if (!Number.isFinite(x)) x = 50;
+        if (!Number.isFinite(y)) y = 50;
+        scale = Math.max(1, Math.min(2, Math.round(scale * 100) / 100));
+        x = Math.max(0, Math.min(100, Math.round(x)));
+        y = Math.max(0, Math.min(100, Math.round(y)));
+        return { scale: scale, x: x, y: y };
+    }
+
+    function normalizeInstalledFeatures(rawFeatures, legacyRfid) {
+        if (Array.isArray(rawFeatures)) {
+            var seen = {};
+            var out = [];
+            rawFeatures.forEach(function (item) {
+                var val = String(item || "").trim();
+                if (!val || seen[val]) return;
+                seen[val] = true;
+                out.push(val);
+            });
+            return out;
+        }
+        if (typeof legacyRfid === "string") {
+            var rawStr = legacyRfid.trim();
+            var lower = rawStr.toLowerCase();
+            if (!rawStr || lower === "none") return [];
+            var parsed = [];
+            if (lower.indexOf("autosweep") !== -1) parsed.push("Autosweep RFID");
+            if (lower.indexOf("easytrip") !== -1) parsed.push("Easytrip RFID");
+            return parsed;
+        }
+        return [];
+    }
+
+    function buildLegacyRfidString(installedFeatures) {
+        var arr = Array.isArray(installedFeatures) ? installedFeatures : [];
+        var rfids = arr.filter(function (item) {
+            return String(item || "").toLowerCase().indexOf("rfid") !== -1;
+        });
+        return rfids.length > 0 ? rfids.join(", ") : "None";
+    }
+
+    async function executeVehicleMutationWithOptionalColumns(opFn, payloadObj) {
+        var attempt = Object.assign({}, payloadObj);
+        for (var i = 0; i < VEHICLE_OPTIONAL_COLUMNS.length + 1; i++) {
+            var res = await opFn(attempt);
+            if (!res.error) return res;
+            var code = String(res.error.code || "");
+            if (code !== "42703" && code !== "PGRST204") return res;
+            var msg = String(res.error.message || "");
+            var dropped = null;
+            for (var c = 0; c < VEHICLE_OPTIONAL_COLUMNS.length; c++) {
+                var col = VEHICLE_OPTIONAL_COLUMNS[c];
+                if (!Object.prototype.hasOwnProperty.call(attempt, col)) continue;
+                var quotedMatch = msg.indexOf("'" + col + "'") !== -1 ||
+                    msg.indexOf("\"" + col + "\"") !== -1 ||
+                    msg.indexOf("." + col + " ") !== -1 ||
+                    new RegExp("\\b" + col + "\\b").test(msg);
+                if (quotedMatch) {
+                    dropped = col;
+                    break;
+                }
+            }
+            if (!dropped) return res;
+            delete attempt[dropped];
+        }
+        return await opFn(attempt);
+    }
+
     function normalizeVehicle(v, idx) {
         if (!v) return null;
         var meta = inferVehicleMeta(v.model);
@@ -1087,6 +1164,10 @@
         if (condCode === "maintenance" || condCode === "damaged") {
             uiStatus = formatLabel(condCode);
         }
+
+        var installedFeatures = normalizeInstalledFeatures(v.installed_features, v.rfid_systems || v.tollway_rfid);
+        var imageUrl = (typeof v.image_url === "string" && v.image_url.trim()) ? v.image_url.trim() : null;
+        var imageTransform = normalizeImageTransform(v.image_transform);
 
         return Object.assign({}, v, {
             id: v.id,
@@ -1118,7 +1199,10 @@
             ignition_status: ignitionCode,
             ignitionStatus: formatIgnitionLabel(ignitionCode),
             lastPing: v.last_ping_at || null,
-            transponderOnline: condCode === "operational"
+            transponderOnline: condCode === "operational",
+            installed_features: installedFeatures,
+            image_url: imageUrl,
+            image_transform: imageTransform
         });
     }
 
@@ -2197,6 +2281,54 @@
             return rows.map(function (v, idx) { return normalizeVehicle(v, idx); });
         },
 
+        normalizeImageTransform: normalizeImageTransform,
+
+        uploadVehiclePhoto: async function (file, plateOrId) {
+            var sb = getClient();
+            if (!file) {
+                throw makeSafeError("Please select a vehicle image file (JPG, PNG, or WEBP).");
+            }
+            var mime = String(file.type || "").toLowerCase();
+            var nameLower = String(file.name || "").toLowerCase();
+            var ext = "";
+            if (mime === "image/jpeg" || (!mime && (nameLower.endsWith(".jpg") || nameLower.endsWith(".jpeg")))) {
+                ext = "jpg";
+                mime = "image/jpeg";
+            } else if (mime === "image/png" || (!mime && nameLower.endsWith(".png"))) {
+                ext = "png";
+                mime = "image/png";
+            } else if (mime === "image/webp" || (!mime && nameLower.endsWith(".webp"))) {
+                ext = "webp";
+                mime = "image/webp";
+            }
+            if (!ext || ALLOWED_VEHICLE_IMAGE_MIMES.indexOf(mime) === -1) {
+                throw makeSafeError("Unsupported image format. Please upload a JPG, PNG, or WEBP photo.");
+            }
+            if (!Number.isFinite(file.size) || file.size <= 0 || file.size > MAX_VEHICLE_IMAGE_BYTES) {
+                throw makeSafeError("Vehicle photo exceeds the 5 MB upload limit.");
+            }
+            var sanitizedKey = String(plateOrId || "unit").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "unit";
+            var ts = Date.now();
+            var filePath = sanitizedKey + "-" + ts + "." + ext;
+            var uploadRes = await sb.storage.from("vehicle-images").upload(filePath, file, {
+                upsert: true,
+                contentType: mime
+            });
+            if (uploadRes.error) {
+                throw makeSafeError(uploadRes.error, "Failed to upload vehicle photo to storage.");
+            }
+            var pubRes = sb.storage.from("vehicle-images").getPublicUrl(filePath);
+            var publicUrl = (pubRes && pubRes.data && pubRes.data.publicUrl) ? pubRes.data.publicUrl : "";
+            if (!publicUrl) {
+                throw makeSafeError("Uploaded vehicle photo, but failed to retrieve its public URL.");
+            }
+            var sep = publicUrl.indexOf("?") === -1 ? "?" : "&";
+            return {
+                path: filePath,
+                publicUrl: publicUrl + sep + "t=" + ts
+            };
+        },
+
         createVehicle: async function (payload) {
             var sb = getClient();
             var validated = validateVehiclePayload(payload);
@@ -2209,6 +2341,11 @@
             if (avail !== "available" && avail !== "dispatched" && avail !== "in_transit" && avail !== "unavailable") {
                 avail = cond === "operational" ? "available" : "unavailable";
             }
+
+            var installedFeatures = normalizeInstalledFeatures(payload && payload.installed_features, null);
+            var legacyRfidJoined = buildLegacyRfidString(installedFeatures);
+            var imageUrl = (payload && typeof payload.image_url === "string" && payload.image_url.trim()) ? payload.image_url.trim() : null;
+            var imageTransform = normalizeImageTransform(payload && payload.image_transform);
 
             var vehId = await nextPrefixedId("vehicles", "RV-VAN-", 3, 101);
             var insertObj = {
@@ -2225,10 +2362,16 @@
                 lng: zone.lng,
                 speed_kmh: 0,
                 ignition_status: cond === "operational" ? "idle" : "off",
-                last_ping_at: new Date().toISOString()
+                last_ping_at: new Date().toISOString(),
+                installed_features: installedFeatures,
+                rfid_systems: legacyRfidJoined,
+                image_url: imageUrl,
+                image_transform: imageTransform
             };
 
-            var res = await sb.from("vehicles").insert(insertObj).select().single();
+            var res = await executeVehicleMutationWithOptionalColumns(function (attemptObj) {
+                return sb.from("vehicles").insert(attemptObj).select().single();
+            }, insertObj);
             if (res.error) throw makeSafeError(res.error, "Failed to register fleet vehicle.");
             return normalizeVehicle(res.data, 0);
         },
@@ -2268,10 +2411,31 @@
                     cleanPatch.ignition_status = ig;
                 }
             }
-            if (patch.gps_hub !== undefined) cleanPatch.gps_hub = String(patch.gps_hub);
+            if (patch.gps_hub !== undefined) {
+                var nextHub = String(patch.gps_hub).trim();
+                cleanPatch.gps_hub = nextHub;
+                if (patch.corridor === undefined && ROVER_GPS_HUB_ZONES[nextHub]) {
+                    cleanPatch.corridor = ROVER_GPS_HUB_ZONES[nextHub].corridor;
+                    cleanPatch.lat = ROVER_GPS_HUB_ZONES[nextHub].lat;
+                    cleanPatch.lng = ROVER_GPS_HUB_ZONES[nextHub].lng;
+                }
+            }
             if (patch.corridor !== undefined) cleanPatch.corridor = String(patch.corridor);
+            if (patch.installed_features !== undefined) {
+                var normFeatures = normalizeInstalledFeatures(patch.installed_features, null);
+                cleanPatch.installed_features = normFeatures;
+                cleanPatch.rfid_systems = buildLegacyRfidString(normFeatures);
+            }
+            if (patch.image_url !== undefined) {
+                cleanPatch.image_url = (typeof patch.image_url === "string" && patch.image_url.trim()) ? patch.image_url.trim() : null;
+            }
+            if (patch.image_transform !== undefined) {
+                cleanPatch.image_transform = normalizeImageTransform(patch.image_transform);
+            }
 
-            var res = await sb.from("vehicles").update(cleanPatch).eq("id", vehicleId).select().single();
+            var res = await executeVehicleMutationWithOptionalColumns(function (attemptObj) {
+                return sb.from("vehicles").update(attemptObj).eq("id", vehicleId).select().single();
+            }, cleanPatch);
             if (res.error) throw makeSafeError(res.error, "Failed to update vehicle asset.");
             return normalizeVehicle(res.data, 0);
         },

@@ -183,6 +183,8 @@
 .fleet-registry-view .pill-status {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 112px;
     gap: 6px;
     padding: 4px 10px;
     border-radius: 12px;
@@ -215,6 +217,30 @@
     border: 1px solid #FFCDD2;
 }
 
+.fleet-registry-view .table-actions-cell {
+    white-space: nowrap;
+}
+
+.fleet-registry-view .btn-pms-toggle {
+    width: 96px;
+    min-width: 96px;
+    padding: 0 10px;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.fleet-registry-view .btn-pms-toggle.btn-pms-active {
+    background-color: #B91C1C;
+    border-color: #B91C1C;
+    color: #FFFFFF;
+}
+
+.fleet-registry-view .btn-pms-toggle.btn-pms-active:hover:not(:disabled) {
+    background-color: #991B1B;
+    border-color: #991B1B;
+    color: #FFFFFF;
+}
+
 .fleet-registry-view .type-badge {
     background: #F5F5F5;
     color: #616161;
@@ -225,9 +251,299 @@
     border: 1px solid #E0E0E0;
 }
 
+/* Enterprise Add/Edit Fleet Asset Modal & Controls */
+.fleet-modal-wide {
+    width: min(94vw, 760px);
+    max-width: min(94vw, 760px);
+}
+
+.fleet-modal-form {
+    padding: 20px 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: #FFFFFF;
+    margin: 0;
+}
+
+.fleet-section-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fleet-section-title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.fleet-section-desc {
+    margin: -8px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: #475569;
+}
+
+.fleet-form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.fleet-form-grid-model {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 14px;
+}
+
+.fleet-field-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.fleet-rate-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #1E293B;
+    width: fit-content;
+}
+
+.fleet-checkbox-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.fleet-feature-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    border-radius: 6px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1E293B;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+    user-select: none;
+}
+
+.fleet-feature-card:hover {
+    border-color: #94A3B8;
+    background: #F8FAFC;
+}
+
+.fleet-feature-card:has(input:checked) {
+    border-color: #15803D;
+    background: #F0FDF4;
+}
+
+.fleet-feature-card input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #15803D;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.vehicle-photo-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.vehicle-photo-hint {
+    font-size: 0.8125rem;
+    color: #475569;
+}
+
+.vehicle-photo-editor-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.vehicle-photo-viewport {
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background: #E2E8F0;
+    position: relative;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.vehicle-photo-viewport.is-empty {
+    cursor: default;
+}
+
+.vehicle-photo-viewport.is-dragging {
+    cursor: grabbing;
+}
+
+.vehicle-photo-viewport img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.vehicle-photo-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 12px;
+    text-align: center;
+}
+
+.vehicle-photo-drag-hint {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    pointer-events: none;
+}
+
+.vehicle-framing-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 12px;
+}
+
+.vehicle-framing-controls.is-disabled {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.framing-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.framing-slider-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.framing-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: #15803D;
+    cursor: pointer;
+    margin: 0;
+}
+
+.fleet-modal-cancel-btn {
+    border-color: #DC2626;
+    color: #DC2626;
+}
+
+.fleet-modal-cancel-btn:hover:not(:disabled) {
+    background-color: #FEF2F2;
+    border-color: #DC2626;
+    color: #B91C1C;
+}
+
+/* Fleet Registry Table & Summary Thumbnails */
+.fleet-vehicle-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.fleet-thumb-box {
+    width: 48px;
+    height: 32px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #CBD5E1;
+    background: #F1F5F9;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748B;
+}
+
+.fleet-thumb-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.fleet-vehicle-info {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
 @media (max-width: 1024px) {
     .fleet-registry-view .metrics-grid {
         grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 680px) {
+    .fleet-form-grid-2,
+    .fleet-form-grid-model,
+    .fleet-checkbox-grid,
+    .vehicle-photo-editor-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .vehicle-photo-viewport {
+        max-width: 100%;
     }
 }
 
