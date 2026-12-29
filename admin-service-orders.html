@@ -18,9 +18,11 @@
             .metrics-row,
             .data-table-container,
             #closeGatePassModalBtn,
+            #dismissGatePassBtn,
             #rejectGatePassBtn,
             #printGatePassBtn,
             #confirmGatePassBtn,
+            #gatePassRouteMap,
             .modal-backdrop:not(#gatePassModal) {
                 display: none !important;
             }
@@ -186,53 +188,97 @@
 
     <!-- Modal 1: Multi-Unit Gate Pass Confirmation (#gatePassModal) -->
     <div id="gatePassModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="rover-modal-window">
+        <div class="rover-modal-window dispatch-modal-wide" role="dialog" aria-modal="true" aria-labelledby="gatePassModalHeading">
             <div class="rover-modal-header">
                 <div>
-                    <h2>Gate Pass Review: <span id="gatePassBookingId">#RQ-0000</span></h2>
-                    <p class="rover-modal-subtitle">Verify per-unit driver and fleet readiness before authorizing departure.</p>
+                    <h2 id="gatePassModalHeading">Gate Clearance &amp; Official Gate Pass: <span id="gatePassBookingId">#RQ-0000</span></h2>
+                    <p class="rover-modal-subtitle">Verify client booking details, route telemetry, assigned variants, and drivers before authorizing departure.</p>
                 </div>
-                <button type="button" id="closeGatePassModalBtn" class="btn-icon-close" title="Close">&times;</button>
+                <button type="button" id="closeGatePassModalBtn" class="btn-icon-close" title="Close" aria-label="Close">&times;</button>
             </div>
 
-            <div class="rover-modal-body">
-                <div class="card" style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                    <div>
-                        <div id="gatePassClientRoute" style="font-weight: 600; color: #1E293B;">--</div>
-                        <div id="gatePassScheduleWindow" class="subtext" style="margin-top: 2px;">--</div>
+            <div class="rover-modal-body" style="background: #FFFFFF;">
+                <!-- Section 1: Client, Schedule & Route -->
+                <section class="dispatch-section-card" aria-labelledby="gpSection1Title">
+                    <div class="dispatch-section-header">
+                        <h3 id="gpSection1Title" class="dispatch-section-title">1. Client, Schedule &amp; Route</h3>
+                        <span id="gatePassRefBadge" class="badge badge-neutral">Pending Gate Pass</span>
                     </div>
-                    <div style="text-align: right;">
-                        <div id="gatePassUnitsSummary" style="font-weight: 600; color: #1E293B;">--</div>
-                        <div id="gatePassProgressLabel" class="subtext" style="margin-top: 2px;">--</div>
+
+                    <div class="dispatch-meta-grid">
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Client Company</span>
+                            <span id="gatePassClientCompany" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Authorized Representative</span>
+                            <span id="gatePassClientRep" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Department / Cost Center</span>
+                            <span id="gatePassCostCenter" class="dispatch-meta-value">Not Specified</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Total Fleet Capacity</span>
+                            <span id="gatePassTotalCapacity" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Pickup Schedule</span>
+                            <span id="gatePassPickupTime" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Return Schedule</span>
+                            <span id="gatePassReturnTime" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Pickup Location</span>
+                            <span id="gatePassOriginAddr" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Destination</span>
+                            <span id="gatePassDestAddr" class="dispatch-meta-value">--</span>
+                        </div>
                     </div>
-                </div>
 
-                <div id="gatePassReadinessBanner" style="display: none; padding: 12px 14px; border-radius: 6px; font-size: 0.875rem; font-weight: 500;"></div>
-
-                <div id="gatePassRouteSection" class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <div class="modal-label" style="margin: 0;">Corridor Route Preview</div>
-                        <div id="gatePassRouteMeta" class="subtext" style="font-weight: 600; color: #1E293B;">--</div>
+                    <div id="gatePassRouteSection" style="display: flex; flex-direction: column; gap: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <div class="modal-label" style="margin: 0;">Corridor Route Preview</div>
+                            <div id="gatePassRouteMeta" class="subtext" style="font-weight: 600; color: #1E293B;">--</div>
+                        </div>
+                        <div id="gatePassRouteMap" class="dispatch-route-map" aria-label="Gate Clearance Route Map Preview"></div>
                     </div>
-                    <div id="gatePassRouteMap" class="admin-readonly-route-map" aria-label="Gate Clearance Route Map Preview"></div>
-                </div>
+                </section>
 
-                <div>
-                    <div class="modal-label">Allocated Units &amp; Licensed Drivers</div>
+                <!-- Section 2: Assigned Fleet & Drivers -->
+                <section class="dispatch-section-card" aria-labelledby="gpSection2Title">
+                    <div class="dispatch-section-header">
+                        <div>
+                            <h3 id="gpSection2Title" class="dispatch-section-title">2. Assigned Fleet &amp; Drivers</h3>
+                            <div id="gatePassProgressLabel" class="subtext" style="margin-top: 2px;">--</div>
+                        </div>
+                        <span id="gatePassUnitsSummary" class="badge badge-neutral">--</span>
+                    </div>
+
+                    <div id="gatePassReadinessBanner" style="display: none; padding: 12px 14px; border-radius: 6px; font-size: 0.875rem; font-weight: 500;"></div>
                     <div id="gatePassUnitsList" style="display: flex; flex-direction: column; gap: 10px;"></div>
-                </div>
+                </section>
 
-                <div>
-                    <label for="gatePassAdminNotes" class="modal-label">Gate Clearance Remarks / Revision Instructions</label>
-                    <textarea id="gatePassAdminNotes" rows="2" placeholder="Optional gate security remarks or revision guidance for Operations Manager..." style="width: 100%; resize: vertical;"></textarea>
-                </div>
+                <!-- Section 3: Clearance Action & Notes -->
+                <section class="dispatch-section-card" aria-labelledby="gpSection3Title">
+                    <h3 id="gpSection3Title" class="dispatch-section-title">3. Clearance Action &amp; Notes</h3>
+                    <div>
+                        <label for="gatePassAdminNotes" class="modal-label">Admin Gate Clearance Remarks / Revision Instructions (Optional)</label>
+                        <textarea id="gatePassAdminNotes" rows="2" placeholder="Optional gate security remarks or revision guidance for Operations Manager..." style="width: 100%; resize: vertical;"></textarea>
+                    </div>
+                </section>
             </div>
 
             <div class="rover-modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
-                <button type="button" id="rejectGatePassBtn" class="btn btn-danger-outline">Return to Manager Staging</button>
+                <button type="button" id="rejectGatePassBtn" class="btn btn-danger-outline">Return to Dispatch / Reject</button>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" id="dismissGatePassBtn" class="btn btn-secondary">Close</button>
                     <button type="button" id="printGatePassBtn" class="btn btn-secondary">Print Gate Pass</button>
-                    <button type="button" id="confirmGatePassBtn" class="btn btn-primary">Confirm Dispatch &amp; Issue Gate Pass</button>
+                    <button type="button" id="confirmGatePassBtn" class="btn btn-confirm-green">Confirm Gate Clearance</button>
                 </div>
             </div>
         </div>
@@ -240,65 +286,105 @@
 
     <!-- Modal 2: Admin Executive Multi-Unit Manual Dispatch (#adminManualDispatchModal) -->
     <div id="adminManualDispatchModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="rover-modal-window rover-modal-wide">
+        <div class="rover-modal-window dispatch-modal-wide" role="dialog" aria-modal="true" aria-labelledby="adminManualTitle">
             <div class="rover-modal-header">
                 <div>
-                    <h2>Executive Multi-Unit Dispatch Override</h2>
+                    <h2 id="adminManualTitle">Executive Multi-Unit Dispatch Override</h2>
                     <p class="rover-modal-subtitle">Allocate available units and drivers with immediate gate clearance.</p>
                 </div>
-                <button type="button" id="closeAdminManualBtn" class="btn-icon-close" title="Close">&times;</button>
+                <button type="button" id="closeAdminManualBtn" class="btn-icon-close" title="Close" aria-label="Close">&times;</button>
             </div>
 
-            <div class="rover-modal-body">
+            <div class="rover-modal-body" style="background: #FFFFFF;">
                 <div id="adminManualAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 12px 14px; border-radius: 6px; font-size: 0.875rem; font-weight: 500;"></div>
 
-                <div class="manifest-summary-grid">
-                    <div>
-                        <label for="adminManualClientSelect" class="modal-label">Corporate Client</label>
-                        <select id="adminManualClientSelect" style="width: 100%;"></select>
-                    </div>
-                    <div>
-                        <label for="adminManualPaxInput" class="modal-label">Total Passengers</label>
-                        <input type="number" id="adminManualPaxInput" min="1" max="500" value="12" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="adminManualOriginInput" class="modal-label">Pickup Origin</label>
-                        <input type="text" id="adminManualOriginInput" placeholder="e.g. BGC Taguig" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="adminManualDestinationInput" class="modal-label">Drop-Off Destination</label>
-                        <input type="text" id="adminManualDestinationInput" placeholder="e.g. NAIA Terminal 3" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="adminManualStartInput" class="modal-label">Departure Window</label>
-                        <input type="datetime-local" id="adminManualStartInput" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="adminManualEndInput" class="modal-label">Return Window</label>
-                        <input type="datetime-local" id="adminManualEndInput" style="width: 100%;">
-                    </div>
-                </div>
+                <!-- Section 1: Client, Schedule & Route -->
+                <section class="dispatch-section-card" aria-labelledby="adminManualSec1">
+                    <h3 id="adminManualSec1" class="dispatch-section-title">1. Client, Schedule &amp; Route</h3>
 
-                <div class="vehicle-builder-box" style="background: #FFFFFF;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div class="dispatch-meta-grid">
+                        <div class="dispatch-meta-item">
+                            <label for="adminManualClientSelect" class="modal-label">Corporate Client *</label>
+                            <select id="adminManualClientSelect" class="modal-input" style="width: 100%;"></select>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <label for="adminManualCostCenterInput" class="modal-label">Department / Cost Center (Optional)</label>
+                            <input type="text" id="adminManualCostCenterInput" class="modal-input" placeholder="e.g. EXEC-OPS-2026" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <div class="dispatch-meta-grid">
+                        <div id="adminManualStartPicker"></div>
+                        <div id="adminManualEndPicker"></div>
+                    </div>
+
+                    <div class="dispatch-meta-grid">
+                        <div class="rover-location-field">
+                            <label for="adminManualOriginInput" class="modal-label">Pickup Origin *</label>
+                            <div id="adminManualOriginHost" class="rover-autocomplete-host" style="display: none;"></div>
+                            <input type="text" id="adminManualOriginInput" class="modal-input" placeholder="e.g. BGC Taguig" style="width: 100%;">
+                            <div id="adminManualOriginReadout" class="rover-selected-address" style="display: none;"></div>
+                        </div>
+                        <div class="rover-location-field">
+                            <label for="adminManualDestinationInput" class="modal-label">Drop-Off Destination *</label>
+                            <div id="adminManualDestHost" class="rover-autocomplete-host" style="display: none;"></div>
+                            <input type="text" id="adminManualDestinationInput" class="modal-input" placeholder="e.g. NAIA Terminal 3" style="width: 100%;">
+                            <div id="adminManualDestReadout" class="rover-selected-address" style="display: none;"></div>
+                        </div>
+                    </div>
+
+                    <div class="rover-stops-section">
+                        <div class="rover-stops-header">
+                            <span class="modal-label" style="margin: 0;">Intermediate Stops (Optional &bull; Up to 5)</span>
+                            <button type="button" id="btnAddAdminRouteStop" class="btn btn-secondary btn-sm">+ Add Stop</button>
+                        </div>
+                        <div id="adminManualStopsContainer" class="rover-stops-list"></div>
+                    </div>
+
+                    <div class="rover-route-map-wrap">
+                        <div id="adminManualRouteMap" class="rover-route-map" aria-label="Executive override interactive route map"></div>
+                        <div id="adminManualRouteSummary" class="rover-route-summary-bar">
+                            <span>Estimated Distance: <strong id="adminManualDistText">-- km</strong> &bull; Estimated Drive Time: <strong id="adminManualDurText">--</strong></span>
+                            <span class="rover-route-hint">Drag markers A, stops, or B to fine-tune pin coordinates</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Executive Dispatch Units & Drivers -->
+                <section class="dispatch-section-card" aria-labelledby="adminManualSec2">
+                    <div class="dispatch-section-header">
                         <div>
-                            <div style="font-size: 0.9375rem; font-weight: 600; color: #1E293B;">Executive Dispatch Units &amp; Drivers</div>
-                            <div class="subtext">Unavailable, in-transit, or conflicting options are shaded and disabled.</div>
+                            <h3 id="adminManualSec2" class="dispatch-section-title">2. Executive Dispatch Units &amp; Drivers</h3>
+                            <div class="subtext" style="margin-top: 2px;">Unavailable, in-transit, or conflicting options are shaded and disabled.</div>
                         </div>
                         <button type="button" id="btnAddAdminVehicleRow" class="btn btn-secondary btn-sm">+ Add Unit Row</button>
                     </div>
                     <div id="adminManualVehicleRows" style="display: flex; flex-direction: column; gap: 10px;"></div>
-                </div>
+                    <div class="res-summary-bar">
+                        <div class="res-summary-item">
+                            <span class="res-summary-label">Total Units Selected</span>
+                            <span id="adminManualTotalUnits" class="res-summary-value">1 Unit</span>
+                        </div>
+                        <div class="res-summary-item">
+                            <span class="res-summary-label">Total Fleet Capacity</span>
+                            <span id="adminManualTotalCapacity" class="res-summary-value">0 Seats</span>
+                        </div>
+                    </div>
+                </section>
 
-                <div>
-                    <label for="adminManualNotes" class="modal-label">Executive Override Authorization Notes</label>
-                    <textarea id="adminManualNotes" rows="2" placeholder="Executive clearance justification or priority corridor directives..." style="width: 100%; resize: vertical;"></textarea>
-                </div>
+                <!-- Section 3: Executive Authorization Notes -->
+                <section class="dispatch-section-card" aria-labelledby="adminManualSec3">
+                    <h3 id="adminManualSec3" class="dispatch-section-title">3. Executive Authorization Notes</h3>
+                    <div>
+                        <label for="adminManualNotes" class="modal-label">Clearance Justification / Corridor Directives (Optional)</label>
+                        <textarea id="adminManualNotes" rows="2" placeholder="Executive clearance justification or priority corridor directives..." style="width: 100%; resize: vertical;"></textarea>
+                    </div>
+                </section>
             </div>
 
             <div class="rover-modal-footer">
-                <button type="button" id="cancelAdminManualBtn" class="btn btn-secondary">Cancel</button>
-                <button type="button" id="submitAdminManualBtn" class="btn btn-primary">Confirm &amp; Issue Gate Pass</button>
+                <button type="button" id="cancelAdminManualBtn" class="btn btn-danger-outline">Cancel</button>
+                <button type="button" id="submitAdminManualBtn" class="btn btn-confirm-green">Confirm &amp; Issue Gate Pass</button>
             </div>
         </div>
     </div>
@@ -334,7 +420,7 @@
                     </div>
 
                     <div class="card" style="padding: 14px 16px;">
-                        <div class="modal-label">Headcount &amp; Gate Clearance</div>
+                        <div class="modal-label">Total Fleet Capacity &amp; Gate Clearance</div>
                         <div style="font-weight: 600; color: #1E293B;">
                             <strong id="tripModalPax" style="color: #B91C1C;">--</strong>
                             <span class="subtext" id="tripModalVehiclePref"></span>

@@ -23,6 +23,125 @@
     let assignFleetHadExisting = false;
     let currentCorrectionReservationId = null;
     let manualRowsState = [];
+    const assignFleetMapState = { map: null, markers: [], polylines: [] };
+
+    function clearDispatchMapOverlays(stateObj) {
+        stateObj.markers.forEach((m) => { if (m && typeof m.setMap === 'function') m.setMap(null); });
+        stateObj.markers = [];
+        stateObj.polylines.forEach((p) => { if (p && typeof p.setMap === 'function') p.setMap(null); });
+        stateObj.polylines = [];
+    }
+
+    function formatTs(iso) {
+        if (window.RoverFormat && typeof window.RoverFormat.formatScheduleTimestamp === 'function') {
+            return window.RoverFormat.formatScheduleTimestamp(iso);
+        }
+        return iso ? String(iso) : 'Not Set';
+    }
+
+    async function renderAssignFleetRouteMap(r) {
+        const mapEl = document.getElementById('assignFleetRouteMap');
+        const metaEl = document.getElementById('assignFleetRouteMeta');
+        if (!mapEl) return;
+
+        const hasCoords = Boolean(
+            r &&
+            window.RoverMaps &&
+            window.RoverMaps.hasValidCoords(r.pickup_lat, r.pickup_lng) &&
+            window.RoverMaps.hasValidCoords(r.destination_lat, r.destination_lng)
+        );
+        const parts = [];
+        if (r && r.estimated_distance_km !== null && r.estimated_distance_km !== undefined) {
+            parts.push(Number(r.estimated_distance_km).toFixed(1) + ' km');
+        }
+        if (r && r.estimated_duration_text) {
+            parts.push(r.estimated_duration_text);
+        }
+        if (metaEl) {
+            metaEl.textContent = parts.length > 0
+                ? parts.join(' \u2022 ')
+                : (hasCoords ? 'Saved route coordinates available' : 'Not recorded');
+        }
+
+        if (!hasCoords) {
+            assignFleetMapState.map = null;
+            clearDispatchMapOverlays(assignFleetMapState);
+            if (window.RoverMaps) {
+                window.RoverMaps.renderFallbackNotice(mapEl, 'Route coordinates not recorded for this booking');
+            } else {
+                mapEl.textContent = 'Route coordinates not recorded for this booking';
+            }
+            return;
+        }
+
+        if (!window.RoverMaps.isConfigured()) {
+            assignFleetMapState.map = null;
+            clearDispatchMapOverlays(assignFleetMapState);
+            window.RoverMaps.renderFallbackNotice(mapEl, 'Configure a valid Google Maps API key in js/maps-config.js to preview the route.');
+            return;
+        }
+
+        try {
+            const originPos = { lat: Number(r.pickup_lat), lng: Number(r.pickup_lng) };
+            const destPos = { lat: Number(r.destination_lat), lng: Number(r.destination_lng) };
+            if (!assignFleetMapState.map) {
+                assignFleetMapState.map = await window.RoverMaps.createMap(mapEl, {
+                    center: originPos,
+                    zoom: 12,
+                    gestureHandling: 'greedy',
+                    draggable: true,
+                    scrollwheel: true,
+                    disableDoubleClickZoom: false,
+                    disableDefaultUI: false,
+                    zoomControl: true,
+                    fullscreenControl: true,
+                    mapTypeControl: true,
+                    streetViewControl: false
+                });
+            } else if (window.google && window.google.maps && window.google.maps.event) {
+                window.google.maps.event.trigger(assignFleetMapState.map, 'resize');
+            }
+
+            clearDispatchMapOverlays(assignFleetMapState);
+            const [pMarker, dMarker] = await Promise.all([
+                window.RoverMaps.createMarker(assignFleetMapState.map, { position: originPos, title: 'Pickup: ' + r.origin, label: 'A', color: '#15803D' }),
+                window.RoverMaps.createMarker(assignFleetMapState.map, { position: destPos, title: 'Destination: ' + r.destination, label: 'B', color: '#B91C1C' })
+            ]);
+            assignFleetMapState.markers.push(pMarker, dMarker);
+
+            const stopCoords = [];
+            const rawStops = Array.isArray(r.route_stops) ? r.route_stops : [];
+            for (let idx = 0; idx < rawStops.length; idx++) {
+                const st = rawStops[idx];
+                if (st && window.RoverMaps.hasValidCoords(st.lat, st.lng)) {
+                    const sPos = { lat: Number(st.lat), lng: Number(st.lng) };
+                    stopCoords.push(sPos);
+                    const sMk = await window.RoverMaps.createMarker(assignFleetMapState.map, {
+                        position: sPos,
+                        title: 'Stop ' + (idx + 1) + (st.address ? (': ' + st.address) : ''),
+                        label: String(idx + 1),
+                        color: '#0284C7'
+                    });
+                    assignFleetMapState.markers.push(sMk);
+                }
+            }
+
+            const routeRes = await window.RoverMaps.computeAndDrawRoute(
+                assignFleetMapState.map,
+                assignFleetMapState.polylines,
+                originPos,
+                destPos,
+                stopCoords
+            );
+            assignFleetMapState.polylines = routeRes.polylines || [];
+            if (metaEl && routeRes.distanceKm !== null) {
+                metaEl.textContent = routeRes.distanceKm.toFixed(1) + ' km \u2022 ' + (routeRes.durationText || '--');
+            }
+        } catch (_err) {
+            assignFleetMapState.map = null;
+            window.RoverMaps.renderFallbackNotice(mapEl, 'Unable to render Google Maps route preview right now.');
+        }
+    }
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -48,17 +167,8 @@
 
     function formatWindowDisplay(startIso, endIso) {
         if (!startIso) return '--';
-        const s = new Date(startIso);
-        const e = endIso ? new Date(endIso) : null;
-        if (Number.isNaN(s.getTime())) return String(startIso);
-        const datePart = s.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        const startTime = s.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-        if (!e || Number.isNaN(e.getTime())) return datePart + ' ' + startTime;
-        const sameDay = s.toDateString() === e.toDateString();
-        const endPart = sameDay
-            ? e.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
-            : e.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' + e.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-        return datePart + ' (' + startTime + ' - ' + endPart + ')';
+        if (!endIso) return formatTs(startIso);
+        return formatTs(startIso) + ' to ' + formatTs(endIso);
     }
 
     function getGatePassRef(r) {
@@ -196,7 +306,7 @@
             const summaryEl = el('div', '', r.unitSummary);
             summaryEl.style.cssText = 'font-weight:600;color:#1E293B;';
             const progressEl = el('div', 'cell-sub-text', (r.assignmentProgressText || '0 / 1 Units Assigned').trim());
-            const paxEl = el('div', 'cell-sub-text', String(r.estimatedPax || 14) + ' Capacity Seats');
+            const paxEl = el('div', 'cell-sub-text', String(r.totalFleetCapacity || r.estimatedPax || 14) + ' Fleet Seats');
             tdUnits.appendChild(summaryEl);
             tdUnits.appendChild(progressEl);
             tdUnits.appendChild(paxEl);
@@ -322,11 +432,21 @@
                     currentSlotVehicleId: slotObj ? slotObj.vehicleId : null,
                     selectedOtherSlotsMap: otherMap
                 });
+                const matchesReq = Boolean(
+                    slotObj &&
+                    evalRes.available &&
+                    (
+                        (v.variantFullLabel && slotObj.requestedVariantFullLabel && v.variantFullLabel === slotObj.requestedVariantFullLabel) ||
+                        (v.baseModel && slotObj.requestedBaseModel && v.baseModel === slotObj.requestedBaseModel) ||
+                        (v.model && slotObj.requestedModel && v.model === slotObj.requestedModel)
+                    )
+                );
                 return {
                     value: v.id,
-                    label: v.plate + ' \u2014 ' + v.model + ' (' + v.capacity + ' Seats \u2022 ' + v.gpsHub + ')',
+                    label: v.plate + ' \u2014 ' + (v.variantFullLabel || v.model) + ' \u2022 ' + v.gpsHub,
                     available: evalRes.available,
                     isCurrent: evalRes.isCurrent,
+                    isRecommended: matchesReq,
                     reason: evalRes.reason
                 };
             });
@@ -536,8 +656,14 @@
         currentAssignFleetReservationId = r.id;
 
         document.getElementById('assignFleetBookingId').textContent = r.displayId;
-        document.getElementById('assignFleetClient').textContent = r.client;
-        document.getElementById('assignFleetRouteSchedule').textContent = r.route + ' \u2022 ' + formatWindowDisplay(r.startTime, r.endTime);
+        document.getElementById('assignFleetClient').textContent = r.client + ' \u2022 ' + (r.totalFleetCapacityLabel || (r.estimatedPax + ' Seats'));
+        document.getElementById('assignFleetCompanyRep').textContent = r.client + (r.clientContact ? (' \u2022 ' + r.clientContact) : '');
+        document.getElementById('assignFleetCostCenter').textContent = r.costCenterDisplay || 'Not Specified';
+        document.getElementById('assignFleetPickupTime').textContent = formatTs(r.startTime);
+        document.getElementById('assignFleetReturnTime').textContent = formatTs(r.endTime);
+        document.getElementById('assignFleetOriginAddr').textContent = r.origin || '--';
+        document.getElementById('assignFleetDestAddr').textContent = r.destination || '--';
+        document.getElementById('assignFleetTotalCapacity').textContent = r.totalFleetCapacityLabel || (String(r.totalFleetCapacity || r.estimatedPax || 14) + ' Seats');
         document.getElementById('assignFleetUnitsSummary').textContent = r.unitSummary;
         document.getElementById('assignFleetNotesInput').value = r.dispatchNotes || '';
 
@@ -560,7 +686,8 @@
             const head = el('div', 'assign-fleet-slot-head');
             const titleWrap = el('div', 'assign-fleet-slot-title-wrap');
             const title = el('div', 'assign-fleet-slot-title', slot.slotLabel);
-            const sub = el('div', 'assign-fleet-slot-sub', 'Requested: ' + slot.requestedModel + ' (' + slot.capacity + ' Seats)');
+            const variantText = slot.requestedVariantFullLabel || (slot.requestedModel + ' (' + slot.capacity + ' Seats)');
+            const sub = el('div', 'assign-fleet-slot-sub', 'Requested: ' + variantText);
             titleWrap.appendChild(title);
             titleWrap.appendChild(sub);
             const statusPill = el('span', 'badge badge-neutral', 'Checking...');
@@ -579,6 +706,7 @@
 
         refreshAssignFleetDropdowns();
         document.getElementById('assignFleetModal').style.display = 'flex';
+        renderAssignFleetRouteMap(r);
         validateAssignFleetSlots();
     }
 
@@ -636,7 +764,7 @@
             showToast(window.RoverDB.sanitizeError(err, 'Failed to save fleet assignment.'), true);
         } finally {
             saveBtn.disabled = false;
-            saveBtn.textContent = 'Save Fleet Assignment';
+            saveBtn.textContent = 'Confirm Dispatch';
         }
     }
 
@@ -656,16 +784,76 @@
         });
     }
 
+    let manualStartPicker = null;
+    let manualEndPicker = null;
+    let manualRoutePicker = null;
+
+    function ensureManualPickers() {
+        if (!window.RoverMaps) return;
+        if (!manualStartPicker) {
+            manualStartPicker = window.RoverMaps.createSchedulePicker({
+                container: document.getElementById('manualStartPicker'),
+                label: 'Dispatch Start *',
+                minDate: new Date(),
+                onChange: () => {
+                    const sd = manualStartPicker.getDate();
+                    if (sd && manualEndPicker) {
+                        manualEndPicker.setMinDate(sd);
+                        const ed = manualEndPicker.getDate();
+                        if (!ed || ed <= sd) {
+                            manualEndPicker.setDate(new Date(sd.getTime() + 6 * 3600000));
+                        }
+                    }
+                    renderManualVehicleRows();
+                }
+            });
+        }
+        if (!manualEndPicker) {
+            manualEndPicker = window.RoverMaps.createSchedulePicker({
+                container: document.getElementById('manualEndPicker'),
+                label: 'Scheduled Return *',
+                alignRight: true,
+                minDate: new Date(),
+                onChange: () => renderManualVehicleRows()
+            });
+        }
+        if (!manualRoutePicker) {
+            manualRoutePicker = window.RoverMaps.createInteractiveRoutePicker({
+                pickupHost: document.getElementById('manualOriginHost'),
+                pickupInput: document.getElementById('manualOriginInput'),
+                pickupReadout: document.getElementById('manualOriginReadout'),
+                destHost: document.getElementById('manualDestHost'),
+                destInput: document.getElementById('manualDestinationInput'),
+                destReadout: document.getElementById('manualDestReadout'),
+                stopsContainer: document.getElementById('manualStopsContainer'),
+                addStopBtn: document.getElementById('btnAddManualRouteStop'),
+                mapEl: document.getElementById('manualDispatchRouteMap'),
+                distTextEl: document.getElementById('manualDistText'),
+                durTextEl: document.getElementById('manualDurText')
+            });
+        }
+    }
+
     function getManualWindowIso() {
-        const startRaw = document.getElementById('manualStartInput')?.value;
-        const endRaw = document.getElementById('manualEndInput')?.value;
-        if (!startRaw || !endRaw) return { startIso: null, endIso: null };
-        const s = new Date(startRaw);
-        const e = new Date(endRaw);
-        if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) {
+        const s = manualStartPicker ? manualStartPicker.getDate() : null;
+        const e = manualEndPicker ? manualEndPicker.getDate() : null;
+        if (!s || !e || Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) {
             return { startIso: null, endIso: null };
         }
         return { startIso: s.toISOString(), endIso: e.toISOString() };
+    }
+
+    function updateManualCapacitySummary() {
+        const unitsEl = document.getElementById('manualTotalUnits');
+        const capEl = document.getElementById('manualTotalCapacity');
+        const count = manualRowsState.length;
+        const seats = manualRowsState.reduce((sum, r) => {
+            if (!r.vehicleId) return sum;
+            const v = allVehicles.find((x) => x.id === r.vehicleId);
+            return sum + (v ? Number(v.capacity || 0) : 0);
+        }, 0);
+        if (unitsEl) unitsEl.textContent = count + (count === 1 ? ' Unit' : ' Units');
+        if (capEl) capEl.textContent = seats + (seats === 1 ? ' Seat' : ' Seats');
     }
 
     function renderManualVehicleRows() {
@@ -699,7 +887,7 @@
                 });
                 return {
                     value: v.id,
-                    label: v.plate + ' \u2014 ' + v.model + ' (' + v.capacity + ' Seats)',
+                    label: v.plate + ' \u2014 ' + (v.variantFullLabel || v.model) + ' \u2022 ' + v.gpsHub,
                     available: evalRes.available,
                     isCurrent: evalRes.isCurrent,
                     reason: evalRes.reason
@@ -755,19 +943,30 @@
             line.appendChild(removeBtn);
             container.appendChild(line);
         });
+        updateManualCapacitySummary();
     }
 
     function openManualDispatchModal() {
         populateManualClientSelect();
-        const now = new Date(Date.now() + 2 * 3600000);
-        const end = new Date(now.getTime() + 6 * 3600000);
-        const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        ensureManualPickers();
 
-        document.getElementById('manualStartInput').value = toLocalInput(now);
-        document.getElementById('manualEndInput').value = toLocalInput(end);
-        document.getElementById('manualOriginInput').value = '';
-        document.getElementById('manualDestinationInput').value = '';
-        document.getElementById('manualPaxInput').value = '12';
+        const rawStart = new Date(Date.now() + 2 * 3600000);
+        rawStart.setMinutes(Math.ceil(rawStart.getMinutes() / 10) * 10, 0, 0);
+        const defaultEnd = new Date(rawStart.getTime() + 6 * 3600000);
+
+        if (manualStartPicker) {
+            manualStartPicker.setMinDate(new Date());
+            manualStartPicker.setDate(rawStart);
+        }
+        if (manualEndPicker) {
+            manualEndPicker.setMinDate(rawStart);
+            manualEndPicker.setDate(defaultEnd);
+        }
+        if (manualRoutePicker) {
+            manualRoutePicker.reset();
+        }
+        const ccEl = document.getElementById('manualCostCenterInput');
+        if (ccEl) ccEl.value = '';
         document.getElementById('manualDispatchNotes').value = '';
         const alertBanner = document.getElementById('manualDispatchAlertBanner');
         alertBanner.style.display = 'none';
@@ -776,6 +975,7 @@
         manualRowsState = [{ vehicleId: '', driverId: '' }];
         renderManualVehicleRows();
         document.getElementById('manualDispatchModal').style.display = 'flex';
+        if (manualRoutePicker) manualRoutePicker.open();
     }
 
     async function handleManualDispatchSubmit() {
@@ -785,19 +985,25 @@
             banner.textContent = msg;
         };
 
-        const origin = document.getElementById('manualOriginInput').value.trim();
-        const destination = document.getElementById('manualDestinationInput').value.trim();
-        const startRaw = document.getElementById('manualStartInput').value;
-        const endRaw = document.getElementById('manualEndInput').value;
-        const pax = parseInt(document.getElementById('manualPaxInput').value, 10) || 1;
+        const costCenter = (document.getElementById('manualCostCenterInput')?.value || '').trim();
+        const routeData = manualRoutePicker
+            ? manualRoutePicker.getRouteData()
+            : {
+                origin: (document.getElementById('manualOriginInput')?.value || '').trim(),
+                destination: (document.getElementById('manualDestinationInput')?.value || '').trim(),
+                pickup_lat: null, pickup_lng: null, destination_lat: null, destination_lng: null,
+                estimated_distance_km: null, estimated_duration_text: null, route_stops: []
+            };
+        const origin = routeData.origin;
+        const destination = routeData.destination;
+        const startDate = manualStartPicker ? manualStartPicker.getDate() : null;
+        const endDate = manualEndPicker ? manualEndPicker.getDate() : null;
         const clientId = document.getElementById('manualClientSelect').value;
         const notes = document.getElementById('manualDispatchNotes').value.trim();
 
-        if (!origin || !destination || !startRaw || !endRaw) {
+        if (!origin || !destination || !startDate || !endDate) {
             return showErr('Origin, destination, start time, and return time are required.');
         }
-        const startDate = new Date(startRaw);
-        const endDate = new Date(endRaw);
         if (endDate <= startDate) {
             return showErr('Return date and time must be after the departure window.');
         }
@@ -843,9 +1049,16 @@
                 client_id: clientId || undefined,
                 origin,
                 destination,
+                pickup_lat: routeData.pickup_lat,
+                pickup_lng: routeData.pickup_lng,
+                destination_lat: routeData.destination_lat,
+                destination_lng: routeData.destination_lng,
+                estimated_distance_km: routeData.estimated_distance_km,
+                estimated_duration_text: routeData.estimated_duration_text,
+                route_stops: routeData.route_stops,
+                cost_center: costCenter || undefined,
                 start_datetime: startDate.toISOString(),
                 end_datetime: endDate.toISOString(),
-                passengers: pax,
                 rows: manualRowsState,
                 dispatchNotes: notes,
                 confirmGatePass: false
@@ -911,7 +1124,7 @@
         document.getElementById('tripModalClientContact').textContent = r.clientContact || 'Corporate Representative';
         document.getElementById('tripModalRoute').textContent = r.route;
         document.getElementById('tripModalCheckpoints').textContent = 'Primary Corridor: ' + (r.origin || '--') + ' to ' + (r.destination || '--');
-        document.getElementById('tripModalPax').textContent = String(r.estimatedPax || 14) + ' Capacity Seats';
+        document.getElementById('tripModalPax').textContent = r.totalFleetCapacityLabel || (String(r.totalFleetCapacity || r.estimatedPax || 14) + ' Seats');
         document.getElementById('tripModalVehiclePref').textContent = ' (' + r.unitSummary + ')';
         document.getElementById('tripModalSchedule').textContent = formatWindowDisplay(r.startTime, r.endTime);
         document.getElementById('tripModalDuration').textContent = 'Allocation Progress: ' + r.assignmentProgressText;
@@ -930,7 +1143,7 @@
             const item = el('div', '');
             item.style.cssText = 'padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;';
             const left = el('div', '');
-            const unitTxt = slot.slotLabel + ': ' + (slot.vehiclePlate !== 'Unassigned' ? slot.vehiclePlate : 'Unassigned Vehicle') + ' (' + slot.vehicleModel + ')';
+            const unitTxt = slot.slotLabel + ': ' + (slot.vehiclePlate !== 'Unassigned' ? slot.vehiclePlate : 'Unassigned Vehicle') + ' (' + (slot.assignedVariantFullLabel || slot.requestedVariantFullLabel || slot.vehicleModel) + ')';
             const driverTxt = 'Driver: ' + (slot.driverName || 'Unassigned');
             left.appendChild(el('div', '', unitTxt)).style.cssText = 'font-weight:600;color:#1E293B;';
             left.appendChild(el('div', 'subtext', driverTxt));
@@ -1081,8 +1294,6 @@
             manualRowsState.push({ vehicleId: '', driverId: '' });
             renderManualVehicleRows();
         });
-        document.getElementById('manualStartInput')?.addEventListener('change', renderManualVehicleRows);
-        document.getElementById('manualEndInput')?.addEventListener('change', renderManualVehicleRows);
         document.getElementById('closeManualModalBtn')?.addEventListener('click', () => { document.getElementById('manualDispatchModal').style.display = 'none'; });
         document.getElementById('cancelManualModalBtn')?.addEventListener('click', () => { document.getElementById('manualDispatchModal').style.display = 'none'; });
         document.getElementById('submitManualDispatchBtn')?.addEventListener('click', handleManualDispatchSubmit);
@@ -1106,6 +1317,7 @@
         try {
             currentSession = await window.RoverDB.requireAuth(['manager', 'admin']);
             if (!currentSession) return;
+            if (window.RoverProfileSettings) window.RoverProfileSettings.init(currentSession.profile, currentSession.driver);
 
             updateLiveClock();
             setInterval(updateLiveClock, 30000);

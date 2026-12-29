@@ -1312,6 +1312,7 @@ table a.btn,
 .gate-pass-unit-left {
     flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
     text-align: left;
 }
 
@@ -2432,6 +2433,281 @@ gmp-place-autocomplete,
 @media (max-width: 640px) {
     .profile-identity-strip,
     .profile-grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ==========================================================================
+   SHARED SCHEDULE PICKER, MULTI-STOP & SUMMARY BAR STYLES
+   ========================================================================== */
+.schedule-composite-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    min-width: 0;
+}
+
+.date-trigger-btn {
+    height: var(--control-height, 40px);
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 12px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1E293B;
+    cursor: pointer;
+    text-align: left;
+}
+
+.date-trigger-btn[aria-expanded="true"] {
+    border-color: #D32F2F;
+    box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.12);
+}
+
+.time-select-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.time-select-row select {
+    height: var(--control-height, 40px);
+    width: 100%;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 0.875rem;
+}
+
+.rover-cal-popover {
+    position: absolute;
+    top: 70px;
+    left: 0;
+    z-index: 100000;
+    width: 288px;
+    max-width: 100%;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    padding: 12px;
+}
+
+.rover-cal-popover.cal-align-right {
+    left: auto;
+    right: 0;
+}
+
+.rover-cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.rover-cal-month-label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.rover-cal-nav-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rover-cal-nav-btn:disabled {
+    color: #94A3B8;
+    background: #F8FAFC;
+    border-color: #E2E8F0;
+    cursor: not-allowed;
+}
+
+.rover-cal-weekdays,
+.rover-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.rover-cal-weekdays span {
+    text-align: center;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #64748B;
+    padding-bottom: 4px;
+    text-transform: uppercase;
+}
+
+.rover-cal-day {
+    height: 32px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.rover-cal-day.is-selected {
+    background: #2C1E1E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.rover-cal-day.is-disabled {
+    pointer-events: none;
+    color: #94A3B8;
+    background: #F1F5F9;
+    text-decoration: line-through;
+    cursor: not-allowed;
+}
+
+.rover-cal-empty { height: 32px; }
+
+.rover-location-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.rover-selected-address {
+    font-size: 0.75rem;
+    color: #475569;
+    line-height: 1.35;
+    padding: 4px 8px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    word-break: break-word;
+}
+
+.rover-stops-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rover-stops-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rover-stops-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rover-stop-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: start;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+
+.rover-stop-badge {
+    width: 28px;
+    height: var(--control-height, 40px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0284C7;
+    color: #FFFFFF;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.rover-stop-input-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.rover-route-map-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rover-route-map {
+    height: 240px;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+
+.res-summary-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 12px 14px;
+}
+
+.res-summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.res-summary-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.res-summary-value {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #1E293B;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .rover-stop-row,
+    .res-summary-bar {
         grid-template-columns: minmax(0, 1fr);
     }
 }

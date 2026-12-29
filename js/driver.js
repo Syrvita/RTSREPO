@@ -138,11 +138,15 @@
                     driverRouteMap = await window.RoverMaps.createMap(mapEl, {
                         center: originPos,
                         zoom: 12,
-                        disableDefaultUI: true,
-                        draggable: false,
-                        zoomControl: false,
-                        scrollwheel: false,
-                        gestureHandling: "none"
+                        gestureHandling: "greedy",
+                        draggable: true,
+                        scrollwheel: true,
+                        disableDoubleClickZoom: false,
+                        disableDefaultUI: false,
+                        zoomControl: true,
+                        fullscreenControl: true,
+                        mapTypeControl: true,
+                        streetViewControl: false
                     });
                 } else {
                     if (window.google && window.google.maps && window.google.maps.event) {

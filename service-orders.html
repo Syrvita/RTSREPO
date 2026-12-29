@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://maps.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co https://maps.googleapis.com https://routes.googleapis.com https://places.googleapis.com; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://*.supabase.co https://maps.gstatic.com https://maps.googleapis.com; object-src 'none'; base-uri 'self';">
     <title>ROVER | Fleet Dispatch Staging &amp; Routing</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/service-orders.css">
@@ -53,7 +53,7 @@
                         System Operational
                     </span>
                 </div>
-                <div style="display: flex; align-items: center; gap: 0.875rem;">
+                <div class="top-nav-right" style="display: flex; align-items: center; gap: 0.875rem;">
                     <span class="datetime timestamp" id="liveDatetime">--</span>
                     <select id="hubSelector" style="min-width: 185px;">
                         <option value="all">All Operations Hubs</option>
@@ -153,103 +153,191 @@
 
     <!-- Modal 1: Unified Fleet Assignment (Vehicles + Drivers per Unit) (#assignFleetModal) -->
     <div id="assignFleetModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="rover-modal-window assign-fleet-window" role="dialog" aria-modal="true" aria-labelledby="assignFleetTitle">
+        <div class="rover-modal-window dispatch-modal-wide" role="dialog" aria-modal="true" aria-labelledby="assignFleetTitle">
             <div class="rover-modal-header">
                 <div style="min-width: 0;">
-                    <h2 id="assignFleetTitle">Assign Fleet: <span id="assignFleetBookingId">#RQ-0000</span></h2>
+                    <h2 id="assignFleetTitle">Assign Fleet &amp; Confirm Dispatch: <span id="assignFleetBookingId">#RQ-0000</span></h2>
                     <p class="rover-modal-subtitle" id="assignFleetClient">--</p>
-                    <p class="rover-modal-subtitle" id="assignFleetRouteSchedule">--</p>
                 </div>
                 <button type="button" id="closeAssignFleetModalBtn" class="btn-icon-close" title="Close" aria-label="Close">&times;</button>
             </div>
 
-            <div class="rover-modal-body">
-                <div class="card" style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                    <div style="min-width: 0;">
-                        <div style="font-weight: 600; color: #1E293B;">Vehicle &amp; Driver Allocation</div>
-                        <div class="subtext" style="margin-top: 2px;">Each unit requires a conflict-free vehicle and a rest-compliant licensed driver.</div>
+            <div class="rover-modal-body" style="background: #FFFFFF;">
+                <!-- Section 1: Reservation Summary, Schedule & Route -->
+                <section class="dispatch-section-card" aria-labelledby="assignSectionRouteTitle">
+                    <div class="dispatch-section-header">
+                        <h3 id="assignSectionRouteTitle" class="dispatch-section-title">1. Reservation Summary, Schedule &amp; Route</h3>
+                        <span id="assignFleetUnitsSummary" class="badge badge-neutral">--</span>
                     </div>
-                    <span id="assignFleetUnitsSummary" class="badge badge-neutral">--</span>
-                </div>
 
-                <div id="assignFleetAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 12px 14px; border-radius: 6px; font-size: 0.875rem; font-weight: 500;"></div>
+                    <div class="dispatch-meta-grid">
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Client Company &amp; Representative</span>
+                            <span id="assignFleetCompanyRep" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Department / Cost Center</span>
+                            <span id="assignFleetCostCenter" class="dispatch-meta-value">Not Specified</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Pickup Schedule</span>
+                            <span id="assignFleetPickupTime" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Return Schedule</span>
+                            <span id="assignFleetReturnTime" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Pickup Location</span>
+                            <span id="assignFleetOriginAddr" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Destination</span>
+                            <span id="assignFleetDestAddr" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Total Fleet Capacity</span>
+                            <span id="assignFleetTotalCapacity" class="dispatch-meta-value">--</span>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <span class="modal-label">Estimated Distance &amp; Drive Time</span>
+                            <span id="assignFleetRouteMeta" class="dispatch-meta-value">--</span>
+                        </div>
+                    </div>
 
-                <div id="assignFleetSlotsContainer" class="assign-fleet-slots"></div>
+                    <div id="assignFleetRouteMap" class="dispatch-route-map" aria-label="Dispatch Route Map Preview"></div>
+                </section>
 
-                <div>
-                    <label for="assignFleetNotesInput" class="modal-label">Staging &amp; Routing Notes</label>
-                    <textarea id="assignFleetNotesInput" rows="2" placeholder="Optional dispatch instructions, staging bay, driver briefing, or tollway notes..." style="width: 100%; resize: vertical;"></textarea>
-                </div>
+                <!-- Section 2: Fleet & Driver Allocation -->
+                <section class="dispatch-section-card" aria-labelledby="assignSectionFleetTitle">
+                    <div class="dispatch-section-header">
+                        <div>
+                            <h3 id="assignSectionFleetTitle" class="dispatch-section-title">2. Vehicle &amp; Driver Allocation</h3>
+                            <div class="subtext" style="margin-top: 2px;">Matching variants are prioritized first. Each slot requires a conflict-free vehicle and rest-compliant licensed driver.</div>
+                        </div>
+                    </div>
+                    <div id="assignFleetAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 12px 14px; border-radius: 6px; font-size: 0.875rem; font-weight: 500;"></div>
+                    <div id="assignFleetSlotsContainer" class="assign-fleet-slots"></div>
+                </section>
+
+                <!-- Section 3: Staging & Routing Notes -->
+                <section class="dispatch-section-card" aria-labelledby="assignSectionNotesTitle">
+                    <h3 id="assignSectionNotesTitle" class="dispatch-section-title">3. Staging &amp; Routing Notes</h3>
+                    <div>
+                        <label for="assignFleetNotesInput" class="modal-label">Staging Bay, Driver Briefing &amp; Tollway Notes (Optional)</label>
+                        <textarea id="assignFleetNotesInput" rows="2" placeholder="Optional dispatch instructions, staging bay, driver briefing, or tollway notes..." style="width: 100%; resize: vertical;"></textarea>
+                    </div>
+                </section>
             </div>
 
             <div class="rover-modal-footer">
-                <button type="button" id="cancelAssignFleetModalBtn" class="btn btn-secondary">Close</button>
-                <button type="button" id="saveAssignFleetBtn" class="btn btn-primary">Save Fleet Assignment</button>
+                <button type="button" id="cancelAssignFleetModalBtn" class="btn btn-danger-outline">Cancel</button>
+                <button type="button" id="saveAssignFleetBtn" class="btn btn-confirm-green">Confirm Dispatch</button>
             </div>
         </div>
     </div>
 
     <!-- Modal 3: Multi-Unit Manual Dispatch (#manualDispatchModal) -->
     <div id="manualDispatchModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); z-index: 2000; justify-content: center; align-items: center; padding: 20px;">
-        <div class="rover-modal-window rover-modal-wide">
+        <div class="rover-modal-window dispatch-modal-wide" role="dialog" aria-modal="true" aria-labelledby="manualDispatchTitle">
             <div class="rover-modal-header">
                 <div>
-                    <h2>Create Manual Multi-Unit Dispatch</h2>
+                    <h2 id="manualDispatchTitle">Create Manual Multi-Unit Dispatch</h2>
                     <p class="rover-modal-subtitle">Allocate available vehicles and drivers directly to a new shuttle run.</p>
                 </div>
-                <button type="button" id="closeManualModalBtn" class="btn-icon-close" title="Close">&times;</button>
+                <button type="button" id="closeManualModalBtn" class="btn-icon-close" title="Close" aria-label="Close">&times;</button>
             </div>
 
-            <div class="rover-modal-body">
+            <div class="rover-modal-body" style="background: #FFFFFF;">
                 <div id="manualDispatchAlertBanner" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; padding: 12px 14px; border-radius: 6px; font-size: 0.875rem; font-weight: 500;"></div>
 
-                <div class="manifest-summary-grid">
-                    <div>
-                        <label for="manualClientSelect" class="modal-label">Corporate Client</label>
-                        <select id="manualClientSelect" style="width: 100%;"></select>
-                    </div>
-                    <div>
-                        <label for="manualPaxInput" class="modal-label">Total Headcount (Passengers)</label>
-                        <input type="number" id="manualPaxInput" min="1" max="500" value="12" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="manualOriginInput" class="modal-label">Pickup Origin</label>
-                        <input type="text" id="manualOriginInput" placeholder="e.g. Makati CBD" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="manualDestinationInput" class="modal-label">Drop-Off Destination</label>
-                        <input type="text" id="manualDestinationInput" placeholder="e.g. Clark Logistics Hub" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="manualStartInput" class="modal-label">Dispatch Start</label>
-                        <input type="datetime-local" id="manualStartInput" style="width: 100%;">
-                    </div>
-                    <div>
-                        <label for="manualEndInput" class="modal-label">Scheduled Return / End</label>
-                        <input type="datetime-local" id="manualEndInput" style="width: 100%;">
-                    </div>
-                </div>
+                <!-- Section 1: Client, Schedule & Route -->
+                <section class="dispatch-section-card" aria-labelledby="manualSec1">
+                    <h3 id="manualSec1" class="dispatch-section-title">1. Client, Schedule &amp; Route</h3>
 
-                <div class="vehicle-builder-box" style="background: #FFFFFF;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div class="dispatch-meta-grid">
+                        <div class="dispatch-meta-item">
+                            <label for="manualClientSelect" class="modal-label">Corporate Client *</label>
+                            <select id="manualClientSelect" class="modal-input" style="width: 100%;"></select>
+                        </div>
+                        <div class="dispatch-meta-item">
+                            <label for="manualCostCenterInput" class="modal-label">Department / Cost Center (Optional)</label>
+                            <input type="text" id="manualCostCenterInput" class="modal-input" placeholder="e.g. APX-LOG-OPS-2026" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <div class="dispatch-meta-grid">
+                        <div id="manualStartPicker"></div>
+                        <div id="manualEndPicker"></div>
+                    </div>
+
+                    <div class="dispatch-meta-grid">
+                        <div class="rover-location-field">
+                            <label for="manualOriginInput" class="modal-label">Pickup Origin *</label>
+                            <div id="manualOriginHost" class="rover-autocomplete-host" style="display: none;"></div>
+                            <input type="text" id="manualOriginInput" class="modal-input" placeholder="e.g. Makati CBD" style="width: 100%;">
+                            <div id="manualOriginReadout" class="rover-selected-address" style="display: none;"></div>
+                        </div>
+                        <div class="rover-location-field">
+                            <label for="manualDestinationInput" class="modal-label">Drop-Off Destination *</label>
+                            <div id="manualDestHost" class="rover-autocomplete-host" style="display: none;"></div>
+                            <input type="text" id="manualDestinationInput" class="modal-input" placeholder="e.g. Clark Logistics Hub" style="width: 100%;">
+                            <div id="manualDestReadout" class="rover-selected-address" style="display: none;"></div>
+                        </div>
+                    </div>
+
+                    <div class="rover-stops-section">
+                        <div class="rover-stops-header">
+                            <span class="modal-label" style="margin: 0;">Intermediate Stops (Optional &bull; Up to 5)</span>
+                            <button type="button" id="btnAddManualRouteStop" class="btn btn-secondary btn-sm">+ Add Stop</button>
+                        </div>
+                        <div id="manualStopsContainer" class="rover-stops-list"></div>
+                    </div>
+
+                    <div class="rover-route-map-wrap">
+                        <div id="manualDispatchRouteMap" class="rover-route-map" aria-label="Manual dispatch interactive route map"></div>
+                        <div id="manualDispatchRouteSummary" class="rover-route-summary-bar">
+                            <span>Estimated Distance: <strong id="manualDistText">-- km</strong> &bull; Estimated Drive Time: <strong id="manualDurText">--</strong></span>
+                            <span class="rover-route-hint">Drag markers A, stops, or B to fine-tune pin coordinates</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Assigned Fleet & Driver Pairs -->
+                <section class="dispatch-section-card" aria-labelledby="manualSec2">
+                    <div class="dispatch-section-header">
                         <div>
-                            <div style="font-size: 0.9375rem; font-weight: 600; color: #1E293B;">Assigned Fleet &amp; Driver Pairs</div>
-                            <div class="subtext">Unavailable, in-transit, or conflicting units are shaded and disabled.</div>
+                            <h3 id="manualSec2" class="dispatch-section-title">2. Assigned Fleet &amp; Driver Pairs</h3>
+                            <div class="subtext" style="margin-top: 2px;">Unavailable, in-transit, or conflicting units are shaded and disabled.</div>
                         </div>
                         <button type="button" id="btnAddVehicleRow" class="btn btn-secondary btn-sm">+ Add Unit Row</button>
                     </div>
                     <div id="manualVehicleRowsContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
-                </div>
+                    <div class="res-summary-bar">
+                        <div class="res-summary-item">
+                            <span class="res-summary-label">Total Units Selected</span>
+                            <span id="manualTotalUnits" class="res-summary-value">1 Unit</span>
+                        </div>
+                        <div class="res-summary-item">
+                            <span class="res-summary-label">Total Fleet Capacity</span>
+                            <span id="manualTotalCapacity" class="res-summary-value">0 Seats</span>
+                        </div>
+                    </div>
+                </section>
 
-                <div>
-                    <label for="manualDispatchNotes" class="modal-label">Dispatch Justification &amp; Notes</label>
-                    <textarea id="manualDispatchNotes" rows="2" placeholder="Reason for manual dispatch or special routing instructions..." style="width: 100%; resize: vertical;"></textarea>
-                </div>
+                <!-- Section 3: Dispatch Justification & Notes -->
+                <section class="dispatch-section-card" aria-labelledby="manualSec3">
+                    <h3 id="manualSec3" class="dispatch-section-title">3. Dispatch Justification &amp; Notes</h3>
+                    <div>
+                        <label for="manualDispatchNotes" class="modal-label">Justification / Special Routing Instructions (Optional)</label>
+                        <textarea id="manualDispatchNotes" rows="2" placeholder="Reason for manual dispatch or special routing instructions..." style="width: 100%; resize: vertical;"></textarea>
+                    </div>
+                </section>
             </div>
 
             <div class="rover-modal-footer">
-                <button type="button" id="cancelManualModalBtn" class="btn btn-secondary">Cancel</button>
-                <button type="button" id="submitManualDispatchBtn" class="btn btn-primary">Stage Manual Dispatch</button>
+                <button type="button" id="cancelManualModalBtn" class="btn btn-danger-outline">Cancel</button>
+                <button type="button" id="submitManualDispatchBtn" class="btn btn-confirm-green">Stage Manual Dispatch</button>
             </div>
         </div>
     </div>
@@ -330,7 +418,7 @@
                     </div>
 
                     <div class="card" style="padding: 14px 16px;">
-                        <div class="modal-label">Headcount &amp; Gate Clearance</div>
+                        <div class="modal-label">Total Fleet Capacity &amp; Gate Clearance</div>
                         <div style="font-weight: 600; color: #1E293B;">
                             <strong id="tripModalPax" style="color: #B91C1C;">--</strong>
                             <span class="subtext" id="tripModalVehiclePref"></span>
@@ -372,6 +460,9 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/profile-settings.js"></script>
+    <script src="js/maps-config.js"></script>
+    <script src="js/maps-service.js"></script>
     <script src="js/service-orders.js"></script>
 </body>
 </html>
