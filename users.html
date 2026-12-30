@@ -102,13 +102,20 @@
                 <div class="table-toolbar users-table-toolbar">
                     <div class="users-toolbar-left">
                         <div class="search-bar">
-                            <input type="text" id="userSearchInput" placeholder="Filter by name, email, company, or license...">
+                            <input type="text" id="userSearchInput" placeholder="Search name, email, or license...">
                         </div>
                         <select id="userStatusFilter" class="users-status-select" aria-label="Filter by account status">
                             <option value="all">All Statuses</option>
                             <option value="active">Active</option>
                             <option value="suspended">Suspended</option>
                             <option value="pending">Pending Verification</option>
+                        </select>
+                        <select id="userSortSelect" class="users-sort-select" aria-label="Sort users">
+                            <option value="role_hierarchy" selected>Role (Admin &rarr; Client)</option>
+                            <option value="name_asc">Name (A&ndash;Z)</option>
+                            <option value="name_desc">Name (Z&ndash;A)</option>
+                            <option value="last_active_desc">Last Active (Recent)</option>
+                            <option value="created_desc">Created (Newest)</option>
                         </select>
                     </div>
                     <div class="toolbar-actions users-toolbar-actions">
@@ -124,20 +131,20 @@
                 <div class="users-table-wrap">
                     <table class="data-table users-directory-table">
                         <colgroup>
-                            <col style="width: 21%;">
                             <col style="width: 19%;">
+                            <col style="width: 18%;">
                             <col style="width: 10%;">
                             <col style="width: 13%;">
-                            <col style="width: 13%;">
-                            <col style="width: 24%;">
+                            <col style="width: 17%;">
+                            <col style="width: 23%;">
                         </colgroup>
                         <thead>
                             <tr>
-                                <th>USER &amp; CONTEXT</th>
+                                <th class="users-sortable-th" data-sort-col="name" tabindex="0" role="button" aria-sort="none">USER &amp; CONTEXT<span class="sort-indicator" aria-hidden="true"></span></th>
                                 <th>EMAIL &amp; CONTACT</th>
-                                <th>ASSIGNED ROLE</th>
+                                <th class="users-sortable-th is-sorted" data-sort-col="role" tabindex="0" role="button" aria-sort="ascending">ASSIGNED ROLE<span class="sort-indicator" aria-hidden="true"></span></th>
                                 <th>STATUS</th>
-                                <th>CREATED / LAST ACTIVE</th>
+                                <th class="users-sortable-th" data-sort-col="activity" tabindex="0" role="button" aria-sort="none">CREATED / LAST ACTIVE<span class="sort-indicator" aria-hidden="true"></span></th>
                                 <th class="users-col-actions">ACTIONS</th>
                             </tr>
                         </thead>

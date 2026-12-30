@@ -421,7 +421,13 @@
     flex-wrap: wrap;
 }
 
-.admin-portal-view .users-status-select {
+.admin-portal-view #userSearchInput {
+    min-width: 260px;
+    width: 270px;
+}
+
+.admin-portal-view .users-status-select,
+.admin-portal-view .users-sort-select {
     height: var(--control-height, 40px);
     padding: 0 12px;
     border: 1px solid #CBD5E1;
@@ -435,7 +441,12 @@
     min-width: 172px;
 }
 
-.admin-portal-view .users-status-select:focus {
+.admin-portal-view .users-sort-select {
+    min-width: 188px;
+}
+
+.admin-portal-view .users-status-select:focus,
+.admin-portal-view .users-sort-select:focus {
     border-color: #B91C1C;
 }
 
@@ -465,7 +476,7 @@
 
 .admin-portal-view .users-directory-table th,
 .admin-portal-view .users-directory-table td {
-    padding: 12px 12px;
+    padding: 12px 10px;
     vertical-align: middle;
     overflow: hidden;
 }
@@ -475,8 +486,42 @@
     white-space: nowrap;
 }
 
-.admin-portal-view .users-col-actions {
+.admin-portal-view .users-directory-table th.users-sortable-th {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-portal-view .users-directory-table th.users-sortable-th:hover {
+    color: #1E293B;
+    background-color: #F1F5F9;
+}
+
+.admin-portal-view .users-directory-table th.users-sortable-th.is-sorted {
+    color: #1E293B;
+}
+
+.admin-portal-view .sort-indicator {
+    display: inline-block;
+    margin-left: 5px;
+    font-size: 10px;
+    color: #64748B;
+    vertical-align: middle;
+}
+
+.admin-portal-view .users-directory-table th.users-col-actions,
+.admin-portal-view .users-directory-table td.users-col-actions {
     text-align: right;
+}
+
+.admin-portal-view .user-last-active-line {
+    font-size: 0.75rem;
+    color: #475569;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
 }
 
 .admin-portal-view .user-primary-line {
@@ -666,7 +711,7 @@
 
 .admin-portal-view .btn-user-action {
     height: 32px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 0.8125rem;
     line-height: 1;
     white-space: nowrap;
@@ -674,7 +719,7 @@
 }
 
 .admin-portal-view .btn-user-status-toggle {
-    min-width: 86px;
+    min-width: 82px;
 }
 
 .admin-portal-view .btn-success-outline {

@@ -1871,6 +1871,50 @@
 
     var activeSessionCache = null;
 
+    function getLoginThrottleKey(userId) {
+        return "rover_login_recorded_" + String(userId || "");
+    }
+
+    function readSessionStorageSafe(key) {
+        try {
+            if (typeof window !== "undefined" && window.sessionStorage) {
+                return window.sessionStorage.getItem(key);
+            }
+        } catch (_e) {}
+        return null;
+    }
+
+    function writeSessionStorageSafe(key, val) {
+        try {
+            if (typeof window !== "undefined" && window.sessionStorage) {
+                if (val === null) window.sessionStorage.removeItem(key);
+                else window.sessionStorage.setItem(key, String(val));
+            }
+        } catch (_e) {}
+    }
+
+    async function recordUserLogin(userId, forceRecord) {
+        if (!userId) return false;
+        var key = getLoginThrottleKey(userId);
+        if (!forceRecord && readSessionStorageSafe(key) === "1") {
+            return false;
+        }
+        try {
+            var sb = getClient();
+            if (!sb || typeof sb.rpc !== "function") return false;
+            var res = await safeQuery(sb.rpc("record_user_login"));
+            if (!res || !res.error) {
+                writeSessionStorageSafe(key, "1");
+                var nowIso = new Date().toISOString();
+                if (activeSessionCache && activeSessionCache.user && String(activeSessionCache.user.id) === String(userId) && activeSessionCache.profile) {
+                    activeSessionCache.profile.last_login_at = nowIso;
+                }
+                return true;
+            }
+        } catch (_e) {}
+        return false;
+    }
+
     var RoverDBObj = {
         APPROVED_VEHICLE_MODELS: APPROVED_VEHICLE_MODELS,
         VEHICLE_SPECS: VEHICLE_SPECS,
@@ -1882,6 +1926,7 @@
         MAX_PAYMENT_BYTES: MAX_PAYMENT_BYTES,
         CANCELLABLE_CLIENT_STATUSES: CANCELLABLE_CLIENT_STATUSES,
         createDomainError: createDomainError,
+        recordUserLogin: recordUserLogin,
         sanitizeError: sanitizeError,
         validateKycFile: validateKycFile,
         validatePaymentProofFile: validatePaymentProofFile,
@@ -1999,6 +2044,8 @@
                 await sb.auth.signOut().catch(function () {});
                 throw makeSafeError("Unrecognized corporate role assigned to this account.");
             }
+
+            await recordUserLogin(user.id, true);
 
             return {
                 user: user,
@@ -2195,6 +2242,8 @@
                 };
                 activeSessionCache = ctx;
 
+                await recordUserLogin(user.id, false);
+
                 syncHeaderUserIdentity(ctx);
                 bindLogoutButtons();
 
@@ -2231,6 +2280,9 @@
                 }
             } catch (e) {
                 // ignore sign-out transport errors
+            }
+            if (activeSessionCache && activeSessionCache.user && activeSessionCache.user.id) {
+                writeSessionStorageSafe(getLoginThrottleKey(activeSessionCache.user.id), null);
             }
             activeSessionCache = null;
             purgeLegacyStorage();

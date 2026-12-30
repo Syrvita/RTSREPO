@@ -741,10 +741,16 @@ document.addEventListener("DOMContentLoaded", async function () {
         var editingOriginalUser = null;
         var roleFilter = "all";
         var statusFilter = "all";
+        var sortMode = "role_hierarchy";
+        var roleSortDesc = false;
         var usersPage = 1;
 
-        var searchUserInput = document.getElementById("userSearchInput") || document.querySelector(".admin-portal-view .table-toolbar input");
+        var ROLE_SORT_RANK = { admin: 0, manager: 1, driver: 2, client: 3 };
+
+        var searchUserInput = document.getElementById("userSearchInput");
         var statusFilterSelect = document.getElementById("userStatusFilter");
+        var sortSelect = document.getElementById("userSortSelect");
+        var sortableHeaders = document.querySelectorAll(".users-directory-table th.users-sortable-th");
         var metricTotal = document.getElementById("totalUsersMetric");
         var metricTotalBreakdown = document.getElementById("totalUsersBreakdownPill");
         var metricActive = document.getElementById("activeUsersMetric");
@@ -782,6 +788,104 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         function formatRoleTitle(val) {
             return window.RoverFormat ? window.RoverFormat.formatLabel(val || "client") : String(val || "Client");
+        }
+
+        function formatLastActivePht(iso) {
+            if (!iso) return "";
+            var d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return String(iso);
+            try {
+                var parts = new Intl.DateTimeFormat("en-US", {
+                    timeZone: "Asia/Manila",
+                    month: "short",
+                    day: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true
+                }).formatToParts(d);
+                var map = {};
+                parts.forEach(function (p) { map[p.type] = p.value; });
+                return (map.month || "") + " " + (map.day || "") + ", " + (map.year || "") + ", " + (map.hour || "") + ":" + (map.minute || "") + " " + String(map.dayPeriod || "").toUpperCase();
+            } catch (_e) {
+                return formatShortDate(iso);
+            }
+        }
+
+        function compareUserNames(a, b) {
+            var na = String((a && (a.full_name || a.email)) || "").trim();
+            var nb = String((b && (b.full_name || b.email)) || "").trim();
+            return na.localeCompare(nb, undefined, { sensitivity: "base" });
+        }
+
+        function toTimestampMs(iso) {
+            if (!iso) return null;
+            var ms = new Date(iso).getTime();
+            return Number.isFinite(ms) ? ms : null;
+        }
+
+        function sortProfiles(list) {
+            return list.slice().sort(function (a, b) {
+                if (sortMode === "name_asc") {
+                    return compareUserNames(a, b);
+                }
+                if (sortMode === "name_desc") {
+                    return -compareUserNames(a, b);
+                }
+                if (sortMode === "last_active_desc") {
+                    var la = toTimestampMs(a.last_login_at);
+                    var lb = toTimestampMs(b.last_login_at);
+                    if (la === null && lb === null) return compareUserNames(a, b);
+                    if (la === null) return 1;
+                    if (lb === null) return -1;
+                    if (lb !== la) return lb - la;
+                    return compareUserNames(a, b);
+                }
+                if (sortMode === "created_desc") {
+                    var ca = toTimestampMs(a.created_at);
+                    var cb = toTimestampMs(b.created_at);
+                    if (ca === null && cb === null) return compareUserNames(a, b);
+                    if (ca === null) return 1;
+                    if (cb === null) return -1;
+                    if (cb !== ca) return cb - ca;
+                    return compareUserNames(a, b);
+                }
+                var ra = Object.prototype.hasOwnProperty.call(ROLE_SORT_RANK, a.role) ? ROLE_SORT_RANK[a.role] : 99;
+                var rb = Object.prototype.hasOwnProperty.call(ROLE_SORT_RANK, b.role) ? ROLE_SORT_RANK[b.role] : 99;
+                if (ra !== rb) return roleSortDesc ? (rb - ra) : (ra - rb);
+                return compareUserNames(a, b);
+            });
+        }
+
+        function syncSortUi() {
+            if (sortSelect && sortSelect.value !== sortMode) {
+                sortSelect.value = sortMode;
+            }
+            sortableHeaders.forEach(function (th) {
+                var col = th.getAttribute("data-sort-col");
+                var ind = th.querySelector(".sort-indicator");
+                var active = false;
+                var dir = "none";
+                var glyph = "";
+
+                if (col === "role" && sortMode === "role_hierarchy") {
+                    active = true;
+                    dir = roleSortDesc ? "descending" : "ascending";
+                    glyph = roleSortDesc ? "\u25BC" : "\u25B2";
+                } else if (col === "name" && (sortMode === "name_asc" || sortMode === "name_desc")) {
+                    active = true;
+                    dir = sortMode === "name_desc" ? "descending" : "ascending";
+                    glyph = sortMode === "name_desc" ? "\u25BC" : "\u25B2";
+                } else if (col === "activity" && (sortMode === "last_active_desc" || sortMode === "created_desc")) {
+                    active = true;
+                    dir = "descending";
+                    glyph = "\u25BC";
+                }
+
+                th.classList.toggle("is-sorted", active);
+                th.setAttribute("aria-sort", dir);
+                if (ind) ind.textContent = glyph;
+            });
         }
 
         function formatStatusLabel(statusCode) {
@@ -907,10 +1011,11 @@ document.addEventListener("DOMContentLoaded", async function () {
                 return matchesRole && matchesStatus && matchesSearch;
             });
 
+            var sortedFiltered = sortProfiles(filtered);
             var usersPagEl = document.getElementById("usersPaginationBar");
             var pageState = window.RoverPagination
-                ? window.RoverPagination.paginate(filtered, usersPage, 10)
-                : { pageItems: filtered, currentPage: 1, totalPages: 1, totalItems: filtered.length, startIdx: 0, endIdx: filtered.length };
+                ? window.RoverPagination.paginate(sortedFiltered, usersPage, 10)
+                : { pageItems: sortedFiltered, currentPage: 1, totalPages: 1, totalItems: sortedFiltered.length, startIdx: 0, endIdx: sortedFiltered.length };
             usersPage = pageState.currentPage;
             if (usersPagEl && window.RoverPagination) {
                 window.RoverPagination.renderBar(usersPagEl, pageState, function (nextPage) {
@@ -1030,10 +1135,12 @@ document.addEventListener("DOMContentLoaded", async function () {
 
                 var lastDiv = document.createElement("div");
                 if (u.last_login_at) {
-                    lastDiv.className = "user-secondary-line";
-                    lastDiv.textContent = "Last: " + formatShortDate(u.last_login_at);
+                    var lastPht = formatLastActivePht(u.last_login_at);
+                    lastDiv.className = "user-last-active-line";
+                    lastDiv.textContent = "Last active: " + lastPht;
+                    lastDiv.title = "Last active: " + lastPht + " PHT";
                 } else {
-                    lastDiv.className = "user-secondary-line user-muted-text";
+                    lastDiv.className = "user-last-active-line user-muted-text";
                     lastDiv.textContent = "No login recorded";
                 }
                 tdDates.appendChild(lastDiv);
@@ -1370,6 +1477,48 @@ document.addEventListener("DOMContentLoaded", async function () {
                 renderUserTable();
             });
         }
+
+        if (sortSelect) {
+            sortSelect.addEventListener("change", function () {
+                sortMode = this.value || "role_hierarchy";
+                roleSortDesc = false;
+                usersPage = 1;
+                syncSortUi();
+                renderUserTable();
+            });
+        }
+
+        sortableHeaders.forEach(function (th) {
+            function triggerHeaderSort() {
+                var col = th.getAttribute("data-sort-col");
+                if (col === "name") {
+                    sortMode = sortMode === "name_asc" ? "name_desc" : "name_asc";
+                    roleSortDesc = false;
+                } else if (col === "role") {
+                    if (sortMode === "role_hierarchy") {
+                        roleSortDesc = !roleSortDesc;
+                    } else {
+                        sortMode = "role_hierarchy";
+                        roleSortDesc = false;
+                    }
+                } else if (col === "activity") {
+                    sortMode = sortMode === "last_active_desc" ? "created_desc" : "last_active_desc";
+                    roleSortDesc = false;
+                }
+                usersPage = 1;
+                syncSortUi();
+                renderUserTable();
+            }
+            th.addEventListener("click", triggerHeaderSort);
+            th.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    triggerHeaderSort();
+                }
+            });
+        });
+
+        syncSortUi();
 
         if (searchUserInput) {
             searchUserInput.addEventListener("input", function () {
