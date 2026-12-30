@@ -607,21 +607,24 @@ document.addEventListener("DOMContentLoaded", async function () {
         applyPhotoTransform();
     }
 
-    function syncFleetVariantDetails() {
+    function syncFleetVariantDetails(preserveCapacity) {
         var cat = window.RoverVehicleCatalog;
         if (!cat || !newVehicleModel) return;
         var baseVal = newVehicleModel.value || "Toyota HiAce";
         var variantVal = newVehicleVariant ? newVehicleVariant.value : "";
         var v = cat.findVariant(baseVal, variantVal);
         if (v) {
-            if (newVehicleCapacity) newVehicleCapacity.value = String(v.capacity);
+            if (!preserveCapacity && newVehicleCapacity) newVehicleCapacity.value = String(v.capacity);
             if (newVehicleVariantRateHint && window.RoverFormat) {
-                newVehicleVariantRateHint.textContent = "Est. Daily Charter Rate: " + window.RoverFormat.formatCurrencyPhp(v.dailyRatePhp) + " / day (" + v.tier + " \u2022 " + v.capacity + " Seats)";
+                var displayCap = (preserveCapacity && newVehicleCapacity && newVehicleCapacity.value)
+                    ? newVehicleCapacity.value
+                    : v.capacity;
+                newVehicleVariantRateHint.textContent = "Est. Daily Charter Rate: " + window.RoverFormat.formatCurrencyPhp(v.dailyRatePhp) + " / day (" + v.tier + " \u2022 " + displayCap + " Seats)";
             }
         }
     }
 
-    function populateFleetVariantsForModel(baseModel) {
+    function populateFleetVariantsForModel(baseModel, preserveCapacity) {
         var cat = window.RoverVehicleCatalog;
         if (!cat || !newVehicleVariant) return;
         clearElement(newVehicleVariant);
@@ -631,10 +634,10 @@ document.addEventListener("DOMContentLoaded", async function () {
             opt.textContent = v.label;
             newVehicleVariant.appendChild(opt);
         });
-        syncFleetVariantDetails();
+        syncFleetVariantDetails(Boolean(preserveCapacity));
     }
 
-    function initFleetCatalogDropdowns() {
+    function initFleetCatalogDropdowns(preserveCapacity) {
         var cat = window.RoverVehicleCatalog;
         if (!cat || !newVehicleModel) return;
         clearElement(newVehicleModel);
@@ -644,7 +647,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             opt.textContent = bm;
             newVehicleModel.appendChild(opt);
         });
-        populateFleetVariantsForModel(newVehicleModel.value);
+        populateFleetVariantsForModel(newVehicleModel.value, Boolean(preserveCapacity));
     }
 
     initFleetCatalogDropdowns();
@@ -704,20 +707,24 @@ document.addEventListener("DOMContentLoaded", async function () {
         if (addVehicleModalSubtitle) addVehicleModalSubtitle.textContent = "Update vehicle specifications, installed systems, or photo framing.";
         if (saveNewVehicleBtn) saveNewVehicleBtn.textContent = "Update Asset";
 
-        initFleetCatalogDropdowns();
+        initFleetCatalogDropdowns(true);
         var cat = window.RoverVehicleCatalog;
         if (cat && typeof cat.resolveSelectionFromStored === "function" && newVehicleModel) {
             var resolved = cat.resolveSelectionFromStored(unit.model, unit.variantLabel || "");
             if (resolved && resolved.baseModel) {
                 newVehicleModel.value = resolved.baseModel;
-                populateFleetVariantsForModel(resolved.baseModel);
+                populateFleetVariantsForModel(resolved.baseModel, true);
                 if (resolved.variant && newVehicleVariant) {
                     newVehicleVariant.value = resolved.variant.label;
-                    syncFleetVariantDetails();
+                    syncFleetVariantDetails(true);
                 }
             }
         }
-        if (newVehicleCapacity) newVehicleCapacity.value = String(unit.capacity || 15);
+        var savedCap = (unit.seating_capacity !== null && unit.seating_capacity !== undefined)
+            ? unit.seating_capacity
+            : (unit.capacity || 15);
+        if (newVehicleCapacity) newVehicleCapacity.value = String(savedCap);
+        syncFleetVariantDetails(true);
         if (newVehiclePlate) newVehiclePlate.value = unit.plate && unit.plate !== "N/A" ? formatLtoPlateInput(unit.plate) : "";
         ensureHubOptionExists(unit.gpsHub || unit.hub || "Manila Port Area");
         if (newVehicleStatus) {
@@ -946,6 +953,12 @@ document.addEventListener("DOMContentLoaded", async function () {
             var canonicalModel = variant ? variant.canonicalModel : window.RoverDB.resolveCanonicalModel(baseModelVal);
             var dailyRate = variant ? variant.dailyRatePhp : 5500;
             var plateVal = newVehiclePlate ? newVehiclePlate.value.trim().toUpperCase() : "";
+            var rawCap = newVehicleCapacity ? parseInt(newVehicleCapacity.value, 10) : NaN;
+            if (!Number.isFinite(rawCap) || rawCap < 3 || rawCap > 20) {
+                notify("Seating capacity must be a valid integer between 3 and 20 passengers.", "error");
+                if (newVehicleCapacity) newVehicleCapacity.focus();
+                return;
+            }
             var rawHub = newVehicleHub ? newVehicleHub.value : "Manila Port Area";
             var hubZone = rawHub.toLowerCase().includes("clark") ? "Clark Logistics Hub" : "Manila Port Area";
             var statusRaw = newVehicleStatus ? newVehicleStatus.value : "Available";
@@ -970,6 +983,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 var payload = {
                     model: canonicalModel,
                     daily_rate_php: dailyRate,
+                    seating_capacity: rawCap,
                     plate_number: plateVal,
                     gps_hub: rawHub || hubZone,
                     condition_status: isMaint ? "maintenance" : "operational",

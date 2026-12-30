@@ -1168,6 +1168,13 @@
         return await opFn(attempt);
     }
 
+    function parseValidSeatingCapacity(raw) {
+        if (raw === null || raw === undefined || raw === "") return null;
+        var n = parseInt(raw, 10);
+        if (!Number.isFinite(n) || n < 1 || n > 60) return null;
+        return n;
+    }
+
     function normalizeVehicle(v, idx) {
         if (!v) return null;
         var meta = inferVehicleMeta(v.model);
@@ -1189,6 +1196,14 @@
         var installedFeatures = normalizeInstalledFeatures(v.installed_features, v.rfid_systems || v.tollway_rfid);
         var imageUrl = (typeof v.image_url === "string" && v.image_url.trim()) ? v.image_url.trim() : null;
         var imageTransform = normalizeImageTransform(v.image_transform);
+        var dbCapacity = parseValidSeatingCapacity(
+            v.seating_capacity !== undefined && v.seating_capacity !== null
+                ? v.seating_capacity
+                : v.capacity
+        );
+        var resolvedCapacity = dbCapacity !== null
+            ? dbCapacity
+            : (resolvedVariant ? Number(resolvedVariant.capacity) : meta.capacity);
 
         return Object.assign({}, v, {
             id: v.id,
@@ -1201,7 +1216,8 @@
             variantFullLabel: resolvedVariant ? resolvedVariant.fullLabel : (v.model || "Toyota HiAce Commuter"),
             type: meta.type,
             shortName: meta.shortName,
-            capacity: resolvedVariant ? Number(resolvedVariant.capacity) : meta.capacity,
+            capacity: resolvedCapacity,
+            seating_capacity: dbCapacity,
             dailyRatePhp: Number(v.daily_rate_php || meta.dailyRatePhp),
             hub: v.gps_hub || "Manila Port Area",
             gpsHub: v.gps_hub || "Manila Port Area",
@@ -2367,6 +2383,11 @@
             var legacyRfidJoined = buildLegacyRfidString(installedFeatures);
             var imageUrl = (payload && typeof payload.image_url === "string" && payload.image_url.trim()) ? payload.image_url.trim() : null;
             var imageTransform = normalizeImageTransform(payload && payload.image_transform);
+            var hasExplicitCap = Boolean(payload && (payload.seating_capacity !== undefined || payload.capacity !== undefined));
+            var capVal = parseValidSeatingCapacity(payload && (payload.seating_capacity !== undefined ? payload.seating_capacity : payload.capacity));
+            if (hasExplicitCap && (capVal === null || capVal < 3 || capVal > 20)) {
+                throw makeSafeError("Seating capacity must be a valid integer between 3 and 20 passengers.");
+            }
 
             var vehId = await nextPrefixedId("vehicles", "RV-VAN-", 3, 101);
             var insertObj = {
@@ -2374,6 +2395,7 @@
                 model: validated.model,
                 plate_number: validated.plate_number,
                 daily_rate_php: validated.daily_rate_php,
+                seating_capacity: capVal !== null ? capVal : inferVehicleMeta(validated.model).capacity,
                 condition_status: cond,
                 availability_status: avail,
                 odometer_km: validated.odometer_km,
@@ -2393,7 +2415,14 @@
             var res = await executeVehicleMutationWithOptionalColumns(function (attemptObj) {
                 return sb.from("vehicles").insert(attemptObj).select().single();
             }, insertObj);
-            if (res.error) throw makeSafeError(res.error, "Failed to register fleet vehicle.");
+            if (res.error) {
+                var createErrCode = String(res.error.code || "");
+                var createErrMsg = String(res.error.message || "");
+                if ((createErrCode === "42703" || createErrCode === "PGRST204") && createErrMsg.indexOf("seating_capacity") !== -1) {
+                    throw makeSafeError("Database column 'seating_capacity' is missing on public.vehicles. Run: ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS seating_capacity INTEGER;");
+                }
+                throw makeSafeError(res.error, "Failed to register fleet vehicle.");
+            }
             return normalizeVehicle(res.data, 0);
         },
 
@@ -2453,11 +2482,25 @@
             if (patch.image_transform !== undefined) {
                 cleanPatch.image_transform = normalizeImageTransform(patch.image_transform);
             }
+            if (patch.seating_capacity !== undefined || patch.capacity !== undefined) {
+                var capPatch = parseValidSeatingCapacity(patch.seating_capacity !== undefined ? patch.seating_capacity : patch.capacity);
+                if (capPatch === null || capPatch < 3 || capPatch > 20) {
+                    throw makeSafeError("Seating capacity must be an integer between 3 and 20 passengers.");
+                }
+                cleanPatch.seating_capacity = capPatch;
+            }
 
             var res = await executeVehicleMutationWithOptionalColumns(function (attemptObj) {
                 return sb.from("vehicles").update(attemptObj).eq("id", vehicleId).select().single();
             }, cleanPatch);
-            if (res.error) throw makeSafeError(res.error, "Failed to update vehicle asset.");
+            if (res.error) {
+                var updErrCode = String(res.error.code || "");
+                var updErrMsg = String(res.error.message || "");
+                if ((updErrCode === "42703" || updErrCode === "PGRST204") && updErrMsg.indexOf("seating_capacity") !== -1) {
+                    throw makeSafeError("Database column 'seating_capacity' is missing on public.vehicles. Run: ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS seating_capacity INTEGER;");
+                }
+                throw makeSafeError(res.error, "Failed to update vehicle asset.");
+            }
             return normalizeVehicle(res.data, 0);
         },
 
