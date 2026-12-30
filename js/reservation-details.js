@@ -7,6 +7,9 @@
 document.addEventListener("DOMContentLoaded", async function () {
     var sessionCtx = await window.RoverDB.requireAuth(["client", "admin"]);
     if (!sessionCtx) return;
+    if (window.RoverProfileSettings && typeof window.RoverProfileSettings.init === "function") {
+        window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
+    }
 
     var fmt = window.RoverFormat || {
         formatLabel: function (v) { return String(v || ""); },
@@ -67,7 +70,9 @@ document.addEventListener("DOMContentLoaded", async function () {
             currentReservation = await window.RoverDB.getReservationById(requestedId);
         } else {
             var all = await window.RoverDB.getReservations();
-            currentReservation = all[0] || null;
+            var isAdminRole = String((sessionCtx.profile && sessionCtx.profile.role) || "").trim().toLowerCase() === "admin";
+            var pool = isAdminRole ? all : all.filter(function (r) { return r.client_id === sessionCtx.user.id; });
+            currentReservation = pool[0] || null;
         }
     } catch (err) {
         notify(window.RoverDB.sanitizeError(err, "Unable to fetch reservation manifest."), "error");
@@ -180,7 +185,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         var totalLabelEl = document.getElementById("manifestTotalLabel");
         var paymentTermsEl = document.getElementById("manifestPaymentTerms");
 
-        if (costCenterEl) costCenterEl.textContent = (res.clientProfile && res.clientProfile.company_name) || "Corporate Billing Account";
+        if (costCenterEl) costCenterEl.textContent = res.costCenterDisplay || res.costCenter || "Not Specified";
 
         var inv = res.invoice;
         if (inv) {
@@ -239,19 +244,22 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
 
         if (openCancelModalBtn) {
+            var userRoleLower = String((sessionCtx.profile && sessionCtx.profile.role) || "").trim().toLowerCase();
             var elig = window.RoverDB.evaluateCancellationEligibility(res);
 
-            if (!elig.showButton) {
+            if (userRoleLower !== "client" || !elig.showButton) {
                 openCancelModalBtn.disabled = true;
                 openCancelModalBtn.style.display = "none";
             } else if (elig.withinCutoff) {
                 openCancelModalBtn.disabled = true;
+                openCancelModalBtn.setAttribute("aria-disabled", "true");
                 openCancelModalBtn.style.display = "inline-flex";
                 openCancelModalBtn.classList.add("btn-cutoff-disabled");
-                openCancelModalBtn.title = "Within 24h Cutoff";
+                openCancelModalBtn.title = "Cancellations must be submitted at least 24 hours before scheduled pickup";
                 openCancelModalBtn.textContent = "Cancel Booking (Within 24h Cutoff)";
             } else {
                 openCancelModalBtn.disabled = false;
+                openCancelModalBtn.setAttribute("aria-disabled", "false");
                 openCancelModalBtn.style.display = "inline-flex";
                 openCancelModalBtn.classList.remove("btn-cutoff-disabled");
                 openCancelModalBtn.title = "Cancel Booking";

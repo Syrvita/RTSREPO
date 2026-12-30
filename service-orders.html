@@ -54,7 +54,7 @@
                     </span>
                 </div>
                 <div class="top-nav-right" style="display: flex; align-items: center; gap: 0.875rem;">
-                    <span class="datetime timestamp" id="liveDatetime">--</span>
+                    <span class="datetime timestamp rover-live-clock" id="liveDatetime">-- PHT</span>
                     <select id="hubSelector" style="min-width: 185px;">
                         <option value="all">All Operations Hubs</option>
                         <option value="Manila Port Area">Manila Port Area</option>
@@ -355,13 +355,13 @@
             <div class="rover-modal-body">
                 <div id="corrClientSummary" style="font-weight: 600; color: #1E293B;">--</div>
                 <div>
-                    <label for="corrReasonInput" class="modal-label">Correction Reason for Client</label>
+                    <label for="corrReasonInput" class="modal-label">Correction Reason for Client <span class="required-asterisk" aria-hidden="true">*</span></label>
                     <textarea id="corrReasonInput" rows="3" placeholder="Specify missing route details, passenger adjustment, or schedule clarification needed..." style="width: 100%; resize: vertical;"></textarea>
                 </div>
             </div>
             <div class="rover-modal-footer">
                 <button type="button" id="cancelCorrectionModalBtn" class="btn btn-secondary">Cancel</button>
-                <button type="button" id="confirmCorrectionBtn" class="btn btn-primary">Send Correction Notice</button>
+                <button type="button" id="confirmCorrectionBtn" class="btn btn-danger-outline">Send Correction Notice</button>
             </div>
         </div>
     </div>
@@ -451,7 +451,7 @@
 
             <div class="rover-modal-footer">
                 <button type="button" id="dismissTripDetailsModalBtn" class="btn btn-secondary">Close</button>
-                <button type="button" id="printTripManifestBtn" class="btn btn-primary">Print Manifest</button>
+                <button type="button" id="printTripManifestBtn" class="btn btn-secondary">Print Manifest</button>
             </div>
         </div>
     </div>

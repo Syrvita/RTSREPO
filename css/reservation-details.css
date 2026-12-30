@@ -86,10 +86,6 @@
     background-color: #F8FAFC;
 }
 
-#confirmCancellationSubmitBtn:hover {
-    background-color: #B71C1C;
-}
-
 /* Print Optimization */
 @media print {
     body {

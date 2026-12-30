@@ -9,12 +9,12 @@
 
     function normalizeTripStage(status) {
         var s = String(status || "").trim().toLowerCase();
-        if (!s) return 0;
         if (s.includes("cancel") || s.includes("reject")) return -1;
         if (s.includes("complet")) return 3;
         if (s === "in_transit" || s.includes("in transit")) return 2;
         if (s === "en_route" || s.includes("en route")) return 1;
-        return 0;
+        if (s === "driver_assigned" || s.includes("driver assigned")) return 0;
+        return -2;
     }
 
     function getDisplayStatusLabel(status) {
@@ -264,7 +264,9 @@
                 ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
                 : fullName.substring(0, 2).toUpperCase();
 
-            setText("userAvatarInitials", initials);
+            if (!profile.avatar_url) {
+                setText("userAvatarInitials", initials);
+            }
             setText("driverName", fullName);
             setText("sidebarDriverId", driverCode + " \u2022 DRIVER");
             setText("topDriverName", fullName);

@@ -39,6 +39,9 @@
     document.addEventListener("DOMContentLoaded", async function () {
         var sessionCtx = await window.RoverDB.requireAuth("admin");
         if (!sessionCtx) return;
+        if (window.RoverProfileSettings && typeof window.RoverProfileSettings.init === "function") {
+            window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
+        }
 
         var queueCache = { invoices: [], reservations: [] };
         var currentFilter = "all";

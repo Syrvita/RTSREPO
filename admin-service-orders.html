@@ -12,28 +12,54 @@
             body {
                 background: #FFFFFF !important;
             }
-            .sidebar,
-            .top-bar,
-            .content-header,
-            .metrics-row,
-            .data-table-container,
-            #closeGatePassModalBtn,
-            #dismissGatePassBtn,
-            #rejectGatePassBtn,
-            #printGatePassBtn,
-            #confirmGatePassBtn,
-            #gatePassRouteMap,
-            .modal-backdrop:not(#gatePassModal) {
+            body.printing-gate-pass .sidebar,
+            body.printing-gate-pass .top-bar,
+            body.printing-gate-pass .content-header,
+            body.printing-gate-pass .metrics-row,
+            body.printing-gate-pass .data-table-container,
+            body.printing-gate-pass #closeGatePassModalBtn,
+            body.printing-gate-pass #dismissGatePassBtn,
+            body.printing-gate-pass #rejectGatePassBtn,
+            body.printing-gate-pass #printGatePassBtn,
+            body.printing-gate-pass #confirmGatePassBtn,
+            body.printing-gate-pass #gatePassRouteMap,
+            body.printing-gate-pass .modal-backdrop:not(#gatePassModal) {
                 display: none !important;
             }
-            #gatePassModal {
+            body.printing-gate-pass #gatePassModal {
                 position: static !important;
                 display: block !important;
                 background: none !important;
                 padding: 0 !important;
                 inset: auto !important;
             }
-            #gatePassModal .rover-modal-window {
+            body.printing-gate-pass #gatePassModal .rover-modal-window {
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                box-shadow: none !important;
+                border: 1px solid #CBD5E1 !important;
+            }
+            body.printing-trip-manifest .sidebar,
+            body.printing-trip-manifest .top-bar,
+            body.printing-trip-manifest .content-header,
+            body.printing-trip-manifest .metrics-row,
+            body.printing-trip-manifest .data-table-container,
+            body.printing-trip-manifest #closeTripDetailsModalBtn,
+            body.printing-trip-manifest #dismissTripDetailsModalBtn,
+            body.printing-trip-manifest #printTripManifestBtn,
+            body.printing-trip-manifest #tripModalRouteMap,
+            body.printing-trip-manifest .modal-backdrop:not(#tripDetailsModal) {
+                display: none !important;
+            }
+            body.printing-trip-manifest #tripDetailsModal {
+                position: static !important;
+                display: block !important;
+                background: none !important;
+                padding: 0 !important;
+                inset: auto !important;
+            }
+            body.printing-trip-manifest #tripDetailsModal .rover-modal-window {
                 width: 100% !important;
                 max-width: 100% !important;
                 max-height: none !important;
@@ -91,7 +117,7 @@
                     </span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.875rem;">
-                    <span id="adminLiveDate" class="timestamp">--</span>
+                    <span id="adminLiveDate" class="timestamp rover-live-clock">-- PHT</span>
                     <select id="adminHubFilter" style="min-width: 185px;">
                         <option value="all">All Hubs</option>
                         <option value="Manila Port Area">Manila Port Area</option>
@@ -467,7 +493,7 @@
 
             <div class="rover-modal-footer">
                 <button type="button" id="dismissTripDetailsModalBtn" class="btn btn-secondary">Close</button>
-                <button type="button" id="printTripManifestBtn" class="btn btn-primary">Print Manifest</button>
+                <button type="button" id="printTripManifestBtn" class="btn btn-secondary">Print Manifest</button>
             </div>
         </div>
     </div>

@@ -107,10 +107,11 @@ document.addEventListener("DOMContentLoaded", async function () {
         var kycPage = 1;
 
         var filterInput = document.querySelector(".admin-portal-view .table-toolbar input");
-        var kycPagination = document.getElementById("kycTablePagination");
         var metricPending = document.getElementById("kycMetricPending");
         var metricApproved = document.getElementById("kycMetricApproved");
         var metricRejected = document.getElementById("kycMetricRejected");
+        var kycPendingPill = document.getElementById("kycPendingPill");
+        var kycRejectedPill = document.getElementById("kycRejectedPill");
 
         var panelCompany = document.getElementById("dossierPanelCompany");
         var panelRep = document.getElementById("dossierPanelRep");
@@ -210,6 +211,18 @@ document.addEventListener("DOMContentLoaded", async function () {
                 if (panelEmail) panelEmail.textContent = "\u2014";
                 if (panelContact) panelContact.textContent = "\u2014";
                 clearEl(panelAttachList);
+                if (approveAccountBtn) {
+                    approveAccountBtn.style.display = "inline-flex";
+                    approveAccountBtn.textContent = "Approve Account";
+                    approveAccountBtn.disabled = true;
+                    approveAccountBtn.setAttribute("aria-disabled", "true");
+                }
+                if (rejectAccountBtn) {
+                    rejectAccountBtn.style.display = "inline-flex";
+                    rejectAccountBtn.disabled = true;
+                    rejectAccountBtn.setAttribute("aria-disabled", "true");
+                }
+                if (dossierApprovedBadge) dossierApprovedBadge.style.display = "none";
                 return;
             }
 
@@ -302,8 +315,15 @@ document.addEventListener("DOMContentLoaded", async function () {
                     approveAccountBtn.textContent = "Approve Account";
                     approveAccountBtn.style.backgroundColor = "";
                     approveAccountBtn.disabled = false;
+                    approveAccountBtn.setAttribute("aria-disabled", "false");
                     if (dossierApprovedBadge) dossierApprovedBadge.style.display = "none";
                 }
+            }
+            if (rejectAccountBtn) {
+                var lockReject = dossier.accountStatus === "active";
+                rejectAccountBtn.style.display = "inline-flex";
+                rejectAccountBtn.disabled = lockReject;
+                rejectAccountBtn.setAttribute("aria-disabled", lockReject ? "true" : "false");
             }
         }
 
@@ -316,6 +336,24 @@ document.addEventListener("DOMContentLoaded", async function () {
             if (metricPending) metricPending.textContent = String(pendingCount);
             if (metricApproved) metricApproved.textContent = String(approvedCount);
             if (metricRejected) metricRejected.textContent = String(rejectedCount);
+            if (kycPendingPill) {
+                if (pendingCount === 0) {
+                    kycPendingPill.textContent = "All Clear";
+                    kycPendingPill.className = "status-pill status-green";
+                } else {
+                    kycPendingPill.textContent = "Priority Action";
+                    kycPendingPill.className = "status-pill status-yellow";
+                }
+            }
+            if (kycRejectedPill) {
+                if (rejectedCount === 0) {
+                    kycRejectedPill.textContent = "All Clear";
+                    kycRejectedPill.className = "status-pill status-green";
+                } else {
+                    kycRejectedPill.textContent = "Requires Review";
+                    kycRejectedPill.className = "status-pill status-red";
+                }
+            }
 
             var filtered = dossiers.filter(function (d) {
                 if (!q) return true;
@@ -335,12 +373,6 @@ document.addEventListener("DOMContentLoaded", async function () {
                     kycPage = nextPage;
                     renderKycTable();
                 });
-            }
-
-            if (kycPagination) {
-                kycPagination.textContent = filtered.length === 0
-                    ? "Showing 0 KYC submissions"
-                    : "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " corporate KYC dossiers";
             }
 
             clearEl(kycTableBody);
@@ -464,7 +496,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 if (isImagePath(submission.storage_path)) {
                     var img = document.createElement("img");
                     img.src = signedUrl;
-                    img.alt = submission.document_type || "KYC Document";
+                    img.alt = docFormatted;
                     img.style.cssText = "display: block; max-width: 100%; max-height: 330px; margin: 0 auto 12px auto; border: 1px solid #CBD5E1; border-radius: 6px;";
                     canvas.appendChild(img);
                 } else {
@@ -472,7 +504,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     box.style.cssText = "border: 2px solid #0D47A1; padding: 18px; background: #FFFFFF; border-radius: 6px; color: #1E293B; overflow: hidden; box-sizing: border-box; max-width: 100%;";
                     var h = document.createElement("div");
                     h.style.cssText = "font-size: 14px; font-weight: 800; color: #0D47A1; margin-bottom: 8px;";
-                    h.textContent = submission.document_type || "Submitted Statutory PDF Dossier";
+                    h.textContent = docFormatted || "Submitted Statutory PDF Dossier";
 
                     var meta1 = document.createElement("div");
                     meta1.className = "rover-doc-filename";
@@ -599,13 +631,14 @@ document.addEventListener("DOMContentLoaded", async function () {
         if (approveAccountBtn) {
             approveAccountBtn.addEventListener("click", function (e) {
                 e.preventDefault();
-                if (selectedUserId) openLegalDossier(selectedUserId, 0);
+                if (approveAccountBtn.disabled || !selectedUserId || dossiers.length === 0) return;
+                openLegalDossier(selectedUserId, 0);
             });
         }
         if (rejectAccountBtn) {
             rejectAccountBtn.addEventListener("click", function (e) {
                 e.preventDefault();
-                if (!selectedUserId) return;
+                if (rejectAccountBtn.disabled || !selectedUserId || dossiers.length === 0) return;
                 openLegalDossier(selectedUserId, 0);
                 var dec = document.getElementById("verificationDecisionSelect");
                 if (dec) dec.value = "Rejected";
@@ -718,7 +751,6 @@ document.addEventListener("DOMContentLoaded", async function () {
         var metricActivePill = document.getElementById("activeUsersPill");
         var metricSuspended = document.getElementById("suspendedUsersMetric");
         var metricSuspendedPill = document.getElementById("suspendedUsersPill");
-        var paginationEl = document.getElementById("tablePagination");
 
         var modal = document.getElementById("provisionModal");
         var openBtn = document.getElementById("openProvisionBtn");
@@ -885,12 +917,6 @@ document.addEventListener("DOMContentLoaded", async function () {
                     usersPage = nextPage;
                     renderUserTable();
                 });
-            }
-
-            if (paginationEl) {
-                paginationEl.textContent = filtered.length === 0
-                    ? "Showing 0 user accounts"
-                    : "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " user accounts";
             }
 
             clearEl(userTableBody);

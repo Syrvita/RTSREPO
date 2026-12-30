@@ -8,6 +8,9 @@ document.addEventListener("DOMContentLoaded", async function () {
     // 1. Server-Verified RBAC (Admin or Manager)
     var sessionCtx = await window.RoverDB.requireAuth(["admin", "manager"]);
     if (!sessionCtx) return;
+    if (window.RoverProfileSettings && typeof window.RoverProfileSettings.init === "function") {
+        window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
+    }
 
     // Adapt sidebar cleanly if logged in as Manager
     if (sessionCtx.profile.role === "manager") {

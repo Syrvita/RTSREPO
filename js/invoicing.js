@@ -255,6 +255,9 @@
     document.addEventListener("DOMContentLoaded", async function () {
         var sessionCtx = await window.RoverDB.requireAuth("manager");
         if (!sessionCtx) return;
+        if (window.RoverProfileSettings && typeof window.RoverProfileSettings.init === "function") {
+            window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
+        }
 
         var ledgerCache = { completedTrips: [], invoices: [] };
         var currentFilter = "all";
@@ -493,22 +496,10 @@
         }
 
         function formatScheduleWindow12h(res) {
-            if (!res || !res.start_datetime) return (res && res.schedule) || "\u2014";
-            var st = new Date(res.start_datetime);
-            if (Number.isNaN(st.getTime())) return res.schedule || "\u2014";
-            var dateOpts = { month: "short", day: "2-digit", year: "numeric" };
-            var timeOpts = { hour: "2-digit", minute: "2-digit", hour12: true };
-            var startDateStr = st.toLocaleDateString("en-PH", dateOpts);
-            var startTimeStr = st.toLocaleTimeString("en-PH", timeOpts);
-            if (!res.end_datetime) return startDateStr + " \u2022 " + startTimeStr;
-            var en = new Date(res.end_datetime);
-            if (Number.isNaN(en.getTime())) return startDateStr + " \u2022 " + startTimeStr;
-            var endDateStr = en.toLocaleDateString("en-PH", dateOpts);
-            var endTimeStr = en.toLocaleTimeString("en-PH", timeOpts);
-            if (startDateStr === endDateStr) {
-                return startDateStr + " \u2022 " + startTimeStr + " \u2013 " + endTimeStr;
+            if (window.RoverFormat && typeof window.RoverFormat.formatScheduleRange === "function") {
+                return window.RoverFormat.formatScheduleRange(res && (res.start_datetime || res.startTime), res && (res.end_datetime || res.endTime));
             }
-            return startDateStr + " \u2022 " + startTimeStr + " \u2013 " + endDateStr + " \u2022 " + endTimeStr;
+            return (res && res.schedule) || "\u2014";
         }
 
         function renderUnitBreakdownBox(tel) {
@@ -672,7 +663,9 @@
             var excessKmRate = 35;
             var includedAllowance = tel.includedKmAllowance;
             var estOdoDelta = existingInv
-                ? Math.round(includedAllowance + (Number(existingInv.mileageCharge || 0) / excessKmRate))
+                ? (Number(existingInv.mileageCharge || 0) > 0
+                    ? Math.round(includedAllowance + (Number(existingInv.mileageCharge || 0) / excessKmRate))
+                    : tel.odometerDeltaKm)
                 : tel.odometerDeltaKm;
 
             document.getElementById("calcBaseRateInput").value = existingInv ? existingInv.baseRate : tel.suggestedBaseRate;

@@ -261,7 +261,7 @@
         };
         setTxt('adminKpiPending', active.filter((r) => ['submitted', 'pending_dispatch', 'needs_correction'].includes(r.statusCode)).length);
         setTxt('adminKpiReady', active.filter((r) => r.statusCode === 'driver_assigned' && !r.confirmed_at).length);
-        setTxt('adminKpiConfirmed', active.filter((r) => r.statusCode === 'driver_assigned' && Boolean(r.confirmed_at)).length);
+        setTxt('adminKpiConfirmed', active.filter((r) => ['driver_assigned', 'confirmed'].includes(r.statusCode) && Boolean(r.confirmed_at)).length);
         setTxt('adminKpiInTransit', active.filter((r) => r.statusCode === 'in_transit' || r.statusCode === 'en_route').length);
     }
 
@@ -272,7 +272,7 @@
             if (activeFilter === 'driver_assigned') {
                 if (!(r.statusCode === 'driver_assigned' && !r.confirmed_at)) return false;
             } else if (activeFilter === 'confirmed') {
-                if (!r.confirmed_at) return false;
+                if (!(Boolean(r.confirmed_at) && ['driver_assigned', 'confirmed'].includes(r.statusCode))) return false;
             } else if (activeFilter !== 'all' && r.statusCode !== activeFilter) {
                 return false;
             }
@@ -556,6 +556,14 @@
             confirmBtn.disabled = false;
             confirmBtn.textContent = 'Confirm Gate Clearance';
             rejectBtn.disabled = false;
+        }
+
+        const printGatePassBtn = document.getElementById('printGatePassBtn');
+        if (printGatePassBtn) {
+            const canPrintGp = isGatePassUnlocked(r);
+            printGatePassBtn.disabled = !canPrintGp;
+            printGatePassBtn.setAttribute('aria-disabled', canPrintGp ? 'false' : 'true');
+            printGatePassBtn.title = canPrintGp ? 'Print official Gate Pass' : 'Available after fleet assignment and gate clearance';
         }
 
         document.getElementById('gatePassModal').style.display = 'flex';
@@ -884,6 +892,9 @@
         if (!origin || !destination || !startDate || !endDate) {
             return showErr('Origin, destination, departure time, and return time are required.');
         }
+        if (startDate.getTime() < Date.now()) {
+            return showErr('Departure date and time cannot be in the past.');
+        }
         if (endDate <= startDate) {
             return showErr('Return window must be after the departure window.');
         }
@@ -1079,7 +1090,16 @@
         document.getElementById('dismissGatePassBtn')?.addEventListener('click', () => { document.getElementById('gatePassModal').style.display = 'none'; });
         document.getElementById('confirmGatePassBtn')?.addEventListener('click', handleConfirmGatePass);
         document.getElementById('rejectGatePassBtn')?.addEventListener('click', handleRevokeStaging);
-        document.getElementById('printGatePassBtn')?.addEventListener('click', () => window.print());
+        document.getElementById('printGatePassBtn')?.addEventListener('click', () => {
+            const r = allReservations.find((x) => x.id === currentGatePassReservationId);
+            if (!r || !isGatePassUnlocked(r)) return;
+            document.body.classList.remove('printing-trip-manifest');
+            document.body.classList.add('printing-gate-pass');
+            const cleanup = () => { document.body.classList.remove('printing-gate-pass'); };
+            window.addEventListener('afterprint', cleanup, { once: true });
+            window.print();
+            window.setTimeout(cleanup, 1000);
+        });
 
         document.getElementById('openAdminManualDispatchBtn')?.addEventListener('click', openAdminManualModal);
         document.getElementById('btnAddAdminVehicleRow')?.addEventListener('click', () => {
@@ -1094,7 +1114,14 @@
 
         document.getElementById('closeTripDetailsModalBtn')?.addEventListener('click', () => { document.getElementById('tripDetailsModal').style.display = 'none'; });
         document.getElementById('dismissTripDetailsModalBtn')?.addEventListener('click', () => { document.getElementById('tripDetailsModal').style.display = 'none'; });
-        document.getElementById('printTripManifestBtn')?.addEventListener('click', () => window.print());
+        document.getElementById('printTripManifestBtn')?.addEventListener('click', () => {
+            document.body.classList.remove('printing-gate-pass');
+            document.body.classList.add('printing-trip-manifest');
+            const cleanup = () => { document.body.classList.remove('printing-trip-manifest'); };
+            window.addEventListener('afterprint', cleanup, { once: true });
+            window.print();
+            window.setTimeout(cleanup, 1000);
+        });
     }
 
     document.addEventListener('DOMContentLoaded', async () => {

@@ -166,9 +166,12 @@
     }
 
     function formatWindowDisplay(startIso, endIso) {
+        if (window.RoverFormat && typeof window.RoverFormat.formatScheduleRange === 'function') {
+            return window.RoverFormat.formatScheduleRange(startIso, endIso);
+        }
         if (!startIso) return '--';
         if (!endIso) return formatTs(startIso);
-        return formatTs(startIso) + ' to ' + formatTs(endIso);
+        return formatTs(startIso) + ' \u2013 ' + formatTs(endIso);
     }
 
     function getGatePassRef(r) {
@@ -349,7 +352,7 @@
             const btnGroup = el('div', 'dispatch-row-actions');
             btnGroup.style.cssText = 'display:flex;flex-wrap:nowrap;gap:8px;align-items:center;justify-content:flex-end;';
 
-            const editable = !['completed', 'cancelled', 'in_transit', 'en_route'].includes(r.statusCode) && !r.confirmed_at;
+            const editable = !['completed', 'cancelled', 'in_transit', 'en_route', 'needs_correction'].includes(r.statusCode) && !r.confirmed_at;
             if (editable) {
                 const btnFleet = el('button', 'btn btn-table-action btn-sm', 'Assign Fleet');
                 btnFleet.type = 'button';
@@ -1003,6 +1006,9 @@
 
         if (!origin || !destination || !startDate || !endDate) {
             return showErr('Origin, destination, start time, and return time are required.');
+        }
+        if (startDate.getTime() < Date.now()) {
+            return showErr('Departure date and time cannot be in the past.');
         }
         if (endDate <= startDate) {
             return showErr('Return date and time must be after the departure window.');

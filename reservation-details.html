@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://*.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | Reservation Manifest</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/reservation-details.css">
@@ -39,7 +39,7 @@
             <div class="sidebar-footer" style="display: flex; flex-direction: column; gap: 1rem; border-top: 1px solid rgba(255,255,255,0.08); padding: 18px 24px; margin-top: auto;">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
-                        <div class="avatar" style="width: 36px; height: 36px; border-radius: 6px; background: #212121; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 0.875rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.1);">AL</div>
+                        <div id="userAvatarInitials" class="avatar" style="width: 36px; height: 36px; border-radius: 6px; background: #212121; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 0.875rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.1);">AL</div>
                         <div style="display: flex; flex-direction: column;">
                             <span id="clientCompanyNameDisplay" style="font-size: 0.875rem; font-weight: 600; color: #FFFFFF; line-height: 1.2;">Apex Logistics Global Inc.</span>
                             <span id="clientNameSidebarDisplay" style="font-size: 0.75rem; color: #9E9E9E; margin-top: 4px;">Rowena Mae Castaneda</span>
@@ -60,8 +60,8 @@
         <main class="main-content reservation-details-view">
             <!-- Top Navigation Bar -->
             <header class="top-nav">
-                <div class="search-bar">
-                    <input type="text" id="reservationDetailsSearch" placeholder="Search reservations, reference IDs, routes..." style="width: 360px;">
+                <div class="top-nav-left">
+                    <div class="breadcrumbs" style="margin: 0;">CLIENT PORTAL / RESERVATION MANIFEST</div>
                 </div>
                 <div class="top-nav-right" style="display: flex; align-items: center; gap: 1.25rem;">
                     <div class="badge pill-badge" style="background: #E8F5E9; border-radius: 16px; padding: 6px 14px; font-size: 12px; font-weight: 600; color: #2E7D32; display: flex; align-items: center; gap: 6px; border: 1px solid #C8E6C9;">
@@ -331,7 +331,7 @@
                 <!-- Actions Footer -->
                 <div class="modal-actions rover-modal-footer" style="border-top: 1px solid #E2E8F0; padding-top: 16px; margin-top: 0; justify-content: flex-end; gap: 10px; background: transparent;">
                     <button type="button" id="keepReservationBtn" class="btn btn-secondary btn-manifest-action">Keep Booking</button>
-                    <button type="submit" id="confirmCancellationSubmitBtn" class="btn btn-primary btn-manifest-action">Confirm Cancellation</button>
+                    <button type="submit" id="confirmCancellationSubmitBtn" class="btn btn-danger-outline">Confirm Cancellation</button>
                 </div>
             </form>
             </div>
@@ -343,6 +343,7 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/profile-settings.js"></script>
     <script src="js/reservation-details.js"></script>
 </body>
 </html>

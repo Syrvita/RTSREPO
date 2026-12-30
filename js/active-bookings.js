@@ -7,6 +7,9 @@
 document.addEventListener("DOMContentLoaded", async function () {
     var sessionCtx = await window.RoverDB.requireAuth(["client", "admin"]);
     if (!sessionCtx) return;
+    if (window.RoverProfileSettings && typeof window.RoverProfileSettings.init === "function") {
+        window.RoverProfileSettings.init(sessionCtx.profile, sessionCtx.driver);
+    }
 
     var fmt = window.RoverFormat || {
         formatLabel: function (v) { return String(v || ""); }
@@ -61,10 +64,15 @@ document.addEventListener("DOMContentLoaded", async function () {
         if (drvInitEl) drvInitEl.textContent = liveTrip.driverInitials;
 
         var barEl = document.getElementById("telemetryProgressBar");
+        var markerEl = document.getElementById("telemetryMarkerCurrent");
         var speedPillEl = document.getElementById("telemetrySpeedPill");
         var pct = liveTrip.statusCode === "in_transit" ? "65%" : (liveTrip.statusCode === "en_route" ? "35%" : "12%");
         if (barEl) barEl.style.width = pct;
-        if (speedPillEl) speedPillEl.textContent = liveTrip.statusLabel + " \u2022 " + liveTrip.speedText;
+        if (markerEl) markerEl.style.left = pct;
+        if (speedPillEl) {
+            speedPillEl.style.left = pct;
+            speedPillEl.textContent = liveTrip.statusLabel + " \u2022 " + liveTrip.speedText;
+        }
 
         var inspectBtn = document.getElementById("inspectManifestBtn");
         if (inspectBtn) {
@@ -75,13 +83,13 @@ document.addEventListener("DOMContentLoaded", async function () {
     function renderActiveTable() {
         if (!tbody) return;
 
-        var isAdmin = sessionCtx.profile.role === "admin";
+        var isAdmin = String((sessionCtx.profile && sessionCtx.profile.role) || "").trim().toLowerCase() === "admin";
         var myId = sessionCtx.user.id;
 
         var tripData = reservationsCache
             .filter(function (r) {
                 if (!isAdmin && r.client_id !== myId) return false;
-                return ["submitted", "needs_correction", "confirmed", "pending_dispatch", "driver_assigned", "en_route", "in_transit"].indexOf(r.statusCode) !== -1;
+                return ["confirmed", "pending_dispatch", "driver_assigned", "en_route", "in_transit"].indexOf(r.statusCode) !== -1;
             })
             .map(function (r) {
                 var isInTransit = r.statusCode === "in_transit" || r.statusCode === "en_route";
@@ -304,8 +312,9 @@ document.addEventListener("DOMContentLoaded", async function () {
                     disabledCancel.type = "button";
                     disabledCancel.className = "btn btn-danger-outline btn-sm btn-cutoff-disabled";
                     disabledCancel.disabled = true;
-                    disabledCancel.title = "Within 24h Cutoff";
-                    disabledCancel.setAttribute("aria-label", "Cancel Booking — Within 24h Cutoff");
+                    disabledCancel.setAttribute("aria-disabled", "true");
+                    disabledCancel.title = "Cancellations must be submitted at least 24 hours before scheduled pickup";
+                    disabledCancel.setAttribute("aria-label", "Cancel Booking \u2014 Cancellations must be submitted at least 24 hours before scheduled pickup");
                     disabledCancel.textContent = "Cancel Booking";
                     var cutoffBadge = document.createElement("span");
                     cutoffBadge.className = "cutoff-inline-badge";

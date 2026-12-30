@@ -433,6 +433,45 @@
         return formatScheduleTimestamp(startIso) + " \u2013 " + formatScheduleTimestamp(endIso);
     }
 
+    function formatLivePhtClock(dateObj) {
+        var d = (dateObj instanceof Date && !Number.isNaN(dateObj.getTime())) ? dateObj : new Date();
+        try {
+            var parts = new Intl.DateTimeFormat("en-US", {
+                timeZone: "Asia/Manila",
+                month: "short",
+                day: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true
+            }).formatToParts(d);
+            var map = {};
+            parts.forEach(function (p) { map[p.type] = p.value; });
+            return (map.month || "") + " " + (map.day || "") + ", " + (map.year || "") + " \u2022 " + (map.hour || "") + ":" + (map.minute || "") + " " + String(map.dayPeriod || "").toUpperCase() + " PHT";
+        } catch (_e) {
+            return formatScheduleTimestamp(d.toISOString()) + " PHT";
+        }
+    }
+
+    var liveClockIntervalId = null;
+
+    function updateAllLivePhtClocks() {
+        if (typeof document === "undefined") return;
+        var text = formatLivePhtClock(new Date());
+        var nodes = document.querySelectorAll(".rover-live-clock, header.top-nav .timestamp:not(#telemetryClockDisplay):not([data-clock-custom])");
+        for (var i = 0; i < nodes.length; i++) {
+            nodes[i].textContent = text;
+        }
+    }
+
+    function initLivePhtClocks() {
+        if (typeof document === "undefined") return;
+        updateAllLivePhtClocks();
+        if (liveClockIntervalId === null && typeof window !== "undefined" && typeof window.setInterval === "function") {
+            liveClockIntervalId = window.setInterval(updateAllLivePhtClocks, 15000);
+        }
+    }
+
     var RoverFormat = {
         formatLabel: formatLabel,
         formatStatus: formatLabel,
@@ -442,11 +481,21 @@
         formatCurrencyPhp: formatCurrencyPhp,
         formatScheduleTimestamp: formatScheduleTimestamp,
         formatScheduleRange: formatScheduleRange,
+        formatLivePhtClock: formatLivePhtClock,
+        initLivePhtClocks: initLivePhtClocks,
         cleanFileName: cleanFileName
     };
 
     if (typeof window !== "undefined") {
         window.RoverFormat = RoverFormat;
+    }
+
+    if (typeof document !== "undefined") {
+        if (document.readyState === "loading" && typeof document.addEventListener === "function") {
+            document.addEventListener("DOMContentLoaded", initLivePhtClocks);
+        } else {
+            initLivePhtClocks();
+        }
     }
 
     // =========================================================================
@@ -600,13 +649,13 @@
             if (otherUnit !== null && otherUnit !== undefined) {
                 return { available: false, isCurrent: false, reason: "Already Selected in Unit " + otherUnit };
             }
-            if (currentId && vehicle.id === currentId) {
-                return { available: true, isCurrent: true, reason: "Current Assignment" };
-            }
 
             var cond = String(vehicle.condition_status || "operational").toLowerCase();
             if (cond !== "operational") {
                 return { available: false, isCurrent: false, reason: formatLabel(cond) };
+            }
+            if (currentId && vehicle.id === currentId) {
+                return { available: true, isCurrent: true, reason: "Current Assignment" };
             }
             var avail = String(vehicle.availability_status || "available").toLowerCase();
             if (avail !== "available") {
@@ -646,13 +695,13 @@
             if (otherUnit !== null && otherUnit !== undefined) {
                 return { available: false, isCurrent: false, reason: "Already Selected in Unit " + otherUnit };
             }
-            if (currentId && driver.id === currentId) {
-                return { available: true, isCurrent: true, reason: "Current Assignment" };
-            }
 
             var duty = String(driver.duty_status || "available").toLowerCase();
             if (duty !== "available") {
                 return { available: false, isCurrent: false, reason: formatLabel(duty) };
+            }
+            if (currentId && driver.id === currentId) {
+                return { available: true, isCurrent: true, reason: "Current Assignment" };
             }
 
             var reservations = Array.isArray(opts.reservations) ? opts.reservations : [];
@@ -877,66 +926,72 @@
         var statusCode = String((booking && (booking.statusCode || booking.status)) || "").trim().toLowerCase();
         var startIso = booking && (booking.start_datetime || booking.startTime || booking.pickup_datetime);
 
-        if (statusCode === "submitted" || statusCode === "needs_correction") {
+        if (!isClientCancellableStatus(statusCode)) {
+            return {
+                showButton: false,
+                allowed: false,
+                withinCutoff: false,
+                remainingHours: null,
+                reasonLabel: "",
+                tooltip: ""
+            };
+        }
+
+        var nowMs = (nowDate instanceof Date)
+            ? nowDate.getTime()
+            : (typeof nowDate === "number" && Number.isFinite(nowDate) ? nowDate : Date.now());
+        var startMs = startIso ? new Date(startIso).getTime() : NaN;
+        var remainingHours = Number.isFinite(startMs) ? ((startMs - nowMs) / 3600000) : 0;
+
+        if (remainingHours >= 24) {
             return {
                 showButton: true,
                 allowed: true,
                 withinCutoff: false,
-                remainingHours: null,
-                reasonLabel: ""
-            };
-        }
-
-        if (["confirmed", "pending_dispatch", "driver_assigned"].indexOf(statusCode) !== -1) {
-            var nowMs = (nowDate instanceof Date)
-                ? nowDate.getTime()
-                : (typeof nowDate === "number" && Number.isFinite(nowDate) ? nowDate : Date.now());
-            var startMs = startIso ? new Date(startIso).getTime() : NaN;
-            var remainingHours = Number.isFinite(startMs) ? ((startMs - nowMs) / 3600000) : 0;
-
-            if (remainingHours >= 24) {
-                return {
-                    showButton: true,
-                    allowed: true,
-                    withinCutoff: false,
-                    remainingHours: remainingHours,
-                    reasonLabel: ""
-                };
-            }
-            return {
-                showButton: true,
-                allowed: false,
-                withinCutoff: true,
                 remainingHours: remainingHours,
-                reasonLabel: "Within 24h Cutoff"
+                reasonLabel: "",
+                tooltip: ""
             };
         }
 
         return {
-            showButton: false,
+            showButton: true,
             allowed: false,
-            withinCutoff: false,
-            remainingHours: null,
-            reasonLabel: ""
+            withinCutoff: true,
+            remainingHours: remainingHours,
+            reasonLabel: "Within 24h Cutoff",
+            tooltip: "Cancellations must be submitted at least 24 hours before scheduled pickup"
         };
     }
 
     function validatePaymentProofFile(file) {
         if (!file) {
-            throw makeSafeError("Please select a payment proof file (.jpg, .png, or .pdf).");
+            throw createDomainError("Please select a payment proof file (.jpg, .png, or .pdf).");
         }
-        var mime = String(file.type || "").toLowerCase();
-        var extOk = /\.(jpe?g|png|pdf)$/i.test(String(file.name || ""));
-        if (ALLOWED_PAYMENT_MIMES.indexOf(mime) === -1 && !extOk) {
-            throw makeSafeError("Unsupported proof format. Upload JPG, PNG, or PDF only.");
+        var mime = String(file.type || "").trim().toLowerCase();
+        var nameLower = String(file.name || "").trim().toLowerCase();
+        var canonicalMime = null;
+        if (mime) {
+            if (ALLOWED_PAYMENT_MIMES.indexOf(mime) === -1) {
+                throw createDomainError("Unsupported proof format. Upload JPG, PNG, or PDF only.");
+            }
+            canonicalMime = mime;
+        } else if (/\.jpe?g$/.test(nameLower)) {
+            canonicalMime = "image/jpeg";
+        } else if (/\.png$/.test(nameLower)) {
+            canonicalMime = "image/png";
+        } else if (/\.pdf$/.test(nameLower)) {
+            canonicalMime = "application/pdf";
+        } else {
+            throw createDomainError("Unsupported proof format. Upload JPG, PNG, or PDF only.");
         }
         if (Number(file.size || 0) > MAX_PAYMENT_BYTES) {
-            throw makeSafeError("Payment proof exceeds the 5 MB maximum upload size.");
+            throw createDomainError("Payment proof exceeds the 5 MB maximum upload size.");
         }
         if (Number(file.size || 0) <= 0) {
-            throw makeSafeError("Selected payment proof file is empty.");
+            throw createDomainError("Selected payment proof file is empty.");
         }
-        return true;
+        return canonicalMime;
     }
 
     function getClient() {
@@ -972,9 +1027,19 @@
             .slice(0, 120);
     }
 
+    function createDomainError(message) {
+        var err = new Error(String(message || "Operation could not be completed."));
+        err.isUserFacing = true;
+        err.isSanitized = true;
+        return err;
+    }
+
     function sanitizeError(err, fallback) {
         var defaultMsg = fallback || "Operation could not be completed. Please try again.";
         if (!err) return defaultMsg;
+        if (typeof err === "object" && err.isUserFacing === true && typeof err.message === "string" && err.message.trim()) {
+            return err.message.trim();
+        }
         if (typeof err === "string") {
             return /select |insert |update |delete |postgres|pg_/i.test(err) ? defaultMsg : err;
         }
@@ -1019,6 +1084,9 @@
     }
 
     function makeSafeError(err, fallback) {
+        if (typeof err === "string") {
+            return createDomainError(err);
+        }
         var e = new Error(sanitizeError(err, fallback));
         e.isSanitized = true;
         return e;
@@ -1043,16 +1111,7 @@
     }
 
     function formatDateTimeRange(startIso, endIso) {
-        if (!startIso) return "Scheduled Window";
-        var s = new Date(startIso);
-        if (Number.isNaN(s.getTime())) return String(startIso);
-        var mon = s.toLocaleDateString("en-PH", { month: "short", day: "2-digit", year: "numeric" });
-        var st = s.toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit", hour12: false });
-        if (!endIso) return mon + " \u2022 " + st + " PHT";
-        var e = new Date(endIso);
-        if (Number.isNaN(e.getTime())) return mon + " \u2022 " + st + " PHT";
-        var et = e.toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit", hour12: false });
-        return mon + " \u2022 " + st + " \u2013 " + et + " PHT";
+        return formatScheduleRange(startIso, endIso);
     }
 
     function formatSingleDateTime(iso) {
@@ -1822,6 +1881,7 @@
         ALLOWED_PAYMENT_MIMES: ALLOWED_PAYMENT_MIMES,
         MAX_PAYMENT_BYTES: MAX_PAYMENT_BYTES,
         CANCELLABLE_CLIENT_STATUSES: CANCELLABLE_CLIENT_STATUSES,
+        createDomainError: createDomainError,
         sanitizeError: sanitizeError,
         validateKycFile: validateKycFile,
         validatePaymentProofFile: validatePaymentProofFile,
@@ -1846,6 +1906,12 @@
             if (!activeSessionCache || !activeSessionCache.profile) return null;
             if (patch && typeof patch === "object") {
                 Object.assign(activeSessionCache.profile, patch);
+                if (activeSessionCache.profile.role !== undefined) {
+                    activeSessionCache.profile.role = String(activeSessionCache.profile.role || "").trim().toLowerCase();
+                }
+                if (activeSessionCache.profile.account_status !== undefined) {
+                    activeSessionCache.profile.account_status = String(activeSessionCache.profile.account_status || "").trim().toLowerCase();
+                }
                 if (patch.full_name && activeSessionCache.driver) {
                     activeSessionCache.driver.full_name = patch.full_name;
                     activeSessionCache.driver.name = patch.full_name;
@@ -2098,8 +2164,8 @@
                 }
 
                 var profile = profRes.data;
-                var role = String(profile.role || "").toLowerCase();
-                var status = String(profile.account_status || "").toLowerCase();
+                var role = String(profile.role || "").trim().toLowerCase();
+                var status = String(profile.account_status || "").trim().toLowerCase();
 
                 if (status !== "active" || (roles.length > 0 && roles.indexOf(role) === -1)) {
                     await sb.auth.signOut().catch(function () {});
@@ -3141,10 +3207,24 @@
             var sb = getClient();
             var cleanReason = String(reason || "").trim();
             if (!reservationId) {
-                throw makeSafeError("Reservation ID is required.");
+                throw createDomainError("Reservation ID is required.");
             }
             if (cleanReason.length < 10) {
-                throw makeSafeError("Please enter a cancellation reason of at least 10 characters.");
+                throw createDomainError("Please enter a cancellation reason of at least 10 characters.");
+            }
+            var checkRes = await sb.from("reservations").select("id, status, start_datetime").eq("id", reservationId).single();
+            if (checkRes.error || !checkRes.data) {
+                throw makeSafeError(checkRes.error, "Reservation not found.");
+            }
+            var elig = evaluateCancellationEligibility({
+                statusCode: checkRes.data.status,
+                start_datetime: checkRes.data.start_datetime
+            });
+            if (!elig.showButton) {
+                throw createDomainError("This reservation can no longer be cancelled because it is " + formatLabel(checkRes.data.status) + ".");
+            }
+            if (!elig.allowed) {
+                throw createDomainError("Cancellations must be submitted at least 24 hours before scheduled pickup.");
             }
             var rpcRes = await sb.rpc("cancel_client_reservation", {
                 p_reservation_id: reservationId,
@@ -3153,9 +3233,7 @@
             if (rpcRes.error) {
                 var rpcErr = rpcRes.error;
                 if (rpcErr && typeof rpcErr.message === "string" && rpcErr.message.trim() && !/\b(select|insert|update|delete)\b[\s\S]*\b(from|into|set)\b|pg_catalog/i.test(rpcErr.message)) {
-                    var exactErr = new Error(rpcErr.message.trim());
-                    exactErr.isSanitized = true;
-                    throw exactErr;
+                    throw createDomainError(rpcErr.message.trim());
                 }
                 throw makeSafeError(rpcErr, "Unable to cancel reservation.");
             }
@@ -3430,6 +3508,38 @@
                 );
             }));
 
+            // Restore any removed/swapped vehicles back to available when operational and unused elsewhere
+            var nextVehSet = {};
+            activeSlots.forEach(function (m) {
+                if (m.vehicle_id) nextVehSet[m.vehicle_id] = true;
+            });
+            var removedVehIds = [];
+            var seenRemoved = {};
+            existingAllocs.forEach(function (ea) {
+                if (ea.vehicle_id && !nextVehSet[ea.vehicle_id] && !seenRemoved[ea.vehicle_id]) {
+                    seenRemoved[ea.vehicle_id] = true;
+                    removedVehIds.push(ea.vehicle_id);
+                }
+            });
+            await Promise.all(removedVehIds.map(async function (vid) {
+                var other = await safeQuery(
+                    sb.from("reservation_allocations")
+                        .select("id")
+                        .eq("vehicle_id", vid)
+                        .neq("reservation_id", reservationId)
+                        .in("unit_status", ["driver_assigned", "en_route", "in_transit"])
+                        .limit(1)
+                );
+                if (other && Array.isArray(other.data) && other.data.length > 0) return null;
+                return safeQuery(
+                    sb.from("vehicles")
+                        .update({ availability_status: "available" })
+                        .eq("id", vid)
+                        .eq("condition_status", "operational")
+                        .neq("availability_status", "in_transit")
+                );
+            }));
+
             return await this.getReservationById(reservationId);
         },
 
@@ -3440,8 +3550,19 @@
 
             var origin = String((params && params.origin) || "").trim();
             var destination = String((params && params.destination) || "").trim();
-            var startIso = new Date(params.start_datetime).toISOString();
-            var endIso = new Date(params.end_datetime).toISOString();
+            var startDateObj = new Date(params.start_datetime);
+            var endDateObj = new Date(params.end_datetime);
+            if (Number.isNaN(startDateObj.getTime()) || Number.isNaN(endDateObj.getTime())) {
+                throw createDomainError("Valid departure and return timestamps are required.");
+            }
+            if (startDateObj.getTime() < Date.now()) {
+                throw createDomainError("Departure date and time cannot be in the past.");
+            }
+            if (endDateObj.getTime() <= startDateObj.getTime()) {
+                throw createDomainError("Return date and time must be later than the departure window.");
+            }
+            var startIso = startDateObj.toISOString();
+            var endIso = endDateObj.toISOString();
             var dispatchNotes = String((params && params.dispatchNotes) || "").trim();
             var rows = Array.isArray(params && params.rows) ? params.rows : [];
             var confirmGatePass = !!(params && params.confirmGatePass);
@@ -3596,7 +3717,13 @@
         flagReservationNeedsCorrection: async function (reservationId, notes) {
             var sb = getClient();
             var cleanNotes = String(notes || "").trim();
-            if (!cleanNotes) throw makeSafeError("Correction remarks are required.");
+            if (!cleanNotes) throw createDomainError("Correction remarks are required.");
+            var cur = await sb.from("reservations").select("id, status, confirmed_at").eq("id", reservationId).single();
+            if (cur.error || !cur.data) throw makeSafeError(cur.error, "Reservation not found.");
+            var curStatus = String(cur.data.status || "").toLowerCase();
+            if (cur.data.confirmed_at || ["submitted", "pending_dispatch"].indexOf(curStatus) === -1) {
+                throw createDomainError("Cannot request corrections for a booking that is already " + formatLabel(curStatus) + ".");
+            }
             var res = await sb
                 .from("reservations")
                 .update({
@@ -3805,9 +3932,13 @@
             var allRes = await this.getReservations();
             var assigned = [];
             allRes.forEach(function (res) {
+                if (res.statusCode === "cancelled" || res.statusCode === "needs_correction") return;
                 var allocs = Array.isArray(res.allocations) ? res.allocations : [];
                 allocs.forEach(function (alloc) {
-                    if (alloc.driverId === driverId && alloc.unitStatusCode !== "cancelled") {
+                    if (
+                        alloc.driverId === driverId &&
+                        ["cancelled", "pending_vehicle", "pending_driver"].indexOf(alloc.unitStatusCode) === -1
+                    ) {
                         var unitLogs = (res.statusHistory || []).filter(function (lg) {
                             return !lg.allocationId || lg.allocationId === alloc.id;
                         });
@@ -3882,6 +4013,21 @@
                 throw makeSafeError(currentAlloc.error, "Assigned unit dispatch record not found.");
             }
             var cur = currentAlloc.data;
+            if (!cur.vehicle_id) {
+                throw createDomainError("Cannot advance trip status: no vehicle is assigned to this slot.");
+            }
+            var curRole = ctx.profile && ctx.profile.role ? String(ctx.profile.role).trim().toLowerCase() : "";
+            if (curRole === "driver" && ctx.driver && cur.driver_id !== ctx.driver.id) {
+                throw createDomainError("You are not authorized to advance another driver's trip allocation.");
+            }
+            var parentCheck = await sb.from("reservations").select("id, status").eq("id", cur.reservation_id).single();
+            if (parentCheck.error || !parentCheck.data) {
+                throw makeSafeError(parentCheck.error, "Parent reservation record not found.");
+            }
+            var pSt = String(parentCheck.data.status || "").toLowerCase();
+            if (pSt === "cancelled" || pSt === "needs_correction") {
+                throw createDomainError("Cannot advance trip status while reservation is " + formatLabel(pSt) + ".");
+            }
             var curStatus = String(cur.unit_status || "").toLowerCase();
 
             var allowedNext = null;
@@ -3909,7 +4055,12 @@
                 }
             }
             if (remarks) {
-                allocPatch.dispatch_notes = remarks;
+                var prevNotes = String(cur.dispatch_notes || "").trim();
+                var varPrefixMatch = prevNotes.match(/Variant:\s*[^|;\n]+/i);
+                var varPrefix = varPrefixMatch ? varPrefixMatch[0].trim() : "";
+                allocPatch.dispatch_notes = varPrefix && remarks.indexOf(varPrefix) === -1
+                    ? (varPrefix + " | " + remarks)
+                    : remarks;
             }
 
             // Update ONLY reservation_allocations; PostgreSQL trg_sync_allocation_state handles vehicle/parent rollup
@@ -4085,7 +4236,15 @@
             if (!ctx || !ctx.user) throw makeSafeError("Manager authentication required.");
 
             var reservationId = params.reservationId;
-            if (!reservationId) throw makeSafeError("Completed trip reservation ID is required.");
+            if (!reservationId) throw createDomainError("Completed trip reservation ID is required.");
+
+            var resStatusCheck = await sb.from("reservations").select("id, status").eq("id", reservationId).single();
+            if (resStatusCheck.error || !resStatusCheck.data) {
+                throw makeSafeError(resStatusCheck.error, "Reservation record not found.");
+            }
+            if (String(resStatusCheck.data.status || "").toLowerCase() !== "completed") {
+                throw createDomainError("Invoices can only be generated for Completed trips.");
+            }
 
             var nums = {
                 base_rate_php: Number(params.base_rate_php || 0),
@@ -4177,7 +4336,7 @@
                     .eq("id", existing.data.id)
                     .select()
                     .single();
-                for (var uTry = 0; uTry < 3 && upd.error; uTry++) {
+                for (var uTry = 0; uTry < 4 && upd.error; uTry++) {
                     var fallbackUpd = stripMissingColumn(updPayload, upd.error);
                     if (!fallbackUpd) break;
                     updPayload = fallbackUpd;
@@ -4205,7 +4364,7 @@
                 .insert(insPayload)
                 .select()
                 .single();
-            for (var iTry = 0; iTry < 3 && ins.error; iTry++) {
+            for (var iTry = 0; iTry < 4 && ins.error; iTry++) {
                 var fallbackIns = stripMissingColumn(insPayload, ins.error);
                 if (!fallbackIns) break;
                 insPayload = fallbackIns;
@@ -4255,9 +4414,12 @@
                     review_notes: reviewNotes
                 })
                 .eq("id", invoiceId)
+                .eq("billing_status", "pending_admin_review")
                 .select()
                 .single();
-            if (upd.error) throw makeSafeError(upd.error, "Failed to confirm and release invoice.");
+            if (upd.error || !upd.data) {
+                throw makeSafeError(upd.error, "Invoice could not be released because it is no longer Pending Admin Review.");
+            }
 
             if (cur.data.reservation_id) {
                 var resRow = await sb
@@ -4268,17 +4430,16 @@
                 if (!resRow.error && resRow.data && resRow.data.client_id) {
                     var dispInv = shortCode(invoiceId, "INV");
                     var dispRes = "#" + shortCode(resRow.data.id, "RQ");
-                    var ntf = await sb.from("notifications").insert({
-                        user_id: resRow.data.client_id,
-                        title: "Official Billing Statement Released",
-                        message: "Invoice " + dispInv + " (" + formatCurrencyPhp(cur.data.net_total_php) + ") for Booking " + dispRes + " has been confirmed by Admin and released for settlement.",
-                        entity_type: "invoice",
-                        entity_id: invoiceId,
-                        is_read: false
-                    });
-                    if (ntf.error) {
-                        throw makeSafeError(ntf.error, "Invoice released, but client notification dispatch failed.");
-                    }
+                    await safeQuery(
+                        sb.from("notifications").insert({
+                            user_id: resRow.data.client_id,
+                            title: "Official Billing Statement Released",
+                            message: "Invoice " + dispInv + " (" + formatCurrencyPhp(cur.data.net_total_php) + ") for Booking " + dispRes + " has been confirmed by Admin and released for settlement.",
+                            entity_type: "invoice",
+                            entity_id: invoiceId,
+                            is_read: false
+                        })
+                    );
                 }
             }
 
@@ -4477,8 +4638,9 @@
                 throw makeSafeError("Payment proof upload (.jpg, .png, or .pdf) is required for " + formatLabel(method) + " payments.");
             }
 
+            var validatedProofMime = null;
             if (proofFile) {
-                validatePaymentProofFile(proofFile);
+                validatedProofMime = validatePaymentProofFile(proofFile);
             }
 
             var invCheck = await sb.from("invoices").select("id, reservation_id, billing_status, net_total_php").eq("id", invoiceId).single();
@@ -4509,7 +4671,7 @@
                 var upRes = await sb.storage
                     .from("payment-proofs")
                     .upload(proofPath, proofFile, {
-                        contentType: proofFile.type || "application/octet-stream",
+                        contentType: validatedProofMime || "application/octet-stream",
                         upsert: false
                     });
                 if (upRes.error) {

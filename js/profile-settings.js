@@ -29,19 +29,28 @@
 
     function validateAvatarFile(file) {
         if (!file) throw new Error('Select an image file to upload.');
-        var mime = String(file.type || '').toLowerCase();
-        var name = String(file.name || '').toLowerCase();
-        var extOk = /\.(jpe?g|png|webp)$/.test(name);
-        if (ALLOWED_AVATAR_MIMES.indexOf(mime) === -1 && !extOk) {
+        var mime = String(file.type || '').trim().toLowerCase();
+        var name = String(file.name || '').trim().toLowerCase();
+        var canonicalMime = null;
+        if (mime) {
+            if (ALLOWED_AVATAR_MIMES.indexOf(mime) === -1) {
+                throw new Error('Only JPG, PNG, or WEBP profile photos are allowed.');
+            }
+            canonicalMime = mime;
+        } else if (/\.jpe?g$/.test(name)) {
+            canonicalMime = 'image/jpeg';
+        } else if (/\.png$/.test(name)) {
+            canonicalMime = 'image/png';
+        } else if (/\.webp$/.test(name)) {
+            canonicalMime = 'image/webp';
+        } else {
             throw new Error('Only JPG, PNG, or WEBP profile photos are allowed.');
         }
         if (Number(file.size || 0) > MAX_AVATAR_BYTES) {
             throw new Error('Profile photo must not exceed 2 MB.');
         }
-        var ext = 'png';
-        if (mime === 'image/jpeg' || /\.jpe?g$/.test(name)) ext = 'jpg';
-        else if (mime === 'image/webp' || /\.webp$/.test(name)) ext = 'webp';
-        return { ext: ext, contentType: mime || ('image/' + (ext === 'jpg' ? 'jpeg' : ext)) };
+        var ext = canonicalMime === 'image/jpeg' ? 'jpg' : (canonicalMime === 'image/webp' ? 'webp' : 'png');
+        return { ext: ext, contentType: canonicalMime };
     }
 
     function computeInitials(nameOrEmail) {
@@ -152,6 +161,25 @@
             return;
         }
 
+        var driverChip = document.querySelector('.driver-identity-chip');
+        if (driverChip) {
+            if (!driverChip.dataset || !driverChip.dataset.roverProfileBound) {
+                if (driverChip.dataset) driverChip.dataset.roverProfileBound = 'true';
+                driverChip.style.cursor = 'pointer';
+                driverChip.setAttribute('role', 'button');
+                driverChip.setAttribute('tabindex', '0');
+                driverChip.setAttribute('title', 'Open Account & Profile Settings');
+                driverChip.addEventListener('click', function () { openModal(); });
+                driverChip.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openModal();
+                    }
+                });
+            }
+            return;
+        }
+
         if (topRight && !document.getElementById('topNavProfileTrigger')) {
             var btn = document.createElement('button');
             btn.type = 'button';
@@ -171,22 +199,6 @@
             btn.appendChild(nameSpan);
             btn.addEventListener('click', function () { openModal(); });
             topRight.appendChild(btn);
-        }
-
-        var driverChip = document.querySelector('.driver-identity-chip');
-        if (driverChip && (!driverChip.dataset || !driverChip.dataset.roverProfileBound)) {
-            if (driverChip.dataset) driverChip.dataset.roverProfileBound = 'true';
-            driverChip.style.cursor = 'pointer';
-            driverChip.setAttribute('role', 'button');
-            driverChip.setAttribute('tabindex', '0');
-            driverChip.setAttribute('title', 'Open Account & Profile Settings');
-            driverChip.addEventListener('click', function () { openModal(); });
-            driverChip.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openModal();
-                }
-            });
         }
     }
 

@@ -263,6 +263,23 @@
     margin-top: 1.5rem;
 }
 
+.admin-portal-view .dossier-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: auto;
+}
+
+.admin-portal-view #adminPaymentsSearchInput {
+    min-width: 280px;
+}
+
+.admin-portal-view .data-table td .btn-sm {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
 .admin-portal-view .btn-ghost-reject {
     flex: 1;
     height: var(--control-height, 40px);

@@ -249,6 +249,7 @@
                     }
                 }
                 clearCorridorMapOverlays();
+                var myToken = ++corridorRenderToken;
 
                 var validUnits = filteredUnits.filter(function (u) {
                     return window.RoverMaps.hasValidCoords(u.lat, u.lng);
@@ -263,6 +264,10 @@
                             color: getCategoryPinColor(unit.telemetryCategory),
                             scale: selectedUnitId === unit.id ? 13 : 10
                         }).then(function (mw) {
+                            if (myToken !== corridorRenderToken) {
+                                if (mw && typeof mw.setMap === "function") mw.setMap(null);
+                                return;
+                            }
                             mw.addClickListener(function () {
                                 selectedUnitId = unit.id;
                                 if (corridorInfoWindow) {
@@ -288,6 +293,8 @@
                 );
             }
         }
+
+        var corridorRenderToken = 0;
 
         async function drawSelectedTripPolylineOnCorridor(unit) {
             if (!corridorMap || !window.RoverMaps || !unit || !unit.activeTrip) return;
@@ -783,10 +790,13 @@
             });
         }
 
+        var dispatchTargetHref = String((sessionCtx.profile && sessionCtx.profile.role) || "").trim().toLowerCase() === "admin"
+            ? "admin-service-orders.html"
+            : "service-orders.html";
         var stageHeaderBtn = document.getElementById("stageDispatchHeaderBtn");
         if (stageHeaderBtn) {
             stageHeaderBtn.addEventListener("click", function () {
-                window.location.href = "service-orders.html";
+                window.location.href = dispatchTargetHref;
             });
         }
 
@@ -799,7 +809,7 @@
         if (cancelBtn) cancelBtn.addEventListener("click", closeTelemetryModal);
         if (contextualBtn) {
             contextualBtn.addEventListener("click", function () {
-                window.location.href = "service-orders.html";
+                window.location.href = dispatchTargetHref;
             });
         }
         if (modalOverlay) {

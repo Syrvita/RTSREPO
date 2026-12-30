@@ -79,8 +79,9 @@ document.addEventListener("DOMContentLoaded", async function () {
         disabledBtn.type = "button";
         disabledBtn.className = "btn btn-danger-outline btn-sm btn-cutoff-disabled";
         disabledBtn.disabled = true;
-        disabledBtn.title = "Within 24h Cutoff";
-        disabledBtn.setAttribute("aria-label", "Cancel Booking — Within 24h Cutoff");
+        disabledBtn.setAttribute("aria-disabled", "true");
+        disabledBtn.title = "Cancellations must be submitted at least 24 hours before scheduled pickup";
+        disabledBtn.setAttribute("aria-label", "Cancel Booking \u2014 Cancellations must be submitted at least 24 hours before scheduled pickup");
         disabledBtn.textContent = "Cancel Booking";
         var badge = document.createElement("span");
         badge.className = "cutoff-inline-badge";
@@ -208,7 +209,9 @@ document.addEventListener("DOMContentLoaded", async function () {
                 freshCancelBtn.style.display = "inline-flex";
                 if (eligDetail.allowed) {
                     freshCancelBtn.disabled = false;
+                    freshCancelBtn.setAttribute("aria-disabled", "false");
                     freshCancelBtn.classList.remove("btn-cutoff-disabled");
+                    freshCancelBtn.style.marginRight = "auto";
                     freshCancelBtn.title = "Cancel this reservation";
                     freshCancelBtn.textContent = "Cancel Booking";
                     freshCancelBtn.addEventListener("click", function () {
@@ -223,8 +226,9 @@ document.addEventListener("DOMContentLoaded", async function () {
                     });
                 } else {
                     freshCancelBtn.disabled = true;
+                    freshCancelBtn.setAttribute("aria-disabled", "true");
                     freshCancelBtn.classList.add("btn-cutoff-disabled");
-                    freshCancelBtn.title = "Within 24h Cutoff";
+                    freshCancelBtn.title = "Cancellations must be submitted at least 24 hours before scheduled pickup";
                     freshCancelBtn.textContent = "Cancel Booking";
                     var cutoffTag = document.createElement("span");
                     cutoffTag.id = "detailModalCutoffTag";
@@ -1249,6 +1253,23 @@ document.addEventListener("DOMContentLoaded", async function () {
         try {
             var avail = await window.RoverDB.getScheduleAvailability(startDt.toISOString(), endDt.toISOString());
             if (seq !== availabilitySeq) return avail;
+            if (avail && currentEditId && Array.isArray(reservationsCache)) {
+                var editedRes = reservationsCache.find(function (r) { return r.id === currentEditId; });
+                if (editedRes && window.RoverAvailability && typeof window.RoverAvailability.windowsOverlap === "function" &&
+                    window.RoverAvailability.windowsOverlap(startDt.toISOString(), endDt.toISOString(), editedRes.start_datetime, editedRes.end_datetime, 0)) {
+                    var ownUnits = (editedRes.activeAllocations && editedRes.activeAllocations.length > 0)
+                        ? editedRes.activeAllocations.length
+                        : (Number(editedRes.unitCount) || 1);
+                    var adjustedRem = Number(avail.remaining_capacity || 0) + ownUnits;
+                    if (Number.isFinite(Number(avail.total_capacity)) && Number(avail.total_capacity) > 0) {
+                        adjustedRem = Math.min(Number(avail.total_capacity), adjustedRem);
+                    }
+                    avail = Object.assign({}, avail, {
+                        remaining_capacity: adjustedRem,
+                        is_full: adjustedRem <= 0
+                    });
+                }
+            }
             applyScheduleAvailabilityUi(avail);
             return avail;
         } catch (err) {
@@ -1992,8 +2013,9 @@ document.addEventListener("DOMContentLoaded", async function () {
             var editElig = window.RoverDB.evaluateCancellationEligibility(res);
             deleteBtn.style.display = editElig.showButton ? "inline-flex" : "none";
             deleteBtn.disabled = !editElig.allowed;
+            deleteBtn.setAttribute("aria-disabled", editElig.allowed ? "false" : "true");
             deleteBtn.classList.toggle("btn-cutoff-disabled", editElig.withinCutoff);
-            deleteBtn.title = editElig.withinCutoff ? "Within 24h Cutoff" : "Cancel Reservation";
+            deleteBtn.title = editElig.withinCutoff ? "Cancellations must be submitted at least 24 hours before scheduled pickup" : "Cancel Reservation";
             deleteBtn.textContent = editElig.withinCutoff ? "Cancel Booking (Within 24h Cutoff)" : "Cancel Reservation";
         }
         if (errorDiv) errorDiv.style.display = "none";
@@ -2015,9 +2037,15 @@ document.addEventListener("DOMContentLoaded", async function () {
         setScheduleFromDate("pickup", startDt);
         setScheduleFromDate("return", endDt);
 
+        var costCenterInputEl = document.getElementById("costCenterInput");
+        if (costCenterInputEl) costCenterInputEl.value = res.costCenter || "";
         if (pickupLoc) pickupLoc.value = res.origin || "";
         if (destLoc) destLoc.value = res.destination || "";
-        if (notes) notes.value = stripLegacyPreferencePrefix(res.notes || "");
+        if (notes) {
+            var cleanedNotes = stripLegacyPreferencePrefix(res.notes || "");
+            cleanedNotes = cleanedNotes.replace(/^Cost Center:\s*[^|\n;]+(?:\s*\|\s*)?/i, "").trim();
+            notes.value = cleanedNotes;
+        }
         if (disclaimer) disclaimer.checked = true;
 
         routeState = {
@@ -2498,6 +2526,14 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (paymentModalEl) {
         paymentModalEl.addEventListener("click", function (e) {
             if (e.target === paymentModalEl) closeClientPaymentModal();
+        });
+    }
+
+    var paymentFormEl = document.getElementById("clientPaymentForm");
+    if (paymentFormEl && confirmPaymentSubmitBtn) {
+        paymentFormEl.addEventListener("submit", function (e) {
+            e.preventDefault();
+            if (!confirmPaymentSubmitBtn.disabled) confirmPaymentSubmitBtn.click();
         });
     }
 
