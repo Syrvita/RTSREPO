@@ -378,3 +378,450 @@
     margin-top: 2rem;
     align-items: center;
 }
+
+/* ==========================================================================
+   SYSTEM ACCESS & USER DIRECTORY (users.html)
+   ========================================================================== */
+
+.admin-portal-view .status-neutral {
+    background-color: #F1F5F9;
+    color: #334155;
+    border: 1px solid #CBD5E1;
+}
+
+.admin-portal-view .users-table-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.admin-portal-view .users-toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-portal-view .users-status-select {
+    height: var(--control-height, 40px);
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: var(--control-radius, 6px);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1E293B;
+    background-color: #FFFFFF;
+    outline: none;
+    cursor: pointer;
+    min-width: 172px;
+}
+
+.admin-portal-view .users-status-select:focus {
+    border-color: #B91C1C;
+}
+
+.admin-portal-view .users-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-portal-view .users-filter-label {
+    font-size: 0.875rem;
+    color: #475569;
+    font-weight: 600;
+}
+
+.admin-portal-view .users-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.admin-portal-view .users-directory-table {
+    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.admin-portal-view .users-directory-table th,
+.admin-portal-view .users-directory-table td {
+    padding: 12px 12px;
+    vertical-align: middle;
+    overflow: hidden;
+}
+
+.admin-portal-view .users-directory-table th {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.admin-portal-view .users-col-actions {
+    text-align: right;
+}
+
+.admin-portal-view .user-primary-line {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #1E293B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-portal-view .user-self-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #334155;
+    background: #E2E8F0;
+    border-radius: 4px;
+    vertical-align: middle;
+}
+
+.admin-portal-view .user-secondary-line,
+.admin-portal-view .user-context-sub {
+    font-size: 0.8125rem;
+    color: #475569;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-portal-view .user-context-sub {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.admin-portal-view .user-context-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-portal-view .user-muted-text {
+    color: #64748B;
+}
+
+.admin-portal-view .user-email-line {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1E293B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-portal-view .user-date-primary {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #1E293B;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-portal-view .user-role-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 82px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-portal-view .user-role-pill.role-admin {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+
+.admin-portal-view .user-role-pill.role-manager {
+    background: #E0F2FE;
+    color: #0369A1;
+    border: 1px solid #BAE6FD;
+}
+
+.admin-portal-view .user-role-pill.role-driver {
+    background: #ECFDF5;
+    color: #15803D;
+    border: 1px solid #A7F3D0;
+}
+
+.admin-portal-view .user-role-pill.role-client {
+    background: #FFFBEB;
+    color: #B45309;
+    border: 1px solid #FDE68A;
+}
+
+.admin-portal-view .user-status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 112px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-portal-view .user-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.admin-portal-view .user-status-pill.u-status-active {
+    background: #ECFDF5;
+    color: #15803D;
+    border: 1px solid #A7F3D0;
+}
+
+.admin-portal-view .user-status-pill.u-status-active .user-status-dot {
+    background: #15803D;
+}
+
+.admin-portal-view .user-status-pill.u-status-suspended,
+.admin-portal-view .user-status-pill.u-status-rejected {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+
+.admin-portal-view .user-status-pill.u-status-suspended .user-status-dot,
+.admin-portal-view .user-status-pill.u-status-rejected .user-status-dot {
+    background: #B91C1C;
+}
+
+.admin-portal-view .user-status-pill.u-status-pending {
+    background: #FFFBEB;
+    color: #B45309;
+    border: 1px solid #FDE68A;
+}
+
+.admin-portal-view .user-status-pill.u-status-pending .user-status-dot {
+    background: #B45309;
+}
+
+.admin-portal-view .license-alert-badge {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.admin-portal-view .license-alert-badge.license-expired {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+
+.admin-portal-view .license-alert-badge.license-expiring {
+    background: #FFFBEB;
+    color: #B45309;
+    border: 1px solid #FDE68A;
+}
+
+.admin-portal-view .users-actions-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+.admin-portal-view .btn-user-action {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+    border-radius: var(--control-radius, 6px);
+}
+
+.admin-portal-view .btn-user-status-toggle {
+    min-width: 86px;
+}
+
+.admin-portal-view .btn-success-outline {
+    background-color: #FFFFFF;
+    border: 1px solid #15803D;
+    color: #15803D;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-portal-view .btn-success-outline:hover:not(:disabled) {
+    background-color: #F0FDF4;
+    border-color: #166534;
+    color: #166534;
+}
+
+.admin-portal-view .btn-user-action:disabled,
+.admin-portal-view .btn-self-locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: auto;
+}
+
+/* Provision / Edit User Modal Redesign */
+.user-provision-modal {
+    padding: 0;
+    width: min(94vw, 620px);
+    max-width: min(94vw, 620px);
+    max-height: 90vh;
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.user-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 18px 22px;
+    background: #2C1E1E;
+    color: #FFFFFF;
+    flex-shrink: 0;
+}
+
+.user-modal-header h3 {
+    margin: 0 0 4px 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+.user-modal-header .modal-subtext {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: #CBD5E1;
+}
+
+.user-modal-close-btn {
+    background: none;
+    border: none;
+    font-size: 1.35rem;
+    color: #FFFFFF;
+    cursor: pointer;
+    line-height: 1;
+    padding: 2px 6px;
+}
+
+.user-modal-body {
+    padding: 18px 22px;
+    overflow-y: auto;
+    background: #FFFFFF;
+    flex: 1 1 auto;
+}
+
+.user-modal-error {
+    color: #B91C1C;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: 14px;
+}
+
+.user-modal-section-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 14px;
+}
+
+.user-modal-section-card:last-child {
+    margin-bottom: 0;
+}
+
+.user-modal-section-title {
+    margin: 0 0 12px 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.user-provision-modal .form-group {
+    margin-bottom: 14px;
+}
+
+.user-provision-modal .form-group:last-child {
+    margin-bottom: 0;
+}
+
+.user-provision-modal .form-group input,
+.user-provision-modal .form-group select {
+    height: 40px;
+    font-size: 0.9375rem;
+}
+
+.user-modal-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.field-readonly,
+.user-provision-modal .form-group input.field-readonly,
+.user-provision-modal .form-group select:disabled {
+    background-color: #E2E8F0;
+    color: #475569;
+    cursor: not-allowed;
+}
+
+.field-helper-text {
+    font-size: 0.75rem;
+    color: #475569;
+    margin-top: 5px;
+    line-height: 1.35;
+}
+
+.field-helper-warn {
+    color: #B45309;
+    font-weight: 500;
+    margin-top: 8px;
+}
+
+.user-modal-footer {
+    margin-top: 0;
+    padding: 14px 22px;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+    .user-modal-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}

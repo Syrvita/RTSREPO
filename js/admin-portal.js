@@ -705,13 +705,19 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (userTableBody) {
         var profilesCache = [];
         var editingUserId = null;
+        var editingOriginalUser = null;
         var roleFilter = "all";
+        var statusFilter = "all";
         var usersPage = 1;
 
-        var searchUserInput = document.querySelector(".admin-portal-view .table-toolbar input");
+        var searchUserInput = document.getElementById("userSearchInput") || document.querySelector(".admin-portal-view .table-toolbar input");
+        var statusFilterSelect = document.getElementById("userStatusFilter");
         var metricTotal = document.getElementById("totalUsersMetric");
+        var metricTotalBreakdown = document.getElementById("totalUsersBreakdownPill");
         var metricActive = document.getElementById("activeUsersMetric");
+        var metricActivePill = document.getElementById("activeUsersPill");
         var metricSuspended = document.getElementById("suspendedUsersMetric");
+        var metricSuspendedPill = document.getElementById("suspendedUsersPill");
         var paginationEl = document.getElementById("tablePagination");
 
         var modal = document.getElementById("provisionModal");
@@ -719,41 +725,154 @@ document.addEventListener("DOMContentLoaded", async function () {
         var cancelBtn = document.getElementById("cancelProvisionBtn");
         var closeProvisionBtn = document.getElementById("closeProvisionModalBtn");
         var saveBtn = document.getElementById("saveAccountBtn");
-        var modalTitle = document.querySelector("#provisionModal h3");
+        var modalTitle = document.getElementById("provisionModalTitle") || document.querySelector("#provisionModal h3");
+        var modalSubtext = document.getElementById("provisionModalSubtext");
         var modalError = document.getElementById("modalError");
+
         var nameInput = document.getElementById("newUserName");
         var emailInput = document.getElementById("newUserEmail");
+        var emailLockedHint = document.getElementById("emailLockedHint");
+        var contactInput = document.getElementById("newUserContact");
+        var tempPasswordGroup = document.getElementById("tempPasswordGroup");
         var passInput = document.getElementById("newUserPass");
         var roleInput = document.getElementById("newUserRole");
+        var accountStatusGroup = document.getElementById("accountStatusGroup");
+        var statusInput = document.getElementById("newUserStatus");
+        var selfLockoutHint = document.getElementById("selfLockoutHint");
 
-        function formatRoleTitle(role) {
-            return window.RoverFormat ? window.RoverFormat.formatLabel(role || "client") : String(role || "Client");
+        var roleDetailsSection = document.getElementById("roleDetailsSection");
+        var driverRoleFields = document.getElementById("driverRoleFields");
+        var clientRoleFields = document.getElementById("clientRoleFields");
+        var licenseNumberInput = document.getElementById("newUserLicenseNumber");
+        var licenseExpiryInput = document.getElementById("newUserLicenseExpiry");
+        var assignedHubInput = document.getElementById("newUserAssignedHub");
+        var companyNameInput = document.getElementById("newUserCompanyName");
+
+        function formatRoleTitle(val) {
+            return window.RoverFormat ? window.RoverFormat.formatLabel(val || "client") : String(val || "Client");
+        }
+
+        function formatStatusLabel(statusCode) {
+            var code = String(statusCode || "active").toLowerCase();
+            if (code === "pending" || code === "pending_verification") return "Pending Verification";
+            return window.RoverFormat ? window.RoverFormat.formatLabel(code) : code;
+        }
+
+        function getLicenseExpiryAlert(expiryStr) {
+            if (!expiryStr) return null;
+            var d = new Date(String(expiryStr).slice(0, 10) + "T00:00:00");
+            if (Number.isNaN(d.getTime())) return null;
+            var now = new Date();
+            var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            var diffDays = Math.ceil((d.getTime() - today.getTime()) / 86400000);
+            if (diffDays < 0) return { label: "Expired", cls: "license-expired" };
+            if (diffDays <= 30) return { label: "Expiring Soon", cls: "license-expiring" };
+            return null;
+        }
+
+        function ensureHubOption(hubVal) {
+            if (!assignedHubInput || !hubVal) return;
+            var exists = false;
+            for (var i = 0; i < assignedHubInput.options.length; i++) {
+                if (assignedHubInput.options[i].value === hubVal) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) {
+                var opt = document.createElement("option");
+                opt.value = hubVal;
+                opt.textContent = hubVal;
+                assignedHubInput.appendChild(opt);
+            }
+            assignedHubInput.value = hubVal;
+        }
+
+        function ensureStatusOption(statusVal) {
+            if (!statusInput || !statusVal) return;
+            var exists = false;
+            for (var i = 0; i < statusInput.options.length; i++) {
+                if (statusInput.options[i].value === statusVal) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) {
+                var opt = document.createElement("option");
+                opt.value = statusVal;
+                opt.textContent = formatStatusLabel(statusVal);
+                statusInput.appendChild(opt);
+            }
+            statusInput.value = statusVal;
+        }
+
+        function syncRoleFieldsVisibility() {
+            var selectedRole = roleInput ? String(roleInput.value || "").toLowerCase() : "driver";
+            var isDriver = selectedRole === "driver";
+            var isClient = selectedRole === "client";
+            if (driverRoleFields) driverRoleFields.style.display = isDriver ? "block" : "none";
+            if (clientRoleFields) clientRoleFields.style.display = isClient ? "block" : "none";
+            if (roleDetailsSection) roleDetailsSection.style.display = (isDriver || isClient) ? "block" : "none";
+        }
+
+        if (roleInput) {
+            roleInput.addEventListener("change", syncRoleFieldsVisibility);
         }
 
         function renderUserTable() {
             var activeCount = 0;
-            var suspendedCount = 0;
+            var suspendedOrPendingCount = 0;
+            var staffCount = 0;
+            var driverCount = 0;
+            var clientCount = 0;
 
             profilesCache.forEach(function (u) {
                 if (u.account_status === "active") activeCount++;
-                else suspendedCount++;
+                else suspendedOrPendingCount++;
+
+                if (u.role === "admin" || u.role === "manager") staffCount++;
+                else if (u.role === "driver") driverCount++;
+                else clientCount++;
             });
 
             if (metricTotal) metricTotal.textContent = String(profilesCache.length);
+            if (metricTotalBreakdown) {
+                metricTotalBreakdown.textContent = staffCount + " Staff \u2022 " + driverCount + " Drivers \u2022 " + clientCount + " Clients";
+                metricTotalBreakdown.className = "status-pill status-neutral";
+            }
             if (metricActive) metricActive.textContent = String(activeCount);
-            if (metricSuspended) metricSuspended.textContent = String(suspendedCount);
-            if (paginationEl) {
-                paginationEl.textContent = "Showing 1 to " + profilesCache.length + " of " + profilesCache.length + " user accounts (Personnel Cap Enforced)";
+            if (metricActivePill) {
+                metricActivePill.textContent = "Operational";
+                metricActivePill.className = "status-pill status-green";
+            }
+            if (metricSuspended) metricSuspended.textContent = String(suspendedOrPendingCount);
+            if (metricSuspendedPill) {
+                if (suspendedOrPendingCount === 0) {
+                    metricSuspendedPill.textContent = "All Clear";
+                    metricSuspendedPill.className = "status-pill status-green";
+                } else {
+                    metricSuspendedPill.textContent = "Requires Review";
+                    metricSuspendedPill.className = "status-pill status-yellow";
+                }
             }
 
             var q = searchUserInput ? searchUserInput.value.toLowerCase().trim() : "";
             var filtered = profilesCache.filter(function (u) {
                 var matchesRole = roleFilter === "all" || u.role === roleFilter;
+                var st = String(u.account_status || "active").toLowerCase();
+                var matchesStatus = true;
+                if (statusFilter === "active") matchesStatus = st === "active";
+                else if (statusFilter === "suspended") matchesStatus = st === "suspended";
+                else if (statusFilter === "pending") matchesStatus = (st === "pending" || st === "pending_verification");
+
                 var matchesSearch = !q ||
                     (u.full_name && u.full_name.toLowerCase().includes(q)) ||
                     (u.email && u.email.toLowerCase().includes(q)) ||
-                    (u.company_name && u.company_name.toLowerCase().includes(q));
-                return matchesRole && matchesSearch;
+                    (u.company_name && u.company_name.toLowerCase().includes(q)) ||
+                    (u.contact_number && u.contact_number.toLowerCase().includes(q)) ||
+                    (u.license_number && u.license_number.toLowerCase().includes(q)) ||
+                    (u.assigned_hub && u.assigned_hub.toLowerCase().includes(q));
+                return matchesRole && matchesStatus && matchesSearch;
             });
 
             var usersPagEl = document.getElementById("usersPaginationBar");
@@ -771,14 +890,14 @@ document.addEventListener("DOMContentLoaded", async function () {
             if (paginationEl) {
                 paginationEl.textContent = filtered.length === 0
                     ? "Showing 0 user accounts"
-                    : "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " user accounts (Personnel Cap Enforced)";
+                    : "Showing " + pageState.startIdx + " to " + pageState.endIdx + " of " + filtered.length + " user accounts";
             }
 
             clearEl(userTableBody);
             if (filtered.length === 0) {
                 var emptyTr = document.createElement("tr");
                 var emptyTd = document.createElement("td");
-                emptyTd.colSpan = 5;
+                emptyTd.colSpan = 6;
                 emptyTd.style.padding = "2rem";
                 emptyTd.style.textAlign = "center";
                 emptyTd.style.color = "#64748B";
@@ -790,72 +909,130 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             pageState.pageItems.forEach(function (u) {
                 var tr = document.createElement("tr");
+                var statusCode = String(u.account_status || "active").toLowerCase();
+                var isActive = statusCode === "active";
+                var isSelf = Boolean(sessionCtx && sessionCtx.user && u.id === sessionCtx.user.id);
 
-                var roleColor = "#475569";
-                var roleBg = "#F1F5F9";
-                if (u.role === "admin") { roleColor = "#D32F2F"; roleBg = "#FCECEB"; }
-                else if (u.role === "manager") { roleColor = "#1976D2"; roleBg = "#E3F2FD"; }
-                else if (u.role === "driver") { roleColor = "#15803D"; roleBg = "#E8F5E9"; }
-                else if (u.role === "client") { roleColor = "#B45309"; roleBg = "#FFF3E0"; }
-
-                var isSuspended = u.account_status !== "active";
-
+                // 1. USER & CONTEXT
                 var tdName = document.createElement("td");
-                var nameStrong = document.createElement("strong");
-                nameStrong.textContent = u.full_name || "ROVER User";
-                tdName.appendChild(nameStrong);
-                if (u.company_name) {
-                    var compSub = document.createElement("div");
-                    compSub.className = "cell-subtext";
-                    compSub.textContent = u.company_name;
-                    tdName.appendChild(compSub);
+                var nameWrap = document.createElement("div");
+                nameWrap.className = "user-primary-line";
+                nameWrap.title = u.full_name || "ROVER User";
+                nameWrap.textContent = u.full_name || "ROVER User";
+                if (isSelf) {
+                    var selfTag = document.createElement("span");
+                    selfTag.className = "user-self-tag";
+                    selfTag.textContent = "You";
+                    nameWrap.appendChild(selfTag);
                 }
+                tdName.appendChild(nameWrap);
 
+                var ctxLine = document.createElement("div");
+                ctxLine.className = "user-context-sub";
+                var ctxText = document.createElement("span");
+                ctxText.className = "user-context-text";
+
+                if (u.role === "client") {
+                    ctxText.textContent = u.company_name || "Corporate Client";
+                    ctxLine.title = ctxText.textContent;
+                    ctxLine.appendChild(ctxText);
+                } else if (u.role === "driver") {
+                    var licStr = u.license_number || "No License";
+                    var hubStr = u.assigned_hub || "Unassigned Hub";
+                    ctxText.textContent = licStr + " \u2022 " + hubStr;
+                    ctxLine.title = u.license_expiry
+                        ? (ctxText.textContent + " (Exp: " + formatShortDate(u.license_expiry) + ")")
+                        : ctxText.textContent;
+                    ctxLine.appendChild(ctxText);
+
+                    var licAlert = getLicenseExpiryAlert(u.license_expiry);
+                    if (licAlert) {
+                        var expBadge = document.createElement("span");
+                        expBadge.className = "license-alert-badge " + licAlert.cls;
+                        expBadge.textContent = licAlert.label;
+                        ctxLine.appendChild(expBadge);
+                    }
+                } else {
+                    ctxText.textContent = u.department || "Operations / Admin Staff";
+                    ctxLine.title = ctxText.textContent;
+                    ctxLine.appendChild(ctxText);
+                }
+                tdName.appendChild(ctxLine);
+
+                // 2. EMAIL & CONTACT
                 var tdEmail = document.createElement("td");
-                tdEmail.textContent = u.email || "";
-                if (u.contact_number) {
-                    var phoneSub = document.createElement("div");
-                    phoneSub.className = "cell-subtext";
-                    phoneSub.textContent = u.contact_number;
-                    tdEmail.appendChild(phoneSub);
-                }
+                var emailDiv = document.createElement("div");
+                emailDiv.className = "user-email-line";
+                emailDiv.title = u.email || "";
+                emailDiv.textContent = u.email || "\u2014";
+                tdEmail.appendChild(emailDiv);
 
+                var phoneDiv = document.createElement("div");
+                phoneDiv.className = u.contact_number ? "user-secondary-line" : "user-secondary-line user-muted-text";
+                phoneDiv.textContent = u.contact_number || "No contact listed";
+                phoneDiv.title = phoneDiv.textContent;
+                tdEmail.appendChild(phoneDiv);
+
+                // 3. ASSIGNED ROLE
                 var tdRole = document.createElement("td");
                 var roleBadge = document.createElement("span");
-                roleBadge.style.cssText = "background: " + roleBg + "; color: " + roleColor + "; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;";
+                var safeRole = (u.role === "admin" || u.role === "manager" || u.role === "driver" || u.role === "client") ? u.role : "client";
+                roleBadge.className = "user-role-pill role-" + safeRole;
                 roleBadge.textContent = formatRoleTitle(u.role);
                 tdRole.appendChild(roleBadge);
 
+                // 4. STATUS
                 var tdStat = document.createElement("td");
-                var statSpan = document.createElement("span");
-                statSpan.style.cssText = "color: " + (isSuspended ? "#D32F2F" : "#15803D") + "; display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.875rem;";
+                var statPill = document.createElement("span");
+                var statusCls = "u-status-pending";
+                if (statusCode === "active") statusCls = "u-status-active";
+                else if (statusCode === "suspended") statusCls = "u-status-suspended";
+                else if (statusCode === "rejected") statusCls = "u-status-rejected";
+                statPill.className = "user-status-pill " + statusCls;
                 var dot = document.createElement("span");
-                dot.style.cssText = "width: 8px; height: 8px; background: " + (isSuspended ? "#D32F2F" : "#15803D") + "; border-radius: 50%; display: inline-block;";
-                statSpan.appendChild(dot);
-                statSpan.appendChild(document.createTextNode(formatRoleTitle(u.account_status)));
-                tdStat.appendChild(statSpan);
+                dot.className = "user-status-dot";
+                statPill.appendChild(dot);
+                statPill.appendChild(document.createTextNode(formatStatusLabel(statusCode)));
+                tdStat.appendChild(statPill);
 
+                // 5. CREATED / LAST ACTIVE
+                var tdDates = document.createElement("td");
+                var createdDiv = document.createElement("div");
+                createdDiv.className = "user-date-primary";
+                createdDiv.textContent = u.created_at ? formatShortDate(u.created_at) : "\u2014";
+                tdDates.appendChild(createdDiv);
+
+                var lastDiv = document.createElement("div");
+                if (u.last_login_at) {
+                    lastDiv.className = "user-secondary-line";
+                    lastDiv.textContent = "Last: " + formatShortDate(u.last_login_at);
+                } else {
+                    lastDiv.className = "user-secondary-line user-muted-text";
+                    lastDiv.textContent = "No login recorded";
+                }
+                tdDates.appendChild(lastDiv);
+
+                // 6. ACTIONS
                 var tdAct = document.createElement("td");
+                tdAct.className = "users-col-actions";
+                var actWrap = document.createElement("div");
+                actWrap.className = "users-actions-cell";
 
-                var editLink = document.createElement("a");
-                editLink.href = "#";
-                editLink.className = "btn-edit-user";
-                editLink.setAttribute("data-id", u.id);
-                editLink.style.cssText = "color: #1976D2; text-decoration: none; margin-right: 0.85rem; font-size: 0.875rem; font-weight: 600;";
-                editLink.textContent = "Edit";
-                editLink.addEventListener("click", function (e) {
-                    e.preventDefault();
+                var editBtn = document.createElement("button");
+                editBtn.type = "button";
+                editBtn.className = "btn btn-secondary btn-user-action btn-edit-user";
+                editBtn.setAttribute("data-id", u.id);
+                editBtn.textContent = "Edit";
+                editBtn.addEventListener("click", function () {
                     openEditModal(u);
                 });
 
-                var resetLink = document.createElement("a");
-                resetLink.href = "#";
-                resetLink.className = "btn-reset-pw";
-                resetLink.setAttribute("data-id", u.id);
-                resetLink.style.cssText = "color: #475569; text-decoration: none; margin-right: 0.85rem; font-size: 0.875rem; font-weight: 600;";
-                resetLink.textContent = "Reset PW";
-                resetLink.addEventListener("click", async function (e) {
-                    e.preventDefault();
+                var resetBtn = document.createElement("button");
+                resetBtn.type = "button";
+                resetBtn.className = "btn btn-secondary btn-user-action btn-reset-pw";
+                resetBtn.setAttribute("data-id", u.id);
+                resetBtn.textContent = "Reset PW";
+                resetBtn.addEventListener("click", async function () {
                     try {
                         await window.RoverDB.sendPasswordReset(u.email);
                         notify("Password reset email dispatched to " + u.email + ".", "success");
@@ -865,36 +1042,47 @@ document.addEventListener("DOMContentLoaded", async function () {
                     }
                 });
 
-                var toggleLink = document.createElement("a");
-                toggleLink.href = "#";
-                toggleLink.className = "btn-toggle-status";
-                toggleLink.setAttribute("data-id", u.id);
-                toggleLink.style.cssText = "color: " + (isSuspended ? "#15803D" : "#D32F2F") + "; text-decoration: none; font-size: 0.875rem; font-weight: 600;";
-                toggleLink.textContent = isSuspended ? "Activate" : "Suspend";
-                toggleLink.addEventListener("click", async function (e) {
-                    e.preventDefault();
-                    if (u.id === sessionCtx.user.id && !isSuspended) {
-                        notify("You cannot suspend your own active Administrator session.", "error");
+                var toggleBtn = document.createElement("button");
+                toggleBtn.type = "button";
+                toggleBtn.setAttribute("data-id", u.id);
+                if (isActive) {
+                    toggleBtn.className = "btn btn-danger-outline btn-user-action btn-user-status-toggle btn-toggle-status";
+                    toggleBtn.textContent = "Suspend";
+                    if (isSelf) {
+                        toggleBtn.disabled = true;
+                        toggleBtn.setAttribute("aria-disabled", "true");
+                        toggleBtn.classList.add("btn-self-locked");
+                        toggleBtn.title = "You cannot suspend your own active account";
+                    }
+                } else {
+                    toggleBtn.className = "btn-success-outline btn-user-action btn-user-status-toggle btn-toggle-status";
+                    toggleBtn.textContent = "Reactivate";
+                }
+                toggleBtn.addEventListener("click", async function () {
+                    if (isSelf && isActive) {
+                        notify("You cannot suspend your own active account.", "error");
                         return;
                     }
-                    var nextStatus = isSuspended ? "active" : "suspended";
+                    var nextStatus = isActive ? "suspended" : "active";
                     try {
                         await window.RoverDB.updateProfile(u.id, { account_status: nextStatus });
                         await loadProfiles();
-                        notify("Account " + u.email + " updated to " + nextStatus + ".", "success");
+                        notify("Account " + u.email + " updated to " + formatStatusLabel(nextStatus) + ".", "success");
                     } catch (err) {
                         notify(window.RoverDB.sanitizeError(err, "Failed to update account status."), "error");
                     }
                 });
 
-                tdAct.appendChild(editLink);
-                tdAct.appendChild(resetLink);
-                tdAct.appendChild(toggleLink);
+                actWrap.appendChild(editBtn);
+                actWrap.appendChild(resetBtn);
+                actWrap.appendChild(toggleBtn);
+                tdAct.appendChild(actWrap);
 
                 tr.appendChild(tdName);
                 tr.appendChild(tdEmail);
                 tr.appendChild(tdRole);
                 tr.appendChild(tdStat);
+                tr.appendChild(tdDates);
                 tr.appendChild(tdAct);
                 userTableBody.appendChild(tr);
             });
@@ -909,39 +1097,106 @@ document.addEventListener("DOMContentLoaded", async function () {
             }
         }
 
+        function resetModalError() {
+            if (modalError) {
+                modalError.textContent = "";
+                modalError.style.display = "none";
+            }
+        }
+
+        function showModalError(msg) {
+            if (modalError) {
+                modalError.textContent = msg;
+                modalError.style.display = "block";
+            }
+        }
+
         function openCreateModal() {
             editingUserId = null;
+            editingOriginalUser = null;
             if (modalTitle) modalTitle.textContent = "Provision New User";
-            if (modalError) modalError.style.display = "none";
+            if (modalSubtext) modalSubtext.textContent = "Create an authenticated account with role permissions and operational details.";
+            if (saveBtn) saveBtn.textContent = "Create Account";
+            resetModalError();
+
             if (nameInput) nameInput.value = "";
             if (emailInput) {
                 emailInput.value = "";
+                emailInput.readOnly = false;
                 emailInput.disabled = false;
+                emailInput.classList.remove("field-readonly");
             }
+            if (emailLockedHint) emailLockedHint.style.display = "none";
+            if (contactInput) contactInput.value = "";
+            if (tempPasswordGroup) tempPasswordGroup.style.display = "flex";
             if (passInput) {
                 passInput.value = "";
                 passInput.disabled = false;
-                passInput.placeholder = "Enter temporary password (min 6 chars)";
+                passInput.required = true;
             }
-            if (roleInput) roleInput.value = "driver";
+            if (roleInput) {
+                roleInput.value = "driver";
+                roleInput.disabled = false;
+            }
+            if (accountStatusGroup) accountStatusGroup.style.display = "none";
+            if (statusInput) {
+                statusInput.value = "active";
+                statusInput.disabled = false;
+            }
+            if (selfLockoutHint) selfLockoutHint.style.display = "none";
+            if (licenseNumberInput) licenseNumberInput.value = "";
+            if (licenseExpiryInput) licenseExpiryInput.value = "";
+            if (assignedHubInput) assignedHubInput.value = "";
+            if (companyNameInput) companyNameInput.value = "";
+
+            syncRoleFieldsVisibility();
             if (modal) modal.style.display = "flex";
         }
 
         function openEditModal(u) {
             editingUserId = u.id;
+            editingOriginalUser = u;
+            var isSelf = Boolean(sessionCtx && sessionCtx.user && u.id === sessionCtx.user.id);
+
             if (modalTitle) modalTitle.textContent = "Edit User Account";
-            if (modalError) modalError.style.display = "none";
+            if (modalSubtext) modalSubtext.textContent = "Update profile details, contact information, role access, and account status.";
+            if (saveBtn) saveBtn.textContent = "Save Account";
+            resetModalError();
+
             if (nameInput) nameInput.value = u.full_name || "";
             if (emailInput) {
                 emailInput.value = u.email || "";
-                emailInput.disabled = true;
+                emailInput.readOnly = true;
+                emailInput.disabled = false;
+                emailInput.classList.add("field-readonly");
             }
+            if (emailLockedHint) emailLockedHint.style.display = "block";
+            if (contactInput) contactInput.value = u.contact_number || "";
+            if (tempPasswordGroup) tempPasswordGroup.style.display = "none";
             if (passInput) {
                 passInput.value = "";
-                passInput.disabled = true;
-                passInput.placeholder = "Use 'Reset PW' action for password recovery";
+                passInput.required = false;
             }
-            if (roleInput) roleInput.value = u.role || "driver";
+            if (roleInput) {
+                roleInput.value = u.role || "driver";
+                roleInput.disabled = isSelf;
+            }
+            if (accountStatusGroup) accountStatusGroup.style.display = "flex";
+            if (statusInput) {
+                ensureStatusOption(u.account_status || "active");
+                statusInput.disabled = isSelf;
+            }
+            if (selfLockoutHint) selfLockoutHint.style.display = isSelf ? "block" : "none";
+
+            if (licenseNumberInput) licenseNumberInput.value = u.license_number || "";
+            if (licenseExpiryInput) licenseExpiryInput.value = u.license_expiry ? String(u.license_expiry).slice(0, 10) : "";
+            if (assignedHubInput) {
+                if (u.assigned_hub) ensureHubOption(u.assigned_hub);
+                else assignedHubInput.value = "";
+            }
+            if (companyNameInput) companyNameInput.value = u.company_name || "";
+
+            syncRoleFieldsVisibility();
             if (modal) modal.style.display = "flex";
         }
 
@@ -956,46 +1211,64 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         if (saveBtn) {
             saveBtn.addEventListener("click", async function () {
-                if (modalError) modalError.style.display = "none";
+                resetModalError();
+                var isEditing = Boolean(editingUserId);
+                var isSelf = Boolean(isEditing && sessionCtx && sessionCtx.user && editingUserId === sessionCtx.user.id);
+
                 var newName = nameInput ? nameInput.value.trim() : "";
                 var newEmail = emailInput ? emailInput.value.trim() : "";
+                var newContact = contactInput ? contactInput.value.trim() : "";
                 var newPass = passInput ? passInput.value : "";
-                var newRole = roleInput ? roleInput.value.toLowerCase() : "driver";
+                var newRole = isSelf && editingOriginalUser
+                    ? String(editingOriginalUser.role || "admin").toLowerCase()
+                    : (roleInput ? roleInput.value.toLowerCase() : "driver");
+                var newStatus = isSelf && editingOriginalUser
+                    ? String(editingOriginalUser.account_status || "active").toLowerCase()
+                    : (statusInput ? statusInput.value.toLowerCase() : "active");
 
-                if (!newName || !newEmail || (!editingUserId && !newPass)) {
-                    if (modalError) {
-                        modalError.textContent = "Please fill in all required fields.";
-                        modalError.style.display = "block";
+                var newLicenseNum = licenseNumberInput ? licenseNumberInput.value.trim() : "";
+                var newLicenseExp = licenseExpiryInput ? licenseExpiryInput.value.trim() : "";
+                var newAssignedHub = assignedHubInput ? assignedHubInput.value.trim() : "";
+                var newCompanyName = companyNameInput ? companyNameInput.value.trim() : "";
+
+                if (!newName || (!isEditing && (!newEmail || !newPass))) {
+                    showModalError("Please fill in all required fields.");
+                    return;
+                }
+                if (!isEditing && newPass.length < 6) {
+                    showModalError("Temporary password must be at least 6 characters.");
+                    if (passInput) passInput.focus();
+                    return;
+                }
+                if (newRole === "driver") {
+                    if (!newLicenseNum || !newLicenseExp || !newAssignedHub) {
+                        showModalError("Driver's license number, license expiry date, and assigned operational hub are required for Driver accounts.");
+                        return;
                     }
+                }
+                if (newRole === "client" && !newCompanyName) {
+                    showModalError("Company name is required for Client accounts.");
+                    if (companyNameInput) companyNameInput.focus();
                     return;
                 }
 
                 // Enforce personnel capacity limits
                 var counts = { admin: 0, manager: 0, driver: 0, client: 0 };
                 profilesCache.forEach(function (u) {
-                    if (editingUserId && u.id === editingUserId) return;
+                    if (isEditing && u.id === editingUserId) return;
                     if (counts[u.role] !== undefined) counts[u.role]++;
                 });
 
                 if (newRole === "admin" && counts.admin >= 3) {
-                    if (modalError) {
-                        modalError.textContent = "Creation blocked: Max limit of 3 Admins reached.";
-                        modalError.style.display = "block";
-                    }
+                    showModalError("Creation blocked: Max limit of 3 Admins reached.");
                     return;
                 }
                 if (newRole === "manager" && counts.manager >= 3) {
-                    if (modalError) {
-                        modalError.textContent = "Creation blocked: Max limit of 3 Managers reached.";
-                        modalError.style.display = "block";
-                    }
+                    showModalError("Creation blocked: Max limit of 3 Managers reached.");
                     return;
                 }
                 if (newRole === "driver" && counts.driver >= 15) {
-                    if (modalError) {
-                        modalError.textContent = "Creation blocked: Max limit of 15 Drivers reached.";
-                        modalError.style.display = "block";
-                    }
+                    showModalError("Creation blocked: Max limit of 15 Drivers reached.");
                     return;
                 }
 
@@ -1004,17 +1277,29 @@ document.addEventListener("DOMContentLoaded", async function () {
                 saveBtn.textContent = "Saving...";
 
                 try {
-                    if (editingUserId) {
-                        await window.RoverDB.updateProfile(editingUserId, {
+                    if (isEditing) {
+                        var patch = {
                             full_name: newName,
-                            role: newRole
-                        });
+                            contact_number: newContact || null,
+                            role: newRole,
+                            account_status: newStatus,
+                            company_name: newRole === "client" ? (newCompanyName || null) : null,
+                            license_number: newRole === "driver" ? (newLicenseNum || null) : null,
+                            license_expiry: newRole === "driver" ? (newLicenseExp || null) : null,
+                            assigned_hub: newRole === "driver" ? (newAssignedHub || null) : null
+                        };
+                        await window.RoverDB.updateProfile(editingUserId, patch);
                     } else {
                         await window.RoverDB.createUserByAdmin({
                             full_name: newName,
                             email: newEmail,
                             password: newPass,
-                            role: newRole
+                            contact_number: newContact || null,
+                            role: newRole,
+                            company_name: newRole === "client" ? (newCompanyName || null) : null,
+                            license_number: newRole === "driver" ? (newLicenseNum || null) : null,
+                            license_expiry: newRole === "driver" ? (newLicenseExp || null) : null,
+                            assigned_hub: newRole === "driver" ? (newAssignedHub || null) : null
                         });
                     }
 
@@ -1023,10 +1308,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     notify("Account " + newEmail + " saved successfully.", "success");
                 } catch (err) {
                     var createErrMsg = window.RoverDB.sanitizeError(err, "Unable to save user account.");
-                    if (modalError) {
-                        modalError.textContent = createErrMsg;
-                        modalError.style.display = "block";
-                    }
+                    showModalError(createErrMsg);
                     notify(createErrMsg, "error");
                 } finally {
                     saveBtn.disabled = false;
@@ -1048,12 +1330,20 @@ document.addEventListener("DOMContentLoaded", async function () {
                 else if (text.includes("client")) roleFilter = "client";
                 else roleFilter = "all";
 
-                filterBtns.forEach(function (b) { b.style.backgroundColor = ""; });
-                btn.style.backgroundColor = "#EEEEEE";
+                filterBtns.forEach(function (b) { b.classList.remove("active"); });
+                btn.classList.add("active");
                 usersPage = 1;
                 renderUserTable();
             });
         });
+
+        if (statusFilterSelect) {
+            statusFilterSelect.addEventListener("change", function () {
+                statusFilter = this.value || "all";
+                usersPage = 1;
+                renderUserTable();
+            });
+        }
 
         if (searchUserInput) {
             searchUserInput.addEventListener("input", function () {
@@ -1072,9 +1362,12 @@ document.addEventListener("DOMContentLoaded", async function () {
         var usersExportBtn = document.getElementById("usersExportBtn");
         if (usersExportBtn) {
             usersExportBtn.addEventListener("click", function () {
-                var csv = "USER ID,FULL NAME,EMAIL,ROLE,ACCOUNT STATUS\n";
+                var csv = "USER ID,FULL NAME,EMAIL,CONTACT NUMBER,ROLE,STATUS,CONTEXT,CREATED AT\n";
                 profilesCache.forEach(function (u) {
-                    csv += "\"" + u.id + "\",\"" + (u.full_name || "") + "\",\"" + (u.email || "") + "\",\"" + window.RoverFormat.formatLabel(u.role) + "\",\"" + window.RoverFormat.formatLabel(u.account_status) + "\"\n";
+                    var ctxVal = u.role === "client"
+                        ? (u.company_name || "")
+                        : (u.role === "driver" ? ((u.license_number || "") + (u.assigned_hub ? (" | " + u.assigned_hub) : "")) : (u.department || "Operations / Admin Staff"));
+                    csv += "\"" + u.id + "\",\"" + (u.full_name || "") + "\",\"" + (u.email || "") + "\",\"" + (u.contact_number || "") + "\",\"" + window.RoverFormat.formatLabel(u.role) + "\",\"" + formatStatusLabel(u.account_status) + "\",\"" + ctxVal + "\",\"" + (u.created_at || "") + "\"\n";
                 });
                 var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
                 var url = URL.createObjectURL(blob);

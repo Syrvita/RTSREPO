@@ -2259,27 +2259,86 @@
         // =====================================================================
 
         getProfiles: async function () {
-            var profiles = await fetchTableSafe("profiles", "created_at", false);
+            var results = await Promise.all([
+                fetchTableSafe("profiles", "created_at", false),
+                fetchTableSafe("drivers", "full_name", true)
+            ]);
+            var profiles = results[0];
+            var driversByUserId = {};
+            results[1].forEach(function (d) {
+                if (d && d.user_id) driversByUserId[d.user_id] = d;
+            });
             return profiles.map(function (p) {
                 var r = String(p.role || "client").toLowerCase();
                 var st = String(p.account_status || "active").toLowerCase();
+                var drv = driversByUserId[p.id] || null;
                 return Object.assign({}, p, {
                     role: r,
                     roleLabel: formatLabel(r),
                     account_status: st,
-                    accountStatusLabel: formatLabel(st)
+                    accountStatusLabel: formatLabel(st),
+                    company_name: p.company_name || null,
+                    contact_number: p.contact_number || null,
+                    license_number: p.license_number || (drv && drv.license_number) || null,
+                    license_expiry: p.license_expiry || (drv && drv.license_expiry) || null,
+                    assigned_hub: p.assigned_hub || null,
+                    department: p.department || null,
+                    created_at: p.created_at || null,
+                    last_login_at: p.last_login_at || null
                 });
             });
         },
 
         updateProfile: async function (userId, patch) {
             var sb = getClient();
+            var currentUserId = activeSessionCache && activeSessionCache.user ? activeSessionCache.user.id : null;
+            var isSelf = Boolean(currentUserId && String(userId) === String(currentUserId));
+
+            if (isSelf) {
+                if (patch.account_status !== undefined && String(patch.account_status).trim().toLowerCase() !== "active") {
+                    throw makeSafeError("You cannot suspend or deactivate your own active account.");
+                }
+                if (patch.role !== undefined) {
+                    var nextSelfRole = String(patch.role).trim().toLowerCase();
+                    var currentSelfRole = activeSessionCache && activeSessionCache.profile && activeSessionCache.profile.role
+                        ? String(activeSessionCache.profile.role).trim().toLowerCase()
+                        : "";
+                    if (!currentSelfRole) {
+                        var selfCheck = await sb.from("profiles").select("role").eq("id", userId).maybeSingle();
+                        if (!selfCheck.error && selfCheck.data && selfCheck.data.role) {
+                            currentSelfRole = String(selfCheck.data.role).trim().toLowerCase();
+                        }
+                    }
+                    if (currentSelfRole && nextSelfRole !== currentSelfRole) {
+                        throw makeSafeError("You cannot change your own role assignment to prevent account lockout.");
+                    }
+                }
+            }
+
             var cleanPatch = {};
             if (patch.full_name !== undefined) cleanPatch.full_name = String(patch.full_name).trim();
             if (patch.role !== undefined) cleanPatch.role = String(patch.role).trim().toLowerCase();
             if (patch.account_status !== undefined) cleanPatch.account_status = String(patch.account_status).trim().toLowerCase();
-            if (patch.company_name !== undefined) cleanPatch.company_name = String(patch.company_name).trim();
-            if (patch.contact_number !== undefined) cleanPatch.contact_number = String(patch.contact_number).trim();
+            if (patch.company_name !== undefined) {
+                var compVal = String(patch.company_name || "").trim();
+                cleanPatch.company_name = compVal || null;
+            }
+            if (patch.contact_number !== undefined) {
+                var phoneVal = String(patch.contact_number || "").trim();
+                cleanPatch.contact_number = phoneVal || null;
+            }
+            if (patch.license_number !== undefined) {
+                var licVal = String(patch.license_number || "").trim();
+                cleanPatch.license_number = licVal || null;
+            }
+            if (patch.license_expiry !== undefined) {
+                var expVal = String(patch.license_expiry || "").trim();
+                cleanPatch.license_expiry = expVal || null;
+            }
+            if (patch.assigned_hub !== undefined) {
+                var hubVal = String(patch.assigned_hub || "").trim();
+                cleanPatch.assigned_hub = hubVal || null;
+            }
 
             var res = await sb
                 .from("profiles")
@@ -2287,16 +2346,23 @@
                 .eq("id", userId)
                 .select()
                 .single();
-            if (res.error) throw makeSafeError(res.error, "Failed to update user account.");
+            if (res.error) throw makeSafeError(res.error, "Failed to save user account changes.");
 
-            if (cleanPatch.role === "driver") {
+            var effectiveRole = String((res.data && res.data.role) || cleanPatch.role || "").toLowerCase();
+            if (effectiveRole === "driver") {
                 var drvCheck = await sb.from("drivers").select("id").eq("user_id", userId).maybeSingle();
-                if (!drvCheck.error && drvCheck.data && cleanPatch.full_name) {
-                    await safeQuery(
-                        sb.from("drivers")
-                            .update({ full_name: cleanPatch.full_name })
-                            .eq("user_id", userId)
-                    );
+                if (!drvCheck.error && drvCheck.data) {
+                    var drvPatch = {};
+                    if (cleanPatch.full_name) drvPatch.full_name = cleanPatch.full_name;
+                    if (cleanPatch.license_number) drvPatch.license_number = cleanPatch.license_number;
+                    if (cleanPatch.license_expiry) drvPatch.license_expiry = cleanPatch.license_expiry;
+                    if (Object.keys(drvPatch).length > 0) {
+                        await safeQuery(
+                            sb.from("drivers")
+                                .update(drvPatch)
+                                .eq("user_id", userId)
+                        );
+                    }
                 } else if (!drvCheck.error && !drvCheck.data) {
                     var drvId = await nextPrefixedId("drivers", "DRV-", 3, 101);
                     await safeQuery(
@@ -2304,8 +2370,8 @@
                             id: drvId,
                             user_id: userId,
                             full_name: cleanPatch.full_name || res.data.full_name || "ROVER Duty Driver",
-                            license_number: "N01-" + String(Date.now()).slice(-8),
-                            license_expiry: "2028-12-31",
+                            license_number: cleanPatch.license_number || ("N01-" + String(Date.now()).slice(-8)),
+                            license_expiry: cleanPatch.license_expiry || "2028-12-31",
                             rating: 4.9,
                             duty_status: "available"
                         })
@@ -2324,12 +2390,21 @@
             var role = String((payload && payload.role) || "driver").trim().toLowerCase();
             var companyName = String((payload && payload.company_name) || "").trim();
             var contactNumber = String((payload && payload.contact_number) || "").trim();
+            var licenseNumber = String((payload && payload.license_number) || "").trim();
+            var licenseExpiry = String((payload && payload.license_expiry) || "").trim();
+            var assignedHub = String((payload && payload.assigned_hub) || "").trim();
 
             if (!email || !password || !fullName) {
                 throw makeSafeError("Full name, email address, and password are required.");
             }
             if (password.length < 6) {
                 throw makeSafeError("Temporary password must be at least 6 characters.");
+            }
+            if (role === "driver" && (!licenseNumber || !licenseExpiry || !assignedHub)) {
+                throw makeSafeError("Driver license number, license expiry date, and assigned operational hub are required for Driver accounts.");
+            }
+            if (role === "client" && !companyName) {
+                throw makeSafeError("Company name is required for Client accounts.");
             }
 
             var fnRes;
@@ -2340,8 +2415,11 @@
                         password: password,
                         full_name: fullName,
                         role: role,
-                        company_name: companyName || null,
-                        contact_number: contactNumber || null
+                        company_name: role === "client" ? (companyName || null) : null,
+                        contact_number: contactNumber || null,
+                        license_number: role === "driver" ? (licenseNumber || null) : null,
+                        license_expiry: role === "driver" ? (licenseExpiry || null) : null,
+                        assigned_hub: role === "driver" ? (assignedHub || null) : null
                     }
                 });
             } catch (invokeErr) {
@@ -2376,19 +2454,44 @@
             var createdUser = (fnRes && fnRes.data && (fnRes.data.user || fnRes.data.profile || fnRes.data)) || {};
             var newUserId = createdUser.id || createdUser.user_id || null;
 
+            if (newUserId) {
+                var extraProfilePatch = {
+                    contact_number: contactNumber || null,
+                    company_name: role === "client" ? (companyName || null) : null,
+                    license_number: role === "driver" ? (licenseNumber || null) : null,
+                    license_expiry: role === "driver" ? (licenseExpiry || null) : null,
+                    assigned_hub: role === "driver" ? (assignedHub || null) : null
+                };
+                await safeQuery(
+                    sbAdmin.from("profiles")
+                        .update(extraProfilePatch)
+                        .eq("id", newUserId)
+                );
+            }
+
             if (newUserId && role === "driver") {
                 var existingDrv = await safeQuery(
                     sbAdmin.from("drivers").select("id").eq("user_id", newUserId).maybeSingle()
                 );
-                if (!existingDrv.error && !existingDrv.data) {
+                if (!existingDrv.error && existingDrv.data) {
+                    await safeQuery(
+                        sbAdmin.from("drivers")
+                            .update({
+                                full_name: fullName,
+                                license_number: licenseNumber,
+                                license_expiry: licenseExpiry
+                            })
+                            .eq("user_id", newUserId)
+                    );
+                } else if (!existingDrv.error && !existingDrv.data) {
                     var drvId = await nextPrefixedId("drivers", "DRV-", 3, 101);
                     await safeQuery(
                         sbAdmin.from("drivers").insert({
                             id: drvId,
                             user_id: newUserId,
                             full_name: fullName,
-                            license_number: (payload && payload.license_number) || ("N01-" + String(Date.now()).slice(-8)),
-                            license_expiry: (payload && payload.license_expiry) || "2028-12-31",
+                            license_number: licenseNumber || ("N01-" + String(Date.now()).slice(-8)),
+                            license_expiry: licenseExpiry || "2028-12-31",
                             rating: 4.9,
                             duty_status: "available"
                         })

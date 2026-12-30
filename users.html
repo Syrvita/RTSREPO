@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jppkvfhefxzdegleuajy.supabase.co wss://jppkvfhefxzdegleuajy.supabase.co; img-src 'self' data: blob: https://jppkvfhefxzdegleuajy.supabase.co https://*.supabase.co; object-src 'none'; base-uri 'self';">
     <title>ROVER | User Management</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/admin-portal.css">
@@ -83,49 +83,68 @@
                 <div class="metric-box">
                     <div class="metric-title">TOTAL SYSTEM USERS</div>
                     <div class="metric-value" id="totalUsersMetric">0</div>
-                    <div class="status-pill status-green">Under Capacity</div>
+                    <div id="totalUsersBreakdownPill" class="status-pill status-neutral">0 Staff &bull; 0 Drivers &bull; 0 Clients</div>
                 </div>
                 <div class="metric-box">
-                    <div class="metric-title">ACTIVE SESSIONS</div>
-                    <div class="metric-value" id="activeUsersMetric">1</div>
-                    <div class="status-pill status-green">Live Ops</div>
+                    <div class="metric-title">ACTIVE ACCOUNTS</div>
+                    <div class="metric-value" id="activeUsersMetric">0</div>
+                    <div id="activeUsersPill" class="status-pill status-green">Operational</div>
                 </div>
                 <div class="metric-box">
-                    <div class="metric-title">SUSPENDED / INACTIVE</div>
+                    <div class="metric-title">SUSPENDED / PENDING</div>
                     <div class="metric-value" id="suspendedUsersMetric">0</div>
-                    <div class="status-pill status-yellow">Requires Review</div>
+                    <div id="suspendedUsersPill" class="status-pill status-green">All Clear</div>
                 </div>
             </div>
 
             <!-- Workspace -->
             <div class="data-table-container">
-                <div class="table-toolbar" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div class="search-bar">
-                        <input type="text" placeholder="Filter users by name or email...">
+                <div class="table-toolbar users-table-toolbar">
+                    <div class="users-toolbar-left">
+                        <div class="search-bar">
+                            <input type="text" id="userSearchInput" placeholder="Filter by name, email, company, or license...">
+                        </div>
+                        <select id="userStatusFilter" class="users-status-select" aria-label="Filter by account status">
+                            <option value="all">All Statuses</option>
+                            <option value="active">Active</option>
+                            <option value="suspended">Suspended</option>
+                            <option value="pending">Pending Verification</option>
+                        </select>
                     </div>
-                    <div class="toolbar-actions" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-                        <span style="font-size: 0.875rem; color: #64748B; font-weight: 500;">Filter:</span>
-                        <button type="button" class="btn-ghost" data-filter="all">All Roles</button>
-                        <button type="button" class="btn-ghost" data-filter="manager">Managers</button>
-                        <button type="button" class="btn-ghost" data-filter="driver">Drivers</button>
-                        <button type="button" class="btn-ghost" data-filter="admin">Admins</button>
-                        <button type="button" class="btn-ghost" data-filter="client">Clients</button>
-                        <button type="button" id="openProvisionBtn" class="btn-primary-small">+ Provision New User</button>
+                    <div class="toolbar-actions users-toolbar-actions">
+                        <span class="users-filter-label">Role:</span>
+                        <button type="button" class="btn-ghost filter-btn active" data-filter="all">All Roles</button>
+                        <button type="button" class="btn-ghost filter-btn" data-filter="manager">Managers</button>
+                        <button type="button" class="btn-ghost filter-btn" data-filter="driver">Drivers</button>
+                        <button type="button" class="btn-ghost filter-btn" data-filter="admin">Admins</button>
+                        <button type="button" class="btn-ghost filter-btn" data-filter="client">Clients</button>
+                        <button type="button" id="openProvisionBtn" class="btn btn-success">+ Provision New User</button>
                     </div>
                 </div>
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>FULL NAME</th>
-                            <th>EMAIL & CONTACT</th>
-                            <th>ASSIGNED ROLE</th>
-                            <th>STATUS</th>
-                            <th>ACTIONS</th>
-                        </tr>
-                    </thead>
-                    <tbody id="userTableBody">
-                    </tbody>
-                </table>
+                <div class="users-table-wrap">
+                    <table class="data-table users-directory-table">
+                        <colgroup>
+                            <col style="width: 21%;">
+                            <col style="width: 19%;">
+                            <col style="width: 10%;">
+                            <col style="width: 13%;">
+                            <col style="width: 13%;">
+                            <col style="width: 24%;">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>USER &amp; CONTEXT</th>
+                                <th>EMAIL &amp; CONTACT</th>
+                                <th>ASSIGNED ROLE</th>
+                                <th>STATUS</th>
+                                <th>CREATED / LAST ACTIVE</th>
+                                <th class="users-col-actions">ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody">
+                        </tbody>
+                    </table>
+                </div>
                 <div id="usersPaginationBar" style="display: none;"></div>
             </div>
             </div>
@@ -134,43 +153,98 @@
 
     <!-- Modal Overlay -->
     <div id="provisionModal" class="modal-overlay rover-modal-backdrop" style="display: none;">
-        <div class="modal-content rover-modal-window rover-modal-sm" style="padding: 0; max-width: min(92vw, 480px); width: 100%; border-radius: 10px; overflow: hidden;">
-            <div class="rover-modal-header" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; background: #2C1E1E; color: #FFFFFF;">
+        <div class="modal-content rover-modal-window user-provision-modal">
+            <div class="rover-modal-header user-modal-header">
                 <div>
-                    <h3 style="margin: 0 0 4px 0; font-size: 1.0625rem; font-weight: 600; color: #FFFFFF;">Provision New User</h3>
-                    <p class="modal-subtext" style="margin: 0; font-size: 12px; color: #CBD5E1;">Assign system access and role-based permissions.</p>
+                    <h3 id="provisionModalTitle">Provision New User</h3>
+                    <p id="provisionModalSubtext" class="modal-subtext">Assign system access, role permissions, and operational profile details.</p>
                 </div>
-                <button id="closeProvisionModalBtn" type="button" style="background: none; border: none; font-size: 1.35rem; color: #FFFFFF; cursor: pointer; line-height: 1; padding: 0 4px;" title="Close">&times;</button>
+                <button id="closeProvisionModalBtn" type="button" class="user-modal-close-btn" title="Close" aria-label="Close modal">&times;</button>
             </div>
-            <div class="rover-modal-body" style="padding: 20px 22px;">
-            <div id="modalError" style="color: #D32F2F; font-size: 0.875rem; font-weight: 500; display: none; margin-bottom: 1rem;"></div>
-            
-            <div class="form-group">
-                <label for="newUserName">Full Name <span class="required-asterisk" aria-hidden="true">*</span></label>
-                <input type="text" id="newUserName" placeholder="e.g. Maria Santos" required>
-            </div>
-            <div class="form-group">
-                <label for="newUserEmail">Email Address <span class="required-asterisk" aria-hidden="true">*</span></label>
-                <input type="email" id="newUserEmail" placeholder="e.g. maria@rover.ph" required>
-            </div>
-            <div class="form-group">
-                <label for="newUserPass">Temporary Password <span class="required-asterisk" aria-hidden="true">*</span></label>
-                <input type="password" id="newUserPass" placeholder="Enter temporary password" required>
-            </div>
-            <div class="form-group">
-                <label>Role Assignment</label>
-                <select id="newUserRole">
-                    <option value="admin">Admin</option>
-                    <option value="manager">Manager</option>
-                    <option value="driver">Driver</option>
-                    <option value="client">Client</option>
-                </select>
-            </div>
+            <div class="rover-modal-body user-modal-body">
+                <div id="modalError" class="user-modal-error" style="display: none;"></div>
 
+                <section class="user-modal-section-card" aria-labelledby="userCoreSectionHeading">
+                    <h4 id="userCoreSectionHeading" class="user-modal-section-title">Account Information</h4>
+                    <div class="form-group">
+                        <label for="newUserName">Full Name <span class="required-asterisk" aria-hidden="true">*</span></label>
+                        <input type="text" id="newUserName" placeholder="e.g. Maria Santos" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="newUserEmail">Email Address <span class="required-asterisk" aria-hidden="true">*</span></label>
+                        <input type="email" id="newUserEmail" placeholder="e.g. maria@rover.ph" required>
+                        <div id="emailLockedHint" class="field-helper-text" style="display: none;">Email is managed by authentication and cannot be modified directly</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="newUserContact">Contact Number</label>
+                        <input type="tel" id="newUserContact" placeholder="e.g. +63 917 123 4567">
+                    </div>
+                    <div id="tempPasswordGroup" class="form-group">
+                        <label for="newUserPass">Temporary Password <span class="required-asterisk" aria-hidden="true">*</span></label>
+                        <input type="password" id="newUserPass" placeholder="Enter temporary password (min 6 chars)" required>
+                    </div>
+                    <div class="user-modal-grid-2">
+                        <div class="form-group">
+                            <label for="newUserRole">Role Assignment <span class="required-asterisk" aria-hidden="true">*</span></label>
+                            <select id="newUserRole">
+                                <option value="admin">Admin</option>
+                                <option value="manager">Manager</option>
+                                <option value="driver">Driver</option>
+                                <option value="client">Client</option>
+                            </select>
+                        </div>
+                        <div id="accountStatusGroup" class="form-group" style="display: none;">
+                            <label for="newUserStatus">Account Status <span class="required-asterisk" aria-hidden="true">*</span></label>
+                            <select id="newUserStatus">
+                                <option value="active">Active</option>
+                                <option value="suspended">Suspended</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="selfLockoutHint" class="field-helper-text field-helper-warn" style="display: none;">Self-role and status changes are locked to prevent account lockout</div>
+                </section>
+
+                <section id="roleDetailsSection" class="user-modal-section-card" style="display: none;">
+                    <div id="driverRoleFields" style="display: none;">
+                        <h4 class="user-modal-section-title">Driver Credentials &amp; Assignment</h4>
+                        <div class="form-group">
+                            <label for="newUserLicenseNumber">Driver's License Number <span class="required-asterisk" aria-hidden="true">*</span></label>
+                            <input type="text" id="newUserLicenseNumber" placeholder="e.g. N01-12-345678">
+                        </div>
+                        <div class="user-modal-grid-2">
+                            <div class="form-group">
+                                <label for="newUserLicenseExpiry">License Expiry Date <span class="required-asterisk" aria-hidden="true">*</span></label>
+                                <input type="date" id="newUserLicenseExpiry">
+                            </div>
+                            <div class="form-group">
+                                <label for="newUserAssignedHub">Assigned Operational Hub <span class="required-asterisk" aria-hidden="true">*</span></label>
+                                <select id="newUserAssignedHub">
+                                    <option value="">Select Operational Hub</option>
+                                    <option value="Manila Port Area">Manila Port Area</option>
+                                    <option value="Makati CBD">Makati CBD</option>
+                                    <option value="Ortigas Hub">Ortigas Hub</option>
+                                    <option value="BGC Taguig">BGC Taguig</option>
+                                    <option value="NAIA Terminal">NAIA Terminal</option>
+                                    <option value="Clark Logistics Hub">Clark Logistics Hub</option>
+                                    <option value="Laguna Technopark">Laguna Technopark</option>
+                                    <option value="NLEX Corridor">NLEX Corridor</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="clientRoleFields" style="display: none;">
+                        <h4 class="user-modal-section-title">Corporate Account Details</h4>
+                        <div class="form-group">
+                            <label for="newUserCompanyName">Company Name <span class="required-asterisk" aria-hidden="true">*</span></label>
+                            <input type="text" id="newUserCompanyName" placeholder="e.g. Ayala Logistics Corp">
+                        </div>
+                    </div>
+                </section>
             </div>
-            <div class="modal-actions rover-modal-footer" style="margin-top: 0; padding: 14px 22px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 10px;">
-                <button id="cancelProvisionBtn" type="button" class="btn btn-secondary">Cancel</button>
-                <button id="saveAccountBtn" type="button" class="btn btn-primary">Save Account</button>
+            <div class="modal-actions rover-modal-footer user-modal-footer">
+                <button id="cancelProvisionBtn" type="button" class="btn btn-danger-outline">Cancel</button>
+                <button id="saveAccountBtn" type="button" class="btn btn-success">Create Account</button>
             </div>
         </div>
     </div>
@@ -179,6 +253,7 @@
     <script src="js/supabase-config.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/profile-settings.js"></script>
     <script src="js/admin-portal.js"></script>
 </body>
 </html>
