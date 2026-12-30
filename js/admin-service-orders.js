@@ -462,12 +462,24 @@
             const right = el('div', 'gate-pass-unit-right');
             const code = String(slot.unitStatusCode || '').toLowerCase();
             const isActiveRunStatus = ['en_route', 'in_transit', 'arrived_at_pickup', 'passenger_onboard', 'completed', 'cancelled'].includes(code);
+            const vehCond = slot.vehicle ? String(slot.vehicle.condition_status || 'operational').toLowerCase() : 'operational';
+            const vehAvail = slot.vehicle ? String(slot.vehicle.availability_status || 'available').toLowerCase() : 'available';
+            const drvDuty = slot.driver ? String(slot.driver.duty_status || 'available').toLowerCase() : 'available';
             const isReady = Boolean(slot.vehicleId && slot.driverId);
             let statusText;
             let badgeCls;
             if (isActiveRunStatus) {
                 statusText = window.RoverFormat.formatLabel(code);
                 badgeCls = formatBadgeClass(code, r.confirmed_at);
+            } else if (slot.vehicle && vehCond !== 'operational') {
+                statusText = window.RoverFormat.formatLabel(vehCond);
+                badgeCls = 'badge badge-danger';
+            } else if (slot.vehicle && (vehAvail === 'unavailable' || vehAvail === 'in_transit')) {
+                statusText = window.RoverFormat.formatLabel(vehAvail);
+                badgeCls = 'badge badge-danger';
+            } else if (slot.driver && drvDuty !== 'available') {
+                statusText = window.RoverFormat.formatLabel(drvDuty);
+                badgeCls = 'badge badge-warning';
             } else if (isReady) {
                 statusText = 'Ready for Gate Clearance';
                 badgeCls = 'badge badge-success';
@@ -486,8 +498,34 @@
         const banner = document.getElementById('gatePassReadinessBanner');
         const confirmBtn = document.getElementById('confirmGatePassBtn');
         const rejectBtn = document.getElementById('rejectGatePassBtn');
+        const stCode = String(r.statusCode || '').toLowerCase();
+        const isLockedState = ['en_route', 'in_transit', 'completed', 'cancelled'].includes(stCode);
+        const isNeedsCorrection = stCode === 'needs_correction';
+        const unavailableUnits = activeSlots.filter((s) => {
+            if (!s.vehicle) return false;
+            const vc = String(s.vehicle.condition_status || 'operational').toLowerCase();
+            const va = String(s.vehicle.availability_status || 'available').toLowerCase();
+            return vc !== 'operational' || va === 'unavailable' || va === 'in_transit';
+        });
+        const unavailableDrivers = activeSlots.filter((s) => {
+            if (!s.driver) return false;
+            return String(s.driver.duty_status || 'available').toLowerCase() !== 'available';
+        });
 
-        if (gpRef) {
+        if (isLockedState) {
+            const stLabel = window.RoverFormat.formatLabel(stCode);
+            banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;';
+            banner.textContent = 'Gate clearance and staging revocation are locked because this booking is ' + stLabel + '.';
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Locked (' + stLabel + ')';
+            rejectBtn.disabled = true;
+        } else if (isNeedsCorrection) {
+            banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;';
+            banner.textContent = 'Gate Pass clearance blocked: booking is currently returned to the client for correction.';
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Confirm Gate Clearance';
+            rejectBtn.disabled = true;
+        } else if (gpRef) {
             banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;';
             banner.textContent = 'Gate Pass ' + gpRef + ' is already confirmed and authorized for departure.';
             confirmBtn.disabled = true;
@@ -496,6 +534,19 @@
         } else if (!allSlotsReady) {
             banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;';
             banner.textContent = 'Gate Pass clearance blocked: Operations Manager must stage both a fleet unit and a licensed driver for every requested vehicle slot.';
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Confirm Gate Clearance';
+            rejectBtn.disabled = false;
+        } else if (unavailableUnits.length > 0 || unavailableDrivers.length > 0) {
+            const issues = [];
+            if (unavailableUnits.length > 0) {
+                issues.push(unavailableUnits.length + ' assigned vehicle(s) unavailable or under PMS Hold');
+            }
+            if (unavailableDrivers.length > 0) {
+                issues.push(unavailableDrivers.length + ' assigned driver(s) currently unavailable');
+            }
+            banner.style.cssText = 'display:block;padding:12px 14px;border-radius:6px;font-size:0.875rem;font-weight:500;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;';
+            banner.textContent = 'Gate Pass clearance blocked: ' + issues.join(' and ') + '. Return staging to Operations Manager for reassignment.';
             confirmBtn.disabled = true;
             confirmBtn.textContent = 'Confirm Gate Clearance';
             rejectBtn.disabled = false;
@@ -520,6 +571,25 @@
 
     async function handleConfirmGatePass() {
         if (!currentGatePassReservationId) return;
+        const r = allReservations.find((x) => x.id === currentGatePassReservationId);
+        if (r) {
+            const stCode = String(r.statusCode || '').toLowerCase();
+            if (['en_route', 'in_transit', 'completed', 'cancelled', 'needs_correction'].includes(stCode)) {
+                showToast('Cannot confirm Gate Pass: booking is currently ' + window.RoverFormat.formatLabel(stCode) + '.', true);
+                return;
+            }
+            const activeSlots = (r.allocations || []).filter((s) => s.unitStatusCode !== 'cancelled');
+            const badUnit = activeSlots.find((s) => s.vehicle && (String(s.vehicle.condition_status || 'operational').toLowerCase() !== 'operational' || ['unavailable', 'in_transit'].includes(String(s.vehicle.availability_status || 'available').toLowerCase())));
+            if (badUnit) {
+                showToast('Gate Pass blocked: assigned vehicle ' + (badUnit.vehiclePlate || badUnit.vehicleId) + ' is currently unavailable or under PMS Hold.', true);
+                return;
+            }
+            const badDriver = activeSlots.find((s) => s.driver && String(s.driver.duty_status || 'available').toLowerCase() !== 'available');
+            if (badDriver) {
+                showToast('Gate Pass blocked: assigned driver ' + (badDriver.driverName || badDriver.driverId) + ' is currently unavailable.', true);
+                return;
+            }
+        }
         const btn = document.getElementById('confirmGatePassBtn');
         btn.disabled = true;
         btn.textContent = 'Issuing Gate Pass...';
@@ -543,6 +613,19 @@
 
     async function handleRevokeStaging() {
         if (!currentGatePassReservationId) return;
+        const r = allReservations.find((x) => x.id === currentGatePassReservationId);
+        if (r) {
+            const stCode = String(r.statusCode || '').toLowerCase();
+            if (['en_route', 'in_transit', 'completed', 'cancelled'].includes(stCode)) {
+                showToast('Cannot revoke staging: booking is already ' + window.RoverFormat.formatLabel(stCode) + '.', true);
+                return;
+            }
+            const lockedSlot = (r.allocations || []).some((s) => ['en_route', 'in_transit', 'completed'].includes(String(s.unitStatusCode || '').toLowerCase()));
+            if (lockedSlot) {
+                showToast('Cannot revoke staging while one or more units are En Route, In Transit, or Completed.', true);
+                return;
+            }
+        }
         const notes = document.getElementById('gatePassAdminNotes').value.trim();
         if (!notes) {
             showToast('Enter revision instructions before returning staging to the Operations Manager.', true);

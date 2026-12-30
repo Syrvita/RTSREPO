@@ -494,6 +494,13 @@
     color: #B91C1C;
 }
 
+.btn-pms-toggle:disabled,
+.btn-pms-toggle.btn-pms-locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: auto;
+}
+
 /* Fleet Registry Table & Summary Thumbnails */
 .fleet-vehicle-cell {
     display: flex;

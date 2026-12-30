@@ -1438,14 +1438,30 @@ document.addEventListener("DOMContentLoaded", async function () {
                 addCell("Verification Status", pay.verificationStatusLabel, false);
             }
 
-            if (remarksInputEl) remarksInputEl.value = pay.verificationNotes || "";
+            var isSubmitted = pay.verificationStatusCode === "submitted";
+            var isVerified = pay.verificationStatusCode === "verified";
+            if (remarksInputEl) {
+                remarksInputEl.value = pay.verificationNotes || "";
+                remarksInputEl.readOnly = !isSubmitted;
+                remarksInputEl.style.backgroundColor = isSubmitted ? "" : "#F8FAFC";
+            }
+            if (verifyPayBtn) {
+                verifyPayBtn.disabled = !isSubmitted;
+                verifyPayBtn.setAttribute("aria-disabled", isSubmitted ? "false" : "true");
+                verifyPayBtn.title = isSubmitted ? "" : (isVerified ? "Verified and receipted payments cannot be modified" : "Only Submitted payments can be reviewed");
+            }
+            if (failPayBtn) {
+                failPayBtn.disabled = !isSubmitted;
+                failPayBtn.setAttribute("aria-disabled", isSubmitted ? "false" : "true");
+                failPayBtn.title = isSubmitted ? "" : (isVerified ? "Verified and receipted payments cannot be changed to Failed" : "Only Submitted payments can be reviewed");
+            }
             if (reviewErrorEl) {
                 reviewErrorEl.textContent = "";
                 reviewErrorEl.style.display = "none";
             }
 
             if (openReceiptBtn) {
-                openReceiptBtn.style.display = (pay.verificationStatusCode === "verified" && pay.invoice) ? "inline-flex" : "none";
+                openReceiptBtn.style.display = (isVerified && pay.invoice) ? "inline-flex" : "none";
             }
 
             if (proofViewer) {
@@ -1500,6 +1516,15 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         async function handleAdminPaymentDecision(decision) {
             if (!activeReviewPayment) return;
+            if (activeReviewPayment.verificationStatusCode !== "submitted") {
+                if (reviewErrorEl) {
+                    reviewErrorEl.textContent = activeReviewPayment.verificationStatusCode === "verified"
+                        ? "Verified and receipted payments are locked and cannot be marked as Failed."
+                        : "This payment has already been finalized and cannot be modified.";
+                    reviewErrorEl.style.display = "block";
+                }
+                return;
+            }
             var remarks = remarksInputEl ? remarksInputEl.value.trim() : "";
             if (decision === "failed" && !remarks) {
                 if (reviewErrorEl) {
@@ -1539,8 +1564,9 @@ document.addEventListener("DOMContentLoaded", async function () {
                     reviewErrorEl.style.display = "block";
                 }
             } finally {
-                if (failPayBtn) failPayBtn.disabled = false;
-                if (verifyPayBtn) verifyPayBtn.disabled = false;
+                var stillEditable = Boolean(activeReviewPayment && activeReviewPayment.verificationStatusCode === "submitted");
+                if (failPayBtn) failPayBtn.disabled = !stillEditable;
+                if (verifyPayBtn) verifyPayBtn.disabled = !stillEditable;
             }
         }
 

@@ -129,11 +129,11 @@
     ];
 
     var VEHICLE_SPECS = {
-        "Toyota HiAce Commuter": { type: "Passenger Van", shortName: "HiAce", capacity: 14, dailyRatePhp: 5500 },
+        "Toyota HiAce Commuter": { type: "Passenger Van", shortName: "HiAce", capacity: 15, dailyRatePhp: 5500 },
         "Nissan NV350 Urvan": { type: "Passenger Van", shortName: "NV350", capacity: 15, dailyRatePhp: 5200 },
-        "Hyundai Grand Starex": { type: "Executive Shuttle", shortName: "Grand Starex", capacity: 10, dailyRatePhp: 7200 },
-        "Mitsubishi L300 FB": { type: "Utility Shuttle", shortName: "L300 FB", capacity: 16, dailyRatePhp: 4200 },
-        "Isuzu Traviz": { type: "Commercial Shuttle", shortName: "Traviz", capacity: 16, dailyRatePhp: 4500 }
+        "Hyundai Grand Starex": { type: "Executive Shuttle", shortName: "Grand Starex", capacity: 11, dailyRatePhp: 6800 },
+        "Mitsubishi L300 FB": { type: "Utility Shuttle", shortName: "L300 FB", capacity: 17, dailyRatePhp: 4200 },
+        "Isuzu Traviz": { type: "Commercial Shuttle", shortName: "Traviz", capacity: 16, dailyRatePhp: 4700 }
     };
 
     function resolveCanonicalModel(inputModel) {
@@ -164,7 +164,8 @@
                 { id: "hiace-commuter-deluxe", label: "Commuter Deluxe (Corporate \u2014 15 Seats)", trim: "Commuter Deluxe", tier: "Corporate", capacity: 15, dailyRatePhp: 6000 },
                 { id: "hiace-gl-grandia", label: "GL Grandia (Business \u2014 12 Seats)", trim: "GL Grandia", tier: "Business", capacity: 12, dailyRatePhp: 6500 },
                 { id: "hiace-gl-grandia-tourer", label: "GL Grandia Tourer (Business High-Roof \u2014 14 Seats)", trim: "GL Grandia Tourer", tier: "Business High-Roof", capacity: 14, dailyRatePhp: 7000 },
-                { id: "hiace-super-grandia-elite", label: "Super Grandia Elite (Luxury \u2014 10 Seats)", trim: "Super Grandia Elite", tier: "Luxury", capacity: 10, dailyRatePhp: 7500 }
+                { id: "hiace-super-grandia-elite", label: "Super Grandia Elite (Luxury \u2014 10 Seats)", trim: "Super Grandia Elite", aliases: ["Super Grandia"], tier: "Luxury", capacity: 10, dailyRatePhp: 7500 },
+                { id: "hiace-cargo", label: "Cargo (Cargo \u2014 3 Seats)", trim: "Cargo", tier: "Cargo", capacity: 3, dailyRatePhp: 4600 }
             ]
         },
         "Nissan NV350 Urvan": {
@@ -172,31 +173,34 @@
             variants: [
                 { id: "nv350-15", label: "Standard 15-Seater (Standard \u2014 15 Seats)", trim: "Standard 15-Seater", tier: "Standard", capacity: 15, dailyRatePhp: 5200 },
                 { id: "nv350-18", label: "Standard 18-Seater (High-Capacity \u2014 18 Seats)", trim: "Standard 18-Seater", tier: "High-Capacity", capacity: 18, dailyRatePhp: 5800 },
-                { id: "nv350-premium", label: "Premium High-Roof (Business \u2014 15 Seats)", trim: "Premium High-Roof", tier: "Business", capacity: 15, dailyRatePhp: 6600 }
+                { id: "nv350-premium", label: "Premium High-Roof (Business \u2014 15 Seats)", trim: "Premium High-Roof", aliases: ["Premium"], tier: "Business", capacity: 15, dailyRatePhp: 6600 },
+                { id: "nv350-cargo", label: "Cargo (Cargo \u2014 3 Seats)", trim: "Cargo", tier: "Cargo", capacity: 3, dailyRatePhp: 4400 }
             ]
         },
         "Hyundai Grand Starex / Staria": {
             canonicalModel: "Hyundai Grand Starex",
             variants: [
-                { id: "starex-gl-super", label: "Grand Starex GL Super Express (Standard \u2014 18 Seats)", trim: "Grand Starex GL Super Express", tier: "Standard", capacity: 18, dailyRatePhp: 6200 },
-                { id: "starex-gls-urban", label: "Grand Starex GLS Urban (Business \u2014 11 Seats)", trim: "Grand Starex GLS Urban", tier: "Business", capacity: 11, dailyRatePhp: 6800 },
-                { id: "staria-commuter", label: "Staria Commuter (Standard \u2014 11 Seats)", trim: "Staria Commuter", tier: "Standard", capacity: 11, dailyRatePhp: 6800 },
+                { id: "staria-commuter", label: "Staria Commuter (Standard \u2014 11 Seats)", trim: "Staria Commuter", aliases: ["Commuter"], tier: "Standard", capacity: 11, dailyRatePhp: 6800 },
+                { id: "starex-gls-urban", label: "Grand Starex GLS Urban (Business \u2014 11 Seats)", trim: "Grand Starex GLS Urban", aliases: ["GLS"], tier: "Business", capacity: 11, dailyRatePhp: 6800 },
                 { id: "staria-gls-plus", label: "Staria GLS+ (Business \u2014 11 Seats)", trim: "Staria GLS+", tier: "Business", capacity: 11, dailyRatePhp: 7600 },
-                { id: "staria-premium-plus", label: "Staria Premium+ (Luxury \u2014 9 Seats)", trim: "Staria Premium+", tier: "Luxury", capacity: 9, dailyRatePhp: 8500 }
+                { id: "staria-premium-plus", label: "Staria Premium+ / Lounge (Luxury \u2014 9 Seats)", trim: "Staria Premium+ / Lounge", aliases: ["Staria Premium+", "Premium / Lounge", "Lounge", "Premium"], tier: "Luxury", capacity: 9, dailyRatePhp: 8500 },
+                { id: "starex-gl-super", label: "Grand Starex GL Super Express (High-Capacity \u2014 18 Seats)", trim: "Grand Starex GL Super Express", tier: "High-Capacity", capacity: 18, dailyRatePhp: 6200 },
+                { id: "staria-cargo", label: "Staria Cargo (Cargo \u2014 3 Seats)", trim: "Staria Cargo", aliases: ["Cargo"], tier: "Cargo", capacity: 3, dailyRatePhp: 5000 }
             ]
         },
         "Mitsubishi L300": {
             canonicalModel: "Mitsubishi L300 FB",
             variants: [
-                { id: "l300-fb-dual-ac", label: "L300 FB Body Dual AC (Utility Shuttle \u2014 14 Seats)", trim: "L300 FB Body Dual AC", tier: "Utility Shuttle", capacity: 14, dailyRatePhp: 4200 },
-                { id: "l300-utility-van", label: "L300 Utility Van (Cargo \u2014 3 Cab Seats)", trim: "L300 Utility Van", tier: "Cargo", capacity: 3, dailyRatePhp: 3800 }
+                { id: "l300-fb-dual-ac", label: "L300 FB Exceed / Dual AC (Passenger FB \u2014 17 Seats)", trim: "L300 FB Exceed", aliases: ["L300 FB Body Dual AC", "FB Exceed", "Passenger FB"], tier: "Passenger FB", capacity: 17, dailyRatePhp: 4200 },
+                { id: "l300-utility-van", label: "L300 Utility Van / Cargo (Cargo \u2014 3 Seats)", trim: "L300 Utility Van", aliases: ["Cargo / Utility", "Cargo", "Utility"], tier: "Cargo", capacity: 3, dailyRatePhp: 3800 }
             ]
         },
         "Isuzu Traviz": {
             canonicalModel: "Isuzu Traviz",
             variants: [
-                { id: "traviz-s", label: "Traviz S Short Wheelbase (Utility Van \u2014 3 Cab Seats)", trim: "Traviz S Short Wheelbase", tier: "Utility Van", capacity: 3, dailyRatePhp: 4300 },
-                { id: "traviz-l", label: "Traviz L Long Wheelbase (Extended Utility \u2014 3 Cab Seats)", trim: "Traviz L Long Wheelbase", tier: "Extended Utility", capacity: 3, dailyRatePhp: 4700 }
+                { id: "traviz-l", label: "Traviz L Long Wheelbase (Utility / Passenger Van \u2014 16 Seats)", trim: "Traviz L Long Wheelbase", aliases: ["Traviz L", "Utility / Passenger Van (L)"], tier: "Utility / Passenger Van", capacity: 16, dailyRatePhp: 4700 },
+                { id: "traviz-s", label: "Traviz S Short Wheelbase (Utility / Passenger Van \u2014 14 Seats)", trim: "Traviz S Short Wheelbase", aliases: ["Traviz S", "Utility / Passenger Van (S)"], tier: "Utility / Passenger Van", capacity: 14, dailyRatePhp: 4300 },
+                { id: "traviz-cargo", label: "Traviz Cargo / Aluminum Van (Cargo \u2014 3 Seats)", trim: "Traviz Cargo / Aluminum Van", aliases: ["Cargo / Aluminum Van", "Aluminum Van", "Cargo"], tier: "Cargo", capacity: 3, dailyRatePhp: 4100 }
             ]
         }
     };
@@ -222,6 +226,49 @@
         return "Toyota HiAce";
     }
 
+    function collectVariantKeys(v) {
+        var keys = [v.label, v.fullLabel, v.id, v.trim];
+        if (Array.isArray(v.aliases)) {
+            keys = keys.concat(v.aliases);
+        }
+        return keys
+            .map(function (k) { return String(k || "").trim().toLowerCase(); })
+            .filter(Boolean);
+    }
+
+    function matchVariantExact(list, rawTarget) {
+        var lowerTarget = String(rawTarget || "").trim().toLowerCase();
+        if (!lowerTarget) return null;
+        for (var i = 0; i < list.length; i++) {
+            var keys = collectVariantKeys(list[i]);
+            if (keys.indexOf(lowerTarget) !== -1) return list[i];
+        }
+        return null;
+    }
+
+    function matchVariantExactOrLongest(list, rawTarget) {
+        var lowerTarget = String(rawTarget || "").trim().toLowerCase();
+        if (!lowerTarget) return null;
+        // Pass 1: exact case-insensitive trimmed equality
+        var exact = matchVariantExact(list, lowerTarget);
+        if (exact) return exact;
+        // Pass 2: substring fallback sorted by descending key length
+        var pairs = [];
+        list.forEach(function (v) {
+            collectVariantKeys(v).forEach(function (key) {
+                pairs.push({ variant: v, key: key });
+            });
+        });
+        pairs.sort(function (a, b) { return b.key.length - a.key.length; });
+        for (var i = 0; i < pairs.length; i++) {
+            if (lowerTarget.indexOf(pairs[i].key) !== -1) return pairs[i].variant;
+        }
+        for (var j = 0; j < pairs.length; j++) {
+            if (pairs[j].key.indexOf(lowerTarget) !== -1) return pairs[j].variant;
+        }
+        return null;
+    }
+
     var RoverVehicleCatalog = {
         getBaseModels: function () {
             return BASE_MODEL_ORDER.slice();
@@ -236,6 +283,7 @@
             if (!group) return [];
             return group.variants.map(function (v) {
                 return Object.assign({}, v, {
+                    defaultCapacity: v.capacity,
                     baseModel: key,
                     canonicalModel: group.canonicalModel,
                     fullLabel: key + " \u2014 " + v.label
@@ -246,17 +294,19 @@
             var list = this.getVariants(baseModel);
             var target = String(variantLabelOrId || "").trim();
             if (!target) return list[0] || null;
-            var lowerTarget = target.toLowerCase();
-            var match = list.find(function (v) {
-                return v.label === target ||
-                    v.id === target ||
-                    v.trim === target ||
-                    target.indexOf(v.trim) !== -1 ||
-                    v.label.toLowerCase().indexOf(lowerTarget) !== -1;
-            });
-            return match || list[0] || null;
+            return matchVariantExactOrLongest(list, target) || list[0] || null;
         },
-        resolveSelectionFromStored: function (requestedModel, dispatchNotes) {
+        resolveSelectionFromStored: function (requestedModel, dispatchNotes, explicitVariant) {
+            var explicit = String(explicitVariant || "").trim();
+            if (explicit) {
+                var expParts = explicit.split(/\s+\u2014\s+|\s+-\s+/);
+                var expBase = expParts.length > 1 ? baseModelFromInput(expParts[0]) : baseModelFromInput(requestedModel);
+                var expRest = expParts.length > 1 ? expParts.slice(1).join(" \u2014 ").trim() : explicit;
+                var expList = this.getVariants(expBase);
+                var expMatched = matchVariantExactOrLongest(expList, expRest);
+                return { baseModel: expBase, variant: expMatched || expList[0] || null };
+            }
+
             var notes = String(dispatchNotes || "").trim();
             var m = notes.match(/Variant:\s*([^|;\n]+)/i);
             if (m && m[1]) {
@@ -267,8 +317,15 @@
                 var found = this.findVariant(baseGuess, restLabel);
                 if (found) return { baseModel: baseGuess, variant: found };
             }
+
             var fallbackBase = baseModelFromInput(requestedModel);
-            return { baseModel: fallbackBase, variant: this.getVariants(fallbackBase)[0] || null };
+            var fallbackList = this.getVariants(fallbackBase);
+            if (notes) {
+                // Only exact match on untagged 2nd arg so free-text dispatch notes never falsely match substring keywords like "Cargo"
+                var exactNoteMatch = matchVariantExact(fallbackList, notes);
+                if (exactNoteMatch) return { baseModel: fallbackBase, variant: exactNoteMatch };
+            }
+            return { baseModel: fallbackBase, variant: fallbackList[0] || null };
         }
     };
 
@@ -1093,7 +1150,55 @@
 
     var ALLOWED_VEHICLE_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp"];
     var MAX_VEHICLE_IMAGE_BYTES = 5 * 1024 * 1024;
-    var VEHICLE_OPTIONAL_COLUMNS = ["rfid_systems", "tollway_rfid", "installed_features", "image_url", "image_transform", "variant"];
+    var VEHICLE_OPTIONAL_COLUMNS = ["rfid_systems", "tollway_rfid", "installed_features", "image_url", "image_transform"];
+    var RESERVATION_OPTIONAL_ROUTE_COLUMNS = [
+        "route_stops",
+        "pickup_lat",
+        "pickup_lng",
+        "destination_lat",
+        "destination_lng",
+        "estimated_distance_km",
+        "estimated_duration_text"
+    ];
+
+    function findMissingColumnInError(errorObj, candidateCols) {
+        if (!errorObj) return null;
+        var code = String(errorObj.code || "");
+        if (code !== "42703" && code !== "PGRST204") return null;
+        var msg = String(errorObj.message || "");
+        for (var i = 0; i < candidateCols.length; i++) {
+            var col = candidateCols[i];
+            var matched = msg.indexOf("'" + col + "'") !== -1 ||
+                msg.indexOf("\"" + col + "\"") !== -1 ||
+                msg.indexOf("." + col + " ") !== -1 ||
+                new RegExp("\\b" + col + "\\b").test(msg);
+            if (matched) return col;
+        }
+        return null;
+    }
+
+    async function executeReservationMutationWithRouteColumns(opFn, payloadObj, cleanStops, baseNotes) {
+        var attempt = Object.assign({}, payloadObj);
+        for (var i = 0; i < RESERVATION_OPTIONAL_ROUTE_COLUMNS.length + 1; i++) {
+            var res = await opFn(attempt);
+            if (!res.error) return res;
+            var missingCol = findMissingColumnInError(res.error, RESERVATION_OPTIONAL_ROUTE_COLUMNS);
+            if (!missingCol || !Object.prototype.hasOwnProperty.call(attempt, missingCol)) {
+                return res;
+            }
+            if (missingCol === "route_stops" && Array.isArray(cleanStops) && cleanStops.length > 0) {
+                var stopsSummary = "Stops: " + cleanStops.map(function (s, idx) {
+                    return (idx + 1) + ") " + (s.address || (s.lat + "," + s.lng));
+                }).join(" -> ");
+                var existingNotes = String(attempt.dispatch_notes || baseNotes || "").trim();
+                if (existingNotes.indexOf(stopsSummary) === -1) {
+                    attempt.dispatch_notes = existingNotes ? (stopsSummary + " | " + existingNotes) : stopsSummary;
+                }
+            }
+            delete attempt[missingCol];
+        }
+        return await opFn(attempt);
+    }
 
     function normalizeImageTransform(raw) {
         var obj = (raw && typeof raw === "object") ? raw : {};
@@ -1178,8 +1283,20 @@
     function normalizeVehicle(v, idx) {
         if (!v) return null;
         var meta = inferVehicleMeta(v.model);
-        var catResolved = RoverVehicleCatalog.resolveSelectionFromStored(v.model, v.variant || v.trim || v.notes || "");
+        var rawVariant = (typeof v.variant === "string" && v.variant.trim())
+            ? v.variant.trim()
+            : ((typeof v.trim === "string" && v.trim.trim()) ? v.trim.trim() : "");
+        var catResolved = RoverVehicleCatalog.resolveSelectionFromStored(v.model, "", rawVariant);
         var resolvedVariant = catResolved && catResolved.variant ? catResolved.variant : null;
+        var exactOrLongestVariantMatch = rawVariant && catResolved
+            ? matchVariantExactOrLongest(RoverVehicleCatalog.getVariants(catResolved.baseModel), rawVariant)
+            : null;
+        var displayVariantLabel = rawVariant
+            ? (exactOrLongestVariantMatch ? exactOrLongestVariantMatch.label : rawVariant)
+            : (resolvedVariant ? resolvedVariant.label : null);
+        var displayVariantFullLabel = displayVariantLabel
+            ? ((catResolved ? catResolved.baseModel : meta.shortName) + " \u2014 " + displayVariantLabel)
+            : (v.model || "Toyota HiAce Commuter");
         var coords = resolveZoneCoords(v, idx || 0);
         var availCode = String(v.availability_status || "available").toLowerCase();
         var condCode = String(v.condition_status || "operational").toLowerCase();
@@ -1201,9 +1318,10 @@
                 ? v.seating_capacity
                 : v.capacity
         );
-        var resolvedCapacity = dbCapacity !== null
-            ? dbCapacity
-            : (resolvedVariant ? Number(resolvedVariant.capacity) : meta.capacity);
+        var defaultCatCap = exactOrLongestVariantMatch
+            ? Number(exactOrLongestVariantMatch.defaultCapacity)
+            : (resolvedVariant ? Number(resolvedVariant.defaultCapacity) : meta.capacity);
+        var resolvedCapacity = dbCapacity !== null ? dbCapacity : defaultCatCap;
 
         return Object.assign({}, v, {
             id: v.id,
@@ -1212,8 +1330,9 @@
             plate_number: v.plate_number || "N/A",
             model: v.model || "Toyota HiAce Commuter",
             baseModel: catResolved ? catResolved.baseModel : meta.shortName,
-            variantLabel: resolvedVariant ? resolvedVariant.label : null,
-            variantFullLabel: resolvedVariant ? resolvedVariant.fullLabel : (v.model || "Toyota HiAce Commuter"),
+            variant: rawVariant || (resolvedVariant ? resolvedVariant.label : null),
+            variantLabel: displayVariantLabel,
+            variantFullLabel: displayVariantFullLabel,
             type: meta.type,
             shortName: meta.shortName,
             capacity: resolvedCapacity,
@@ -2383,19 +2502,25 @@
             var legacyRfidJoined = buildLegacyRfidString(installedFeatures);
             var imageUrl = (payload && typeof payload.image_url === "string" && payload.image_url.trim()) ? payload.image_url.trim() : null;
             var imageTransform = normalizeImageTransform(payload && payload.image_transform);
+            var variantVal = (payload && typeof payload.variant === "string" && payload.variant.trim())
+                ? payload.variant.trim()
+                : null;
+            var matchedVar = variantVal ? RoverVehicleCatalog.findVariant(validated.model, variantVal) : null;
             var hasExplicitCap = Boolean(payload && (payload.seating_capacity !== undefined || payload.capacity !== undefined));
             var capVal = parseValidSeatingCapacity(payload && (payload.seating_capacity !== undefined ? payload.seating_capacity : payload.capacity));
-            if (hasExplicitCap && (capVal === null || capVal < 3 || capVal > 20)) {
-                throw makeSafeError("Seating capacity must be a valid integer between 3 and 20 passengers.");
+            if (hasExplicitCap && (capVal === null || capVal < 1 || capVal > 30)) {
+                throw makeSafeError("Seating capacity must be a valid integer between 1 and 30 passengers.");
             }
+            var fallbackCap = matchedVar ? matchedVar.defaultCapacity : inferVehicleMeta(validated.model).capacity;
 
             var vehId = await nextPrefixedId("vehicles", "RV-VAN-", 3, 101);
             var insertObj = {
                 id: vehId,
                 model: validated.model,
+                variant: variantVal,
                 plate_number: validated.plate_number,
                 daily_rate_php: validated.daily_rate_php,
-                seating_capacity: capVal !== null ? capVal : inferVehicleMeta(validated.model).capacity,
+                seating_capacity: capVal !== null ? capVal : fallbackCap,
                 condition_status: cond,
                 availability_status: avail,
                 odometer_km: validated.odometer_km,
@@ -2421,6 +2546,9 @@
                 if ((createErrCode === "42703" || createErrCode === "PGRST204") && createErrMsg.indexOf("seating_capacity") !== -1) {
                     throw makeSafeError("Database column 'seating_capacity' is missing on public.vehicles. Run: ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS seating_capacity INTEGER;");
                 }
+                if ((createErrCode === "42703" || createErrCode === "PGRST204") && createErrMsg.indexOf("variant") !== -1) {
+                    throw makeSafeError("Database column 'variant' is missing on public.vehicles. Run: ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS variant TEXT;");
+                }
                 throw makeSafeError(res.error, "Failed to register fleet vehicle.");
             }
             return normalizeVehicle(res.data, 0);
@@ -2429,23 +2557,51 @@
         updateVehicle: async function (vehicleId, patch) {
             var sb = getClient();
             var cleanPatch = {};
-            if (patch.model !== undefined || patch.plate_number !== undefined) {
+            var needsExisting = (
+                patch.model !== undefined ||
+                patch.plate_number !== undefined ||
+                patch.daily_rate_php !== undefined ||
+                patch.odometer_km !== undefined ||
+                patch.condition_status !== undefined ||
+                patch.availability_status !== undefined
+            );
+            var existingData = null;
+            if (needsExisting) {
                 var existing = await sb.from("vehicles").select("*").eq("id", vehicleId).single();
-                if (existing.error) throw makeSafeError(existing.error, "Vehicle record not found.");
+                if (existing.error || !existing.data) throw makeSafeError(existing.error, "Vehicle record not found.");
+                existingData = existing.data;
+            }
+            if (patch.model !== undefined || patch.plate_number !== undefined || patch.daily_rate_php !== undefined || patch.odometer_km !== undefined) {
                 var merged = validateVehiclePayload({
-                    model: patch.model !== undefined ? patch.model : existing.data.model,
-                    plate_number: patch.plate_number !== undefined ? patch.plate_number : existing.data.plate_number,
-                    daily_rate_php: patch.daily_rate_php !== undefined ? patch.daily_rate_php : existing.data.daily_rate_php,
-                    odometer_km: patch.odometer_km !== undefined ? patch.odometer_km : existing.data.odometer_km
+                    model: patch.model !== undefined ? patch.model : existingData.model,
+                    plate_number: patch.plate_number !== undefined ? patch.plate_number : existingData.plate_number,
+                    daily_rate_php: patch.daily_rate_php !== undefined ? patch.daily_rate_php : existingData.daily_rate_php,
+                    odometer_km: patch.odometer_km !== undefined ? patch.odometer_km : existingData.odometer_km
                 });
-                cleanPatch.model = merged.model;
-                cleanPatch.plate_number = merged.plate_number;
-                cleanPatch.daily_rate_php = merged.daily_rate_php;
-                cleanPatch.odometer_km = merged.odometer_km;
+                if (patch.model !== undefined) cleanPatch.model = merged.model;
+                if (patch.plate_number !== undefined) cleanPatch.plate_number = merged.plate_number;
+                if (patch.daily_rate_php !== undefined) cleanPatch.daily_rate_php = merged.daily_rate_php;
+                if (patch.odometer_km !== undefined) cleanPatch.odometer_km = merged.odometer_km;
             }
             if (patch.condition_status !== undefined) {
                 var c = String(patch.condition_status).toLowerCase();
                 if (c === "operational" || c === "damaged" || c === "maintenance") {
+                    if (c === "maintenance") {
+                        var curAvail = existingData ? String(existingData.availability_status || "").toLowerCase() : "";
+                        if (curAvail === "in_transit" || curAvail === "en_route") {
+                            throw makeSafeError("Cannot place vehicle on PMS Hold while it is En Route or In Transit.");
+                        }
+                        var activeAllocCheck = await safeQuery(
+                            sb.from("reservation_allocations")
+                                .select("id, unit_status")
+                                .eq("vehicle_id", vehicleId)
+                                .in("unit_status", ["en_route", "in_transit"])
+                                .limit(1)
+                        );
+                        if (activeAllocCheck && Array.isArray(activeAllocCheck.data) && activeAllocCheck.data.length > 0) {
+                            throw makeSafeError("Cannot place vehicle on PMS Hold while it is assigned to an active En Route or In Transit trip.");
+                        }
+                    }
                     cleanPatch.condition_status = c;
                 }
             }
@@ -2454,6 +2610,11 @@
                 if (av === "available" || av === "dispatched" || av === "in_transit" || av === "unavailable") {
                     cleanPatch.availability_status = av;
                 }
+            }
+            if (patch.variant !== undefined) {
+                cleanPatch.variant = (typeof patch.variant === "string" && patch.variant.trim())
+                    ? patch.variant.trim()
+                    : null;
             }
             if (patch.ignition_status !== undefined) {
                 var ig = String(patch.ignition_status).toLowerCase();
@@ -2484,8 +2645,8 @@
             }
             if (patch.seating_capacity !== undefined || patch.capacity !== undefined) {
                 var capPatch = parseValidSeatingCapacity(patch.seating_capacity !== undefined ? patch.seating_capacity : patch.capacity);
-                if (capPatch === null || capPatch < 3 || capPatch > 20) {
-                    throw makeSafeError("Seating capacity must be an integer between 3 and 20 passengers.");
+                if (capPatch === null || capPatch < 1 || capPatch > 30) {
+                    throw makeSafeError("Seating capacity must be an integer between 1 and 30 passengers.");
                 }
                 cleanPatch.seating_capacity = capPatch;
             }
@@ -2498,6 +2659,9 @@
                 var updErrMsg = String(res.error.message || "");
                 if ((updErrCode === "42703" || updErrCode === "PGRST204") && updErrMsg.indexOf("seating_capacity") !== -1) {
                     throw makeSafeError("Database column 'seating_capacity' is missing on public.vehicles. Run: ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS seating_capacity INTEGER;");
+                }
+                if ((updErrCode === "42703" || updErrCode === "PGRST204") && updErrMsg.indexOf("variant") !== -1) {
+                    throw makeSafeError("Database column 'variant' is missing on public.vehicles. Run: ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS variant TEXT;");
                 }
                 throw makeSafeError(res.error, "Failed to update vehicle asset.");
             }
@@ -2671,10 +2835,9 @@
                 routeMetaPatch.route_stops = cleanStops;
             }
 
-            var includeRouteCols = Object.keys(routeMetaPatch).length > 0;
             for (var attempt = 0; attempt < 4; attempt++) {
                 var baseNotes = String((payload && payload.dispatch_notes) || "").trim();
-                var insertObj = {
+                var insertObj = Object.assign({
                     id: candidateId,
                     client_id: (payload && payload.client_id) || ctx.user.id,
                     vehicle_id: null,
@@ -2685,28 +2848,13 @@
                     end_datetime: endDt.toISOString(),
                     status: (payload && payload.status) || "submitted",
                     dispatch_notes: baseNotes || null
-                };
-                if (includeRouteCols) {
-                    Object.assign(insertObj, routeMetaPatch);
-                }
-                var res = await sb.from("reservations").insert(insertObj).select().single();
+                }, routeMetaPatch);
+                var res = await executeReservationMutationWithRouteColumns(function (attemptObj) {
+                    return sb.from("reservations").insert(attemptObj).select().single();
+                }, insertObj, cleanStops, baseNotes);
                 if (!res.error && res.data) {
                     insertedRes = res.data;
                     break;
-                }
-                if (res.error && includeRouteCols && (String(res.error.code || "") === "42703" || String(res.error.code || "") === "PGRST204")) {
-                    if (cleanStops.length > 0) {
-                        var stopsSummary = "Stops: " + cleanStops.map(function (s, idx) {
-                            return (idx + 1) + ") " + (s.address || (s.lat + "," + s.lng));
-                        }).join(" -> ");
-                        insertObj.dispatch_notes = baseNotes ? (stopsSummary + " | " + baseNotes) : stopsSummary;
-                    }
-                    includeRouteCols = false;
-                    // Also keep fallback dispatch_notes if stripped
-                    if (insertObj.dispatch_notes) {
-                        payload = Object.assign({}, payload, { dispatch_notes: insertObj.dispatch_notes });
-                    }
-                    continue;
                 }
                 if (res.error && String(res.error.code || "") === "23505" && attempt < 3) {
                     candidateId = "RQ-" + String(Math.floor(1000 + Math.random() * 9000));
@@ -2803,23 +2951,9 @@
                 patch.status = "submitted";
             }
 
-            var res = await sb.from("reservations").update(patch).eq("id", reservationId).select().single();
-            if (res.error && (String(res.error.code || "") === "42703" || String(res.error.code || "") === "PGRST204")) {
-                if (patchStops && patchStops.length > 0) {
-                    var upStopsTxt = "Stops: " + patchStops.map(function (s, idx) {
-                        return (idx + 1) + ") " + (s.address || (s.lat + "," + s.lng));
-                    }).join(" -> ");
-                    patch.dispatch_notes = patch.dispatch_notes ? (upStopsTxt + " | " + patch.dispatch_notes) : upStopsTxt;
-                }
-                delete patch.pickup_lat;
-                delete patch.pickup_lng;
-                delete patch.destination_lat;
-                delete patch.destination_lng;
-                delete patch.estimated_distance_km;
-                delete patch.estimated_duration_text;
-                delete patch.route_stops;
-                res = await sb.from("reservations").update(patch).eq("id", reservationId).select().single();
-            }
+            var res = await executeReservationMutationWithRouteColumns(function (attemptObj) {
+                return sb.from("reservations").update(attemptObj).eq("id", reservationId).select().single();
+            }, patch, patchStops || [], patch.dispatch_notes || "");
             if (res.error) throw makeSafeError(res.error, "Failed to update reservation.");
 
             if (Array.isArray(payload && payload.vehicleLines) && payload.vehicleLines.length > 0) {
@@ -3009,6 +3143,10 @@
             var resQuery = await sb.from("reservations").select("*").eq("id", reservationId).single();
             if (resQuery.error || !resQuery.data) throw makeSafeError(resQuery.error, "Target reservation not found.");
             var targetRes = resQuery.data;
+            var parentStatusCode = String(targetRes.status || "").toLowerCase();
+            if (["en_route", "in_transit", "completed", "cancelled"].indexOf(parentStatusCode) !== -1) {
+                throw makeSafeError("Cannot modify fleet allocations: reservation is already " + formatLabel(parentStatusCode) + ".");
+            }
 
             var allocQuery = await sb
                 .from("reservation_allocations")
@@ -3020,6 +3158,13 @@
             var existingAllocs = Array.isArray(allocQuery.data) ? allocQuery.data : [];
             if (existingAllocs.length === 0) {
                 throw makeSafeError("This reservation has no vehicle allocation slots configured.");
+            }
+            var hasActiveOrDoneSlot = existingAllocs.some(function (s) {
+                var sc = String(s.unit_status || "").toLowerCase();
+                return sc === "en_route" || sc === "in_transit" || sc === "completed";
+            });
+            if (hasActiveOrDoneSlot) {
+                throw makeSafeError("Cannot modify fleet allocations while one or more units are En Route, In Transit, or Completed.");
             }
 
             var assignBySlotId = {};
@@ -3069,12 +3214,36 @@
                 };
             });
 
-            // Run PostgreSQL RPC conflict validation on every active slot
+            // Run PostgreSQL RPC conflict validation & live vehicle/driver health checks on every active slot
+            var liveVehIds = mergedSlots
+                .filter(function (m) { return m.unit_status !== "cancelled" && !!m.vehicle_id; })
+                .map(function (m) { return m.vehicle_id; });
+            var liveVehMap = {};
+            if (liveVehIds.length > 0) {
+                var liveVehRes = await sb.from("vehicles").select("id, condition_status, availability_status, plate_number").in("id", liveVehIds);
+                if (!liveVehRes.error && Array.isArray(liveVehRes.data)) {
+                    liveVehRes.data.forEach(function (lv) { liveVehMap[lv.id] = lv; });
+                }
+            }
+            var origVehBySlotId = {};
+            existingAllocs.forEach(function (ea) { origVehBySlotId[ea.id] = ea.vehicle_id || null; });
+
             for (var i = 0; i < mergedSlots.length; i++) {
                 var item = mergedSlots[i];
                 if (item.unit_status === "cancelled") continue;
 
                 if (item.vehicle_id) {
+                    var liveVeh = liveVehMap[item.vehicle_id];
+                    if (liveVeh) {
+                        var lvCond = String(liveVeh.condition_status || "operational").toLowerCase();
+                        var lvAvail = String(liveVeh.availability_status || "available").toLowerCase();
+                        if (lvCond !== "operational") {
+                            throw makeSafeError("Unit " + item.slot_number + ": Vehicle " + (liveVeh.plate_number || item.vehicle_id) + " is currently " + formatLabel(lvCond) + " and cannot be assigned.");
+                        }
+                        if ((lvAvail === "unavailable" || lvAvail === "in_transit") && origVehBySlotId[item.id] !== item.vehicle_id) {
+                            throw makeSafeError("Unit " + item.slot_number + ": Vehicle " + (liveVeh.plate_number || item.vehicle_id) + " is currently " + formatLabel(lvAvail) + " and cannot be assigned.");
+                        }
+                    }
                     var vc = await this.checkVehicleConflict({
                         vehicleId: item.vehicle_id,
                         start: targetRes.start_datetime,
@@ -3122,18 +3291,20 @@
                     });
             }));
 
-            // Compute rolled-up parent status
+            // Compute rolled-up parent status (never downgrade active-transit or terminal reservations)
             var activeSlots = mergedSlots.filter(function (m) { return m.unit_status !== "cancelled"; });
             var allHaveBoth = activeSlots.length > 0 && activeSlots.every(function (m) { return !!m.vehicle_id && !!m.driver_id; });
             var anyAssigned = activeSlots.some(function (m) { return !!m.vehicle_id || !!m.driver_id; });
 
             var parentStatus = targetRes.status;
-            if (confirmGatePass && allHaveBoth) {
-                parentStatus = "driver_assigned";
-            } else if (allHaveBoth) {
-                parentStatus = "driver_assigned";
-            } else if (anyAssigned || targetRes.status === "driver_assigned" || targetRes.status === "pending_dispatch") {
-                parentStatus = "pending_dispatch";
+            if (["en_route", "in_transit", "completed", "cancelled"].indexOf(parentStatusCode) === -1) {
+                if (confirmGatePass && allHaveBoth) {
+                    parentStatus = "driver_assigned";
+                } else if (allHaveBoth) {
+                    parentStatus = "driver_assigned";
+                } else if (anyAssigned || parentStatusCode === "driver_assigned" || parentStatusCode === "pending_dispatch") {
+                    parentStatus = "pending_dispatch";
+                }
             }
 
             var parentPatch = { status: parentStatus };
@@ -3146,12 +3317,13 @@
             var upParent = await sb.from("reservations").update(parentPatch).eq("id", reservationId);
             if (upParent.error) throw makeSafeError(upParent.error, "Failed to update parent reservation status.");
 
-            // Update assigned vehicle availability_status best-effort
+            // Update assigned vehicle availability_status best-effort (never overwrite maintenance/damaged units)
             await Promise.all(activeSlots.filter(function (m) { return !!m.vehicle_id; }).map(function (m) {
                 return safeQuery(
                     sb.from("vehicles")
                         .update({ availability_status: "dispatched" })
                         .eq("id", m.vehicle_id)
+                        .eq("condition_status", "operational")
                 );
             }));
 
@@ -3214,10 +3386,14 @@
                 }
             }
 
-            // Look up vehicles to capture model names accurately
+            // Look up vehicles to capture model & variant names accurately
             var allVehs = await fetchTableSafe("vehicles", "plate_number", true);
             var vehModelById = {};
-            allVehs.forEach(function (v) { vehModelById[v.id] = v.model; });
+            var vehVariantById = {};
+            allVehs.forEach(function (v) {
+                vehModelById[v.id] = v.model;
+                vehVariantById[v.id] = v.variant || "";
+            });
 
             var costCenter = String((params && params.cost_center) || "").trim();
             var combinedNotes = dispatchNotes;
@@ -3278,28 +3454,15 @@
             }
             Object.assign(insertRes, routeMeta);
 
-            var resOut = await sb.from("reservations").insert(insertRes).select().single();
-            if (resOut.error && (String(resOut.error.code || "") === "42703" || String(resOut.error.code || "") === "PGRST204")) {
-                if (cleanStops.length > 0) {
-                    var stopsSummary = "Stops: " + cleanStops.map(function (s, idx) {
-                        return (idx + 1) + ") " + (s.address || (s.lat + "," + s.lng));
-                    }).join(" -> ");
-                    insertRes.dispatch_notes = combinedNotes ? (stopsSummary + " | " + combinedNotes) : stopsSummary;
-                }
-                delete insertRes.pickup_lat;
-                delete insertRes.pickup_lng;
-                delete insertRes.destination_lat;
-                delete insertRes.destination_lng;
-                delete insertRes.estimated_distance_km;
-                delete insertRes.estimated_duration_text;
-                delete insertRes.route_stops;
-                resOut = await sb.from("reservations").insert(insertRes).select().single();
-            }
+            var resOut = await executeReservationMutationWithRouteColumns(function (attemptObj) {
+                return sb.from("reservations").insert(attemptObj).select().single();
+            }, insertRes, cleanStops, combinedNotes);
             if (resOut.error) throw makeSafeError(resOut.error, "Failed to create manual dispatch reservation.");
 
             var allocInserts = rows.map(function (row, idx) {
                 var rawModel = vehModelById[row.vehicleId] || "Toyota HiAce Commuter";
-                var catMatch = RoverVehicleCatalog.resolveSelectionFromStored(rawModel, "");
+                var rawVar = vehVariantById[row.vehicleId] || "";
+                var catMatch = RoverVehicleCatalog.resolveSelectionFromStored(rawModel, "", rawVar);
                 var varTag = catMatch && catMatch.variant ? ("Variant: " + catMatch.variant.fullLabel) : "";
                 var slotNote = varTag && combinedNotes ? (varTag + " | " + combinedNotes) : (varTag || combinedNotes || null);
                 return {
@@ -3352,6 +3515,11 @@
             var reservation = await this.getReservationById(params.reservationId);
             if (!reservation) throw makeSafeError("Reservation not found.");
 
+            var resStatusCode = String(reservation.statusCode || "").toLowerCase();
+            if (["en_route", "in_transit", "completed", "cancelled", "needs_correction"].indexOf(resStatusCode) !== -1) {
+                throw makeSafeError("Cannot confirm Gate Pass: reservation is currently " + formatLabel(resStatusCode) + ".");
+            }
+
             var activeSlots = reservation.activeAllocations || [];
             if (activeSlots.length === 0) {
                 throw makeSafeError("Cannot issue Gate Pass: reservation has zero active vehicle slots.");
@@ -3361,6 +3529,47 @@
                 throw makeSafeError(
                     "Cannot issue Gate Pass: " + incomplete.length + " unit slot(s) still require vehicle or driver assignment."
                 );
+            }
+
+            // Validate live vehicle condition/availability and driver duty status before Gate Pass release
+            var slotVehIds = activeSlots.map(function (a) { return a.vehicleId; }).filter(Boolean);
+            var slotDrvIds = activeSlots.map(function (a) { return a.driverId; }).filter(Boolean);
+            var liveVehCheck = slotVehIds.length > 0
+                ? await sb.from("vehicles").select("id, plate_number, condition_status, availability_status").in("id", slotVehIds)
+                : { data: [], error: null };
+            var liveDrvCheck = slotDrvIds.length > 0
+                ? await sb.from("drivers").select("id, full_name, duty_status").in("id", slotDrvIds)
+                : { data: [], error: null };
+            if (liveVehCheck.error) throw makeSafeError(liveVehCheck.error, "Unable to verify assigned vehicle status.");
+            if (liveDrvCheck.error) throw makeSafeError(liveDrvCheck.error, "Unable to verify assigned driver status.");
+
+            var liveVehById = {};
+            (liveVehCheck.data || []).forEach(function (v) { liveVehById[v.id] = v; });
+            var liveDrvById = {};
+            (liveDrvCheck.data || []).forEach(function (d) { liveDrvById[d.id] = d; });
+
+            for (var k = 0; k < activeSlots.length; k++) {
+                var checkSlot = activeSlots[k];
+                var vRec = liveVehById[checkSlot.vehicleId];
+                if (!vRec) {
+                    throw makeSafeError("Gate Pass blocked: Unit " + checkSlot.slotNumber + " vehicle record could not be verified.");
+                }
+                var vCond = String(vRec.condition_status || "operational").toLowerCase();
+                var vAvail = String(vRec.availability_status || "available").toLowerCase();
+                if (vCond !== "operational") {
+                    throw makeSafeError("Gate Pass blocked: Unit " + checkSlot.slotNumber + " vehicle " + (vRec.plate_number || vRec.id) + " is currently " + formatLabel(vCond) + ".");
+                }
+                if (vAvail === "unavailable" || vAvail === "in_transit") {
+                    throw makeSafeError("Gate Pass blocked: Unit " + checkSlot.slotNumber + " vehicle " + (vRec.plate_number || vRec.id) + " is currently " + formatLabel(vAvail) + ".");
+                }
+                var dRec = liveDrvById[checkSlot.driverId];
+                if (!dRec) {
+                    throw makeSafeError("Gate Pass blocked: Unit " + checkSlot.slotNumber + " driver record could not be verified.");
+                }
+                var dDuty = String(dRec.duty_status || "available").toLowerCase();
+                if (dDuty !== "available") {
+                    throw makeSafeError("Gate Pass blocked: Unit " + checkSlot.slotNumber + " driver " + (dRec.full_name || dRec.id) + " is currently " + formatLabel(dDuty) + ".");
+                }
             }
 
             // Re-run RPC checks immediately prior to release
@@ -3406,6 +3615,7 @@
                     sb.from("vehicles")
                         .update({ availability_status: "dispatched" })
                         .eq("id", slot.vehicleId)
+                        .eq("condition_status", "operational")
                 );
             }));
 
@@ -3417,9 +3627,23 @@
             var reservation = await this.getReservationById(params.reservationId);
             if (!reservation) throw makeSafeError("Reservation not found.");
 
-            var prevVehIds = (reservation.allocations || [])
-                .map(function (a) { return a.vehicleId; })
-                .filter(Boolean);
+            var revStatusCode = String(reservation.statusCode || "").toLowerCase();
+            if (["en_route", "in_transit", "completed", "cancelled"].indexOf(revStatusCode) !== -1) {
+                throw makeSafeError("Cannot revoke dispatch staging: reservation is already " + formatLabel(revStatusCode) + ".");
+            }
+            var lockedAlloc = (reservation.allocations || []).some(function (a) {
+                var sc = String(a.unitStatusCode || "").toLowerCase();
+                return sc === "en_route" || sc === "in_transit" || sc === "completed";
+            });
+            if (lockedAlloc) {
+                throw makeSafeError("Cannot revoke dispatch staging while one or more units are En Route, In Transit, or Completed.");
+            }
+
+            var prevVehMap = {};
+            (reservation.allocations || []).forEach(function (a) {
+                if (a.vehicleId) prevVehMap[a.vehicleId] = true;
+            });
+            var prevVehIds = Object.keys(prevVehMap);
 
             var allocReset = await sb
                 .from("reservation_allocations")
@@ -3445,11 +3669,24 @@
                 .single();
             if (res.error) throw makeSafeError(res.error, "Failed to revoke dispatch staging.");
 
-            await Promise.all(prevVehIds.map(function (vid) {
+            await Promise.all(prevVehIds.map(async function (vid) {
+                var otherActive = await safeQuery(
+                    sb.from("reservation_allocations")
+                        .select("id")
+                        .eq("vehicle_id", vid)
+                        .neq("reservation_id", reservation.id)
+                        .in("unit_status", ["driver_assigned", "en_route", "in_transit"])
+                        .limit(1)
+                );
+                if (otherActive && Array.isArray(otherActive.data) && otherActive.data.length > 0) {
+                    return null;
+                }
                 return safeQuery(
                     sb.from("vehicles")
                         .update({ availability_status: "available" })
                         .eq("id", vid)
+                        .eq("condition_status", "operational")
+                        .neq("availability_status", "in_transit")
                 );
             }));
 
@@ -4308,6 +4545,13 @@
             if (cur.error || !cur.data) {
                 throw makeSafeError(cur.error, "Payment record not found.");
             }
+            var curStatus = String(cur.data.verification_status || "").toLowerCase();
+            if (curStatus === "verified") {
+                throw makeSafeError("This payment is already verified and receipted and cannot be changed to Failed or modified.");
+            }
+            if (curStatus !== "submitted") {
+                throw makeSafeError("Only Submitted payments can be reviewed (current status: " + formatLabel(cur.data.verification_status) + ").");
+            }
 
             var nowIso = new Date().toISOString();
             var finalNotes = remarks || (decision === "verified" ? "Payment verified and Official Receipt issued." : "");
@@ -4321,11 +4565,12 @@
                     verified_at: nowIso
                 })
                 .eq("id", paymentId)
+                .eq("verification_status", "submitted")
                 .select()
                 .single();
 
-            if (upd.error) {
-                throw makeSafeError(upd.error, "Failed to save payment verification decision.");
+            if (upd.error || !upd.data) {
+                throw makeSafeError(upd.error, "Payment could not be updated because it is no longer in Submitted status.");
             }
 
             if (cur.data.client_id) {

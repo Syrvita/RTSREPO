@@ -23,6 +23,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     var fleetPage = 1;
 
     var editingVehicleId = null;
+    var editingOriginalDailyRate = null;
+    var userChangedVariantInModal = false;
     var pendingPhotoFile = null;
     var pendingObjectUrl = null;
     var existingImageUrl = null;
@@ -384,13 +386,29 @@ document.addEventListener("DOMContentLoaded", async function () {
             var toggleCondBtn = document.createElement("button");
             toggleCondBtn.type = "button";
             var isMaint = isMaintenanceStatus(unit.status);
+            var unitAvailCode = String(unit.availability_status || "").toLowerCase();
+            var linkedTripStatusCode = linkedTrip ? String(linkedTrip.statusCode || "").toLowerCase() : "";
+            var isActiveTransit = unitAvailCode === "in_transit" || unitAvailCode === "en_route" || linkedTripStatusCode === "in_transit" || linkedTripStatusCode === "en_route";
             toggleCondBtn.className = isMaint
                 ? "btn btn-sm btn-pms-toggle btn-pms-active"
                 : "btn btn-secondary btn-sm btn-pms-toggle";
             toggleCondBtn.textContent = isMaint ? "In PMS" : "PMS Hold";
             toggleCondBtn.setAttribute("aria-pressed", isMaint ? "true" : "false");
-            toggleCondBtn.title = isMaint ? "In maintenance \u2014 click to mark ready" : "Put vehicle on maintenance hold";
+            if (!isMaint && isActiveTransit) {
+                toggleCondBtn.disabled = true;
+                toggleCondBtn.setAttribute("aria-disabled", "true");
+                toggleCondBtn.classList.add("btn-pms-locked");
+                toggleCondBtn.title = "Cannot place on PMS Hold while vehicle is En Route or In Transit";
+            } else {
+                toggleCondBtn.disabled = false;
+                toggleCondBtn.setAttribute("aria-disabled", "false");
+                toggleCondBtn.title = isMaint ? "In maintenance \u2014 click to mark ready" : "Put vehicle on maintenance hold";
+            }
             toggleCondBtn.addEventListener("click", async function () {
+                if (!isMaint && isActiveTransit) {
+                    notify("Cannot place " + unit.plate + " on PMS Hold while it is En Route or In Transit.", "error");
+                    return;
+                }
                 var nextCond = isMaint ? "operational" : "maintenance";
                 var nextAvail = isMaint ? "available" : "unavailable";
                 var nextIgn = isMaint ? "idle" : "off";
@@ -614,12 +632,18 @@ document.addEventListener("DOMContentLoaded", async function () {
         var variantVal = newVehicleVariant ? newVehicleVariant.value : "";
         var v = cat.findVariant(baseVal, variantVal);
         if (v) {
-            if (!preserveCapacity && newVehicleCapacity) newVehicleCapacity.value = String(v.capacity);
+            var defaultCap = (v.defaultCapacity !== undefined ? v.defaultCapacity : v.capacity);
+            if (!preserveCapacity && newVehicleCapacity) {
+                newVehicleCapacity.value = String(defaultCap);
+            }
             if (newVehicleVariantRateHint && window.RoverFormat) {
-                var displayCap = (preserveCapacity && newVehicleCapacity && newVehicleCapacity.value)
+                var displayRate = (editingVehicleId && !userChangedVariantInModal && Number.isFinite(editingOriginalDailyRate) && editingOriginalDailyRate > 0)
+                    ? editingOriginalDailyRate
+                    : v.dailyRatePhp;
+                var displayCap = (newVehicleCapacity && newVehicleCapacity.value)
                     ? newVehicleCapacity.value
-                    : v.capacity;
-                newVehicleVariantRateHint.textContent = "Est. Daily Charter Rate: " + window.RoverFormat.formatCurrencyPhp(v.dailyRatePhp) + " / day (" + v.tier + " \u2022 " + displayCap + " Seats)";
+                    : defaultCap;
+                newVehicleVariantRateHint.textContent = "Est. Daily Charter Rate: " + window.RoverFormat.formatCurrencyPhp(displayRate) + " / day (" + v.tier + " \u2022 " + displayCap + " Seats)";
             }
         }
     }
@@ -672,6 +696,8 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     function openAddModal() {
         editingVehicleId = null;
+        editingOriginalDailyRate = null;
+        userChangedVariantInModal = false;
         pendingPhotoFile = null;
         existingImageUrl = null;
         photoRemoved = false;
@@ -684,7 +710,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         if (addVehicleModalBadge) addVehicleModalBadge.textContent = "FLEET INTAKE";
         if (addVehicleModalSubtitle) addVehicleModalSubtitle.textContent = "Enroll a Philippine commercial van into the active operational roster.";
         if (saveNewVehicleBtn) saveNewVehicleBtn.textContent = "Save Asset to Registry";
-        initFleetCatalogDropdowns();
+        initFleetCatalogDropdowns(false);
         if (newVehicleStatus) newVehicleStatus.value = "Available";
         if (newVehicleHub) newVehicleHub.value = "Manila Port Area";
         setInstalledFeatureCheckboxes(DEFAULT_INSTALLED_FEATURES);
@@ -695,6 +721,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     function openEditModal(unit) {
         if (!unit) return;
         editingVehicleId = unit.id;
+        editingOriginalDailyRate = (Number.isFinite(Number(unit.dailyRatePhp)) && Number(unit.dailyRatePhp) > 0) ? Number(unit.dailyRatePhp) : null;
+        userChangedVariantInModal = false;
         pendingPhotoFile = null;
         existingImageUrl = unit.image_url || null;
         photoRemoved = false;
@@ -709,20 +737,46 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         initFleetCatalogDropdowns(true);
         var cat = window.RoverVehicleCatalog;
+        var rawStoredVariant = (typeof unit.variant === "string" && unit.variant.trim())
+            ? unit.variant.trim()
+            : (unit.variantLabel || "");
+        var resolved = null;
         if (cat && typeof cat.resolveSelectionFromStored === "function" && newVehicleModel) {
-            var resolved = cat.resolveSelectionFromStored(unit.model, unit.variantLabel || "");
+            resolved = cat.resolveSelectionFromStored(unit.model, "", rawStoredVariant);
             if (resolved && resolved.baseModel) {
                 newVehicleModel.value = resolved.baseModel;
                 populateFleetVariantsForModel(resolved.baseModel, true);
-                if (resolved.variant && newVehicleVariant) {
-                    newVehicleVariant.value = resolved.variant.label;
-                    syncFleetVariantDetails(true);
+                if (newVehicleVariant) {
+                    var targetOptVal = resolved.variant ? resolved.variant.label : rawStoredVariant;
+                    if (rawStoredVariant) {
+                        var hasExactOpt = false;
+                        for (var oi = 0; oi < newVehicleVariant.options.length; oi++) {
+                            if (newVehicleVariant.options[oi].value === targetOptVal || newVehicleVariant.options[oi].value === rawStoredVariant) {
+                                targetOptVal = newVehicleVariant.options[oi].value;
+                                hasExactOpt = true;
+                                break;
+                            }
+                        }
+                        if (!hasExactOpt && !resolved.variant) {
+                            var customOpt = document.createElement("option");
+                            customOpt.value = rawStoredVariant;
+                            customOpt.textContent = rawStoredVariant;
+                            newVehicleVariant.appendChild(customOpt);
+                            targetOptVal = rawStoredVariant;
+                        }
+                    }
+                    if (targetOptVal) {
+                        newVehicleVariant.value = targetOptVal;
+                    }
                 }
             }
         }
+        var fallbackVarCap = (resolved && resolved.variant)
+            ? (resolved.variant.defaultCapacity !== undefined ? resolved.variant.defaultCapacity : resolved.variant.capacity)
+            : 15;
         var savedCap = (unit.seating_capacity !== null && unit.seating_capacity !== undefined)
             ? unit.seating_capacity
-            : (unit.capacity || 15);
+            : (unit.capacity || fallbackVarCap);
         if (newVehicleCapacity) newVehicleCapacity.value = String(savedCap);
         syncFleetVariantDetails(true);
         if (newVehiclePlate) newVehiclePlate.value = unit.plate && unit.plate !== "N/A" ? formatLtoPlateInput(unit.plate) : "";
@@ -757,11 +811,20 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
     if (newVehicleModel) {
         newVehicleModel.addEventListener("change", function () {
-            populateFleetVariantsForModel(this.value);
+            userChangedVariantInModal = true;
+            populateFleetVariantsForModel(this.value, false);
         });
     }
     if (newVehicleVariant) {
-        newVehicleVariant.addEventListener("change", syncFleetVariantDetails);
+        newVehicleVariant.addEventListener("change", function () {
+            userChangedVariantInModal = true;
+            syncFleetVariantDetails(false);
+        });
+    }
+    if (newVehicleCapacity) {
+        newVehicleCapacity.addEventListener("input", function () {
+            syncFleetVariantDetails(true);
+        });
     }
 
     function formatLtoPlateInput(rawValue) {
@@ -951,11 +1014,15 @@ document.addEventListener("DOMContentLoaded", async function () {
             var variantVal = newVehicleVariant ? newVehicleVariant.value : "";
             var variant = cat ? cat.findVariant(baseModelVal, variantVal) : null;
             var canonicalModel = variant ? variant.canonicalModel : window.RoverDB.resolveCanonicalModel(baseModelVal);
-            var dailyRate = variant ? variant.dailyRatePhp : 5500;
+            var isEditing = Boolean(editingVehicleId);
+            var existingUnit = isEditing ? fleetCache.find(function (u) { return u.id === editingVehicleId; }) : null;
+            var dailyRate = (isEditing && !userChangedVariantInModal && Number.isFinite(editingOriginalDailyRate) && editingOriginalDailyRate > 0)
+                ? editingOriginalDailyRate
+                : (variant ? variant.dailyRatePhp : 5500);
             var plateVal = newVehiclePlate ? newVehiclePlate.value.trim().toUpperCase() : "";
             var rawCap = newVehicleCapacity ? parseInt(newVehicleCapacity.value, 10) : NaN;
-            if (!Number.isFinite(rawCap) || rawCap < 3 || rawCap > 20) {
-                notify("Seating capacity must be a valid integer between 3 and 20 passengers.", "error");
+            if (!Number.isFinite(rawCap) || rawCap < 1 || rawCap > 30) {
+                notify("Seating capacity must be a valid integer between 1 and 30 passengers.", "error");
                 if (newVehicleCapacity) newVehicleCapacity.focus();
                 return;
             }
@@ -963,10 +1030,13 @@ document.addEventListener("DOMContentLoaded", async function () {
             var hubZone = rawHub.toLowerCase().includes("clark") ? "Clark Logistics Hub" : "Manila Port Area";
             var statusRaw = newVehicleStatus ? newVehicleStatus.value : "Available";
             var isMaint = statusRaw === "Maintenance";
+            var currentAvail = existingUnit ? String(existingUnit.availability_status || "").toLowerCase() : "";
+            var nextAvailStatus = isMaint
+                ? "unavailable"
+                : ((isEditing && (currentAvail === "dispatched" || currentAvail === "in_transit")) ? currentAvail : "available");
             var selectedFeatures = getSelectedInstalledFeatures();
             var finalTransform = clampTransform(photoTransform);
 
-            var isEditing = Boolean(editingVehicleId);
             saveNewVehicleBtn.disabled = true;
             var origText = saveNewVehicleBtn.textContent;
             saveNewVehicleBtn.textContent = isEditing ? "Updating..." : "Saving...";
@@ -982,12 +1052,13 @@ document.addEventListener("DOMContentLoaded", async function () {
 
                 var payload = {
                     model: canonicalModel,
+                    variant: variant ? variant.label : (variantVal || null),
                     daily_rate_php: dailyRate,
                     seating_capacity: rawCap,
                     plate_number: plateVal,
                     gps_hub: rawHub || hubZone,
                     condition_status: isMaint ? "maintenance" : "operational",
-                    availability_status: isMaint ? "unavailable" : "available",
+                    availability_status: nextAvailStatus,
                     ignition_status: isMaint ? "off" : "idle",
                     installed_features: selectedFeatures,
                     image_url: finalImageUrl,
