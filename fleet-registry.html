@@ -171,11 +171,11 @@
                     <h3 id="fleetSec1Title" class="fleet-section-title">1. Vehicle Classification &amp; Identity</h3>
                     <div class="fleet-form-grid-model">
                         <div>
-                            <label for="newVehicleModel" class="fleet-field-label">Base Vehicle Model *</label>
+                            <label for="newVehicleModel" class="fleet-field-label">Base Vehicle Model <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <select id="newVehicleModel" required style="width: 100%;"></select>
                         </div>
                         <div>
-                            <label for="newVehicleVariant" class="fleet-field-label">Specific Variant *</label>
+                            <label for="newVehicleVariant" class="fleet-field-label">Specific Variant <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <select id="newVehicleVariant" required style="width: 100%;"></select>
                         </div>
                     </div>
@@ -183,19 +183,19 @@
 
                     <div class="fleet-form-grid-2">
                         <div>
-                            <label for="newVehicleCapacity" class="fleet-field-label">Seating Capacity (PAX) *</label>
+                            <label for="newVehicleCapacity" class="fleet-field-label">Seating Capacity (PAX) <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <input type="number" id="newVehicleCapacity" value="15" min="3" max="20" required style="width: 100%;">
                         </div>
                         <div>
-                            <label for="newVehiclePlate" class="fleet-field-label">LTO Plate Number *</label>
-                            <input type="text" id="newVehiclePlate" placeholder="ABC-1234" required pattern="^[A-Za-z]{3}-[0-9]{4}$" style="width: 100%; text-transform: uppercase;">
+                            <label for="newVehiclePlate" class="fleet-field-label">LTO Plate Number <span class="required-asterisk" aria-hidden="true">*</span></label>
+                            <input type="text" id="newVehiclePlate" placeholder="ABC-1234" required maxlength="8" autocomplete="off" pattern="^[A-Za-z]{3}-[0-9]{4}$" style="width: 100%; text-transform: uppercase;">
                             <span style="font-size: 0.75rem; color: #475569; margin-top: 3px; display: block;">Format: ABC-1234</span>
                         </div>
                     </div>
 
                     <div class="fleet-form-grid-2">
                         <div>
-                            <label for="newVehicleHub" class="fleet-field-label">Assigned Operational Hub *</label>
+                            <label for="newVehicleHub" class="fleet-field-label">Assigned Operational Hub <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <select id="newVehicleHub" required style="width: 100%;">
                                 <option value="Manila Port Area">Manila Port Area</option>
                                 <option value="Makati CBD">Makati CBD</option>
@@ -207,7 +207,7 @@
                             </select>
                         </div>
                         <div>
-                            <label for="newVehicleStatus" class="fleet-field-label">Initial Status *</label>
+                            <label for="newVehicleStatus" class="fleet-field-label">Initial Status <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <select id="newVehicleStatus" required style="width: 100%;">
                                 <option value="Available">Available / Idle</option>
                                 <option value="Maintenance">Under Maintenance</option>

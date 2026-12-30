@@ -514,7 +514,16 @@
 
         var lbl = document.createElement('label');
         lbl.className = 'modal-label';
-        lbl.textContent = labelText;
+        if (/\*\s*$/.test(labelText)) {
+            lbl.textContent = labelText.replace(/\s*\*\s*$/, ' ');
+            var starSpan = document.createElement('span');
+            starSpan.className = 'required-asterisk';
+            starSpan.setAttribute('aria-hidden', 'true');
+            starSpan.textContent = '*';
+            lbl.appendChild(starSpan);
+        } else {
+            lbl.textContent = labelText;
+        }
         container.appendChild(lbl);
 
         var trig = document.createElement('button');

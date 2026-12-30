@@ -1391,9 +1391,21 @@ document.addEventListener("DOMContentLoaded", async function () {
 
         var baseField = document.createElement("div");
         baseField.className = "vehicle-line-field";
+        function setLabelWithRequired(labelEl, text, isRequired) {
+            if (!labelEl) return;
+            labelEl.textContent = isRequired ? (text + " ") : text;
+            if (isRequired) {
+                var star = document.createElement("span");
+                star.className = "required-asterisk";
+                star.setAttribute("aria-hidden", "true");
+                star.textContent = "*";
+                labelEl.appendChild(star);
+            }
+        }
+
         var baseLbl = document.createElement("label");
         baseLbl.className = "modal-label";
-        baseLbl.textContent = "Base Model *";
+        setLabelWithRequired(baseLbl, "Base Model", true);
         var baseSel = document.createElement("select");
         baseSel.className = "booking-line-base-model modal-input";
         (cat ? cat.getBaseModels() : ["Toyota HiAce", "Nissan NV350 Urvan", "Hyundai Grand Starex / Staria", "Mitsubishi L300", "Isuzu Traviz"]).forEach(function (bm) {
@@ -1410,7 +1422,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         varField.className = "vehicle-line-field";
         var varLbl = document.createElement("label");
         varLbl.className = "modal-label";
-        varLbl.textContent = "Specific Variant *";
+        setLabelWithRequired(varLbl, "Specific Variant", true);
         var varSel = document.createElement("select");
         varSel.className = "booking-line-variant modal-input";
         populateVariantSelectOptions(varSel, baseSel.value, variantLabelVal);
@@ -1421,7 +1433,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         qtyField.className = "vehicle-line-field";
         var qtyLbl = document.createElement("label");
         qtyLbl.className = "modal-label";
-        qtyLbl.textContent = "Qty *";
+        setLabelWithRequired(qtyLbl, "Qty", true);
         var qty = document.createElement("input");
         qty.type = "number";
         qty.className = "booking-line-qty modal-input";
@@ -2373,19 +2385,31 @@ document.addEventListener("DOMContentLoaded", async function () {
     var paymentProofFileHintEl = document.getElementById("paymentProofFileHint");
     var paymentErrorEl = document.getElementById("clientPaymentModalError");
 
+    function setPaymentLabelRequired(labelEl, text, isRequired) {
+        if (!labelEl) return;
+        labelEl.textContent = isRequired ? (text + " ") : text;
+        if (isRequired) {
+            var star = document.createElement("span");
+            star.className = "required-asterisk";
+            star.setAttribute("aria-hidden", "true");
+            star.textContent = "*";
+            labelEl.appendChild(star);
+        }
+    }
+
     function syncPaymentMethodRequirements() {
         var m = paymentMethodSelectEl ? paymentMethodSelectEl.value : "online_deposit";
         var isCash = m === "cash";
-        if (paymentReferenceLabelEl) {
-            paymentReferenceLabelEl.textContent = isCash
-                ? "Reference / Check / OR Number (Optional for Cash)"
-                : "Reference / Check / OR Number *";
-        }
-        if (paymentProofLabelEl) {
-            paymentProofLabelEl.textContent = isCash
-                ? "Payment Proof Upload (.JPG, .PNG, .PDF \u2022 Optional for Cash)"
-                : "Payment Proof Upload (.JPG, .PNG, .PDF \u2022 Max 5 MB) *";
-        }
+        setPaymentLabelRequired(
+            paymentReferenceLabelEl,
+            isCash ? "Reference / Check / OR Number (Optional for Cash)" : "Reference / Check / OR Number",
+            !isCash
+        );
+        setPaymentLabelRequired(
+            paymentProofLabelEl,
+            isCash ? "Payment Proof Upload (.JPG, .PNG, .PDF \u2022 Optional for Cash)" : "Payment Proof Upload (.JPG, .PNG, .PDF \u2022 Max 5 MB)",
+            !isCash
+        );
         if (paymentProofFileHintEl) {
             paymentProofFileHintEl.textContent = isCash
                 ? "Cash settlement proof is optional if settled at the ROVER cashier desk."

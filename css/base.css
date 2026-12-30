@@ -685,6 +685,13 @@ textarea,
     color: var(--color-text-muted);
 }
 
+.required-asterisk,
+.res-required-star {
+    color: #DC2626;
+    font-weight: 700;
+    margin-left: 2px;
+}
+
 .data-table {
     width: 100%;
     border-collapse: collapse;

@@ -718,7 +718,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             }
         }
         if (newVehicleCapacity) newVehicleCapacity.value = String(unit.capacity || 15);
-        if (newVehiclePlate) newVehiclePlate.value = unit.plate && unit.plate !== "N/A" ? unit.plate : "";
+        if (newVehiclePlate) newVehiclePlate.value = unit.plate && unit.plate !== "N/A" ? formatLtoPlateInput(unit.plate) : "";
         ensureHubOptionExists(unit.gpsHub || unit.hub || "Manila Port Area");
         if (newVehicleStatus) {
             newVehicleStatus.value = isMaintenanceStatus(unit.status) ? "Maintenance" : "Available";
@@ -755,6 +755,68 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
     if (newVehicleVariant) {
         newVehicleVariant.addEventListener("change", syncFleetVariantDetails);
+    }
+
+    function formatLtoPlateInput(rawValue) {
+        var cleaned = String(rawValue || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        var letters = "";
+        var digits = "";
+        for (var i = 0; i < cleaned.length; i++) {
+            var ch = cleaned.charAt(i);
+            if (letters.length < 3) {
+                if (ch >= "A" && ch <= "Z") {
+                    letters += ch;
+                }
+            } else if (digits.length < 4) {
+                if (ch >= "0" && ch <= "9") {
+                    digits += ch;
+                }
+            } else {
+                break;
+            }
+        }
+        return digits.length > 0 ? (letters + "-" + digits) : letters;
+    }
+
+    if (newVehiclePlate) {
+        newVehiclePlate.addEventListener("input", function () {
+            var prevVal = this.value;
+            var prevCaret = typeof this.selectionStart === "number" ? this.selectionStart : prevVal.length;
+            var formatted = formatLtoPlateInput(prevVal);
+            if (formatted === prevVal) return;
+
+            var acceptedBeforeCaret = formatLtoPlateInput(prevVal.slice(0, prevCaret)).replace("-", "").length;
+            this.value = formatted;
+
+            if (typeof this.setSelectionRange === "function") {
+                if (prevCaret >= prevVal.length) {
+                    this.setSelectionRange(formatted.length, formatted.length);
+                } else {
+                    var targetPos = acceptedBeforeCaret;
+                    if (formatted.indexOf("-") !== -1 && acceptedBeforeCaret > 3) {
+                        targetPos += 1;
+                    }
+                    targetPos = Math.max(0, Math.min(formatted.length, targetPos));
+                    this.setSelectionRange(targetPos, targetPos);
+                }
+            }
+        });
+
+        newVehiclePlate.addEventListener("paste", function (e) {
+            var clipboard = e.clipboardData || window.clipboardData;
+            if (!clipboard) return;
+            var pasted = clipboard.getData("text");
+            if (typeof pasted !== "string") return;
+            e.preventDefault();
+            var start = typeof this.selectionStart === "number" ? this.selectionStart : this.value.length;
+            var end = typeof this.selectionEnd === "number" ? this.selectionEnd : this.value.length;
+            var combined = this.value.slice(0, start) + pasted + this.value.slice(end);
+            var formatted = formatLtoPlateInput(combined);
+            this.value = formatted;
+            if (typeof this.setSelectionRange === "function") {
+                this.setSelectionRange(formatted.length, formatted.length);
+            }
+        });
     }
 
     // Photo Upload & Framing Interactions

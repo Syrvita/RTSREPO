@@ -216,7 +216,7 @@
             <div class="rover-modal-body" style="background: #FFFFFF;">
                 <form id="reservationForm" class="res-sections-stack">
                     <div class="res-required-legend">
-                        <span class="res-required-star" aria-hidden="true">*</span> Indicates a required field
+                        <span class="res-required-star required-asterisk" aria-hidden="true">*</span> Indicates a required field
                     </div>
 
                     <!-- Section 1: Schedule & Route -->
@@ -231,7 +231,7 @@
                         <div class="res-grid-2">
                             <!-- Pickup Composite Control -->
                             <div class="schedule-composite-group">
-                                <label class="modal-label" for="pickupDateTrigger">Pickup Date &amp; Time <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <label class="modal-label" for="pickupDateTrigger">Pickup Date &amp; Time <span class="res-required-star required-asterisk" aria-hidden="true">*</span></label>
                                 <button type="button" id="pickupDateTrigger" class="date-trigger-btn" aria-expanded="false" aria-controls="pickupCalendarPopover">
                                     <span id="pickupDateDisplay">Select pickup date</span>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -262,7 +262,7 @@
 
                             <!-- Return Composite Control -->
                             <div class="schedule-composite-group">
-                                <label class="modal-label" for="returnDateTrigger">Return Date &amp; Time <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <label class="modal-label" for="returnDateTrigger">Return Date &amp; Time <span class="res-required-star required-asterisk" aria-hidden="true">*</span></label>
                                 <button type="button" id="returnDateTrigger" class="date-trigger-btn" aria-expanded="false" aria-controls="returnCalendarPopover">
                                     <span id="returnDateDisplay">Select return date</span>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -296,13 +296,13 @@
 
                         <div class="res-grid-2">
                             <div class="rover-location-field">
-                                <label class="modal-label" for="pickupLocationInput">Pickup Location <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <label class="modal-label" for="pickupLocationInput">Pickup Location <span class="res-required-star required-asterisk" aria-hidden="true">*</span></label>
                                 <div id="pickupAutocompleteHost" class="rover-autocomplete-host" style="display: none;"></div>
                                 <input type="text" id="pickupLocationInput" placeholder="e.g. Makati CBD (Ayala Tower 1)" required class="modal-input">
                                 <div id="pickupSelectedReadout" class="rover-selected-address" style="display: none;"></div>
                             </div>
                             <div class="rover-location-field">
-                                <label class="modal-label" for="destinationInput">Destination <span class="res-required-star" aria-hidden="true">*</span></label>
+                                <label class="modal-label" for="destinationInput">Destination <span class="res-required-star required-asterisk" aria-hidden="true">*</span></label>
                                 <div id="destinationAutocompleteHost" class="rover-autocomplete-host" style="display: none;"></div>
                                 <input type="text" id="destinationInput" placeholder="e.g. Clark Logistics Hub Terminal 2" required class="modal-input">
                                 <div id="destinationSelectedReadout" class="rover-selected-address" style="display: none;"></div>
@@ -330,7 +330,7 @@
                     <section class="res-section-card vehicle-builder-box" aria-labelledby="resSectionFleetTitle" style="grid-column: auto;">
                         <div class="res-section-header">
                             <div>
-                                <h4 id="resSectionFleetTitle" class="res-section-title">2. Fleet &amp; Variant Selection <span class="res-required-star" aria-hidden="true">*</span></h4>
+                                <h4 id="resSectionFleetTitle" class="res-section-title">2. Fleet &amp; Variant Selection <span class="res-required-star required-asterisk" aria-hidden="true">*</span></h4>
                                 <div class="res-section-sub">Choose base vehicle model, specific trim variant, and unit quantity (1-10 per line).</div>
                             </div>
                             <button type="button" id="btnAddBookingVehicleLine" class="btn btn-secondary btn-sm">+ Add Vehicle Line</button>
@@ -373,7 +373,7 @@
                         <div style="display: flex; align-items: flex-start; gap: 8px; margin-top: 2px;">
                             <input type="checkbox" id="disclaimerCheckbox" required style="height: auto; width: auto; margin-top: 3px; cursor: pointer;">
                             <label for="disclaimerCheckbox" style="font-size: 0.8125rem; color: #475569; cursor: pointer; line-height: 1.4;">
-                                I acknowledge that requested fleet units are subject to availability and administrative dispatch confirmation under Master Service Agreement. <span class="res-required-star" aria-hidden="true">*</span>
+                                I acknowledge that requested fleet units are subject to availability and administrative dispatch confirmation under Master Service Agreement. <span class="res-required-star required-asterisk" aria-hidden="true">*</span>
                             </label>
                         </div>
                     </section>

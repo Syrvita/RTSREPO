@@ -374,7 +374,7 @@
                 <form id="clientPaymentForm" style="display: flex; flex-direction: column; gap: 14px;">
                     <div class="manifest-summary-grid">
                         <div>
-                            <label class="modal-label" for="paymentMethodSelect">Payment Method *</label>
+                            <label class="modal-label" for="paymentMethodSelect">Payment Method <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <select id="paymentMethodSelect" class="modal-input">
                                 <option value="online_deposit">Online Deposit</option>
                                 <option value="bank_check">Bank Check</option>
@@ -382,18 +382,18 @@
                             </select>
                         </div>
                         <div>
-                            <label class="modal-label" for="paymentAmountInput">Amount Paid (PHP) *</label>
+                            <label class="modal-label" for="paymentAmountInput">Amount Paid (PHP) <span class="required-asterisk" aria-hidden="true">*</span></label>
                             <input type="number" id="paymentAmountInput" class="modal-input" min="0.01" step="0.01" required>
                         </div>
                     </div>
 
                     <div>
-                        <label class="modal-label" id="paymentReferenceLabel" for="paymentReferenceInput">Reference / Check / OR Number *</label>
+                        <label class="modal-label" id="paymentReferenceLabel" for="paymentReferenceInput">Reference / Check / OR Number <span class="required-asterisk" aria-hidden="true">*</span></label>
                         <input type="text" id="paymentReferenceInput" class="modal-input" placeholder="Enter bank transfer reference, check number, or cash OR number">
                     </div>
 
                     <div>
-                        <label class="modal-label" id="paymentProofLabel" for="paymentProofInput">Payment Proof Upload (.JPG, .PNG, .PDF &bull; Max 5 MB) *</label>
+                        <label class="modal-label" id="paymentProofLabel" for="paymentProofInput">Payment Proof Upload (.JPG, .PNG, .PDF &bull; Max 5 MB) <span class="required-asterisk" aria-hidden="true">*</span></label>
                         <input type="file" id="paymentProofInput" class="modal-input" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" style="padding: 6px 10px;">
                         <div id="paymentProofFileHint" class="subtext rover-doc-filename" style="margin-top: 4px;">Required for Bank Check and Online Deposit settlements.</div>
                     </div>

@@ -481,7 +481,9 @@
         var nameField = el('div', 'profile-field');
         var nameLbl = el('label', 'modal-label', 'Full Name ');
         nameLbl.setAttribute('for', 'profileFullNameInput');
-        nameLbl.appendChild(el('span', 'res-required-star', '*'));
+        var starEl = el('span', 'required-asterisk', '*');
+        starEl.setAttribute('aria-hidden', 'true');
+        nameLbl.appendChild(starEl);
         var fullNameInput = document.createElement('input');
         fullNameInput.type = 'text';
         fullNameInput.id = 'profileFullNameInput';
@@ -493,7 +495,9 @@
         var contactField = el('div', 'profile-field');
         var contactLbl = el('label', 'modal-label', 'Contact Number ');
         contactLbl.setAttribute('for', 'profileContactInput');
-        contactLbl.appendChild(el('span', 'res-required-star', '*'));
+        var contactStarEl = el('span', 'required-asterisk', '*');
+        contactStarEl.setAttribute('aria-hidden', 'true');
+        contactLbl.appendChild(contactStarEl);
         var contactInput = document.createElement('input');
         contactInput.type = 'tel';
         contactInput.id = 'profileContactInput';
@@ -524,7 +528,9 @@
         var newPwField = el('div', 'profile-field');
         var newPwLbl = el('label', 'modal-label', 'New Password ');
         newPwLbl.setAttribute('for', 'profileNewPasswordInput');
-        newPwLbl.appendChild(el('span', 'res-required-star', '*'));
+        var newPwStarEl = el('span', 'required-asterisk', '*');
+        newPwStarEl.setAttribute('aria-hidden', 'true');
+        newPwLbl.appendChild(newPwStarEl);
         var newPwInput = document.createElement('input');
         newPwInput.type = 'password';
         newPwInput.id = 'profileNewPasswordInput';
@@ -565,7 +571,9 @@
         var confirmPwField = el('div', 'profile-field');
         var confirmPwLbl = el('label', 'modal-label', 'Confirm New Password ');
         confirmPwLbl.setAttribute('for', 'profileConfirmPasswordInput');
-        confirmPwLbl.appendChild(el('span', 'res-required-star', '*'));
+        var confirmPwStarEl = el('span', 'required-asterisk', '*');
+        confirmPwStarEl.setAttribute('aria-hidden', 'true');
+        confirmPwLbl.appendChild(confirmPwStarEl);
         var confirmPwInput = document.createElement('input');
         confirmPwInput.type = 'password';
         confirmPwInput.id = 'profileConfirmPasswordInput';

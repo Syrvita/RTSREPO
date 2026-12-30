@@ -4740,7 +4740,13 @@
                 var lbl = document.createElement("label");
                 lbl.className = "modal-label";
                 lbl.setAttribute("for", "cancelReservationReasonInput");
-                lbl.textContent = "Cancellation Reason * (Minimum 10 characters)";
+                lbl.appendChild(document.createTextNode("Cancellation Reason "));
+                var reqStar = document.createElement("span");
+                reqStar.className = "required-asterisk";
+                reqStar.setAttribute("aria-hidden", "true");
+                reqStar.textContent = "*";
+                lbl.appendChild(reqStar);
+                lbl.appendChild(document.createTextNode(" (Minimum 10 characters)"));
                 var ta = document.createElement("textarea");
                 ta.id = "cancelReservationReasonInput";
                 ta.className = "modal-input";
